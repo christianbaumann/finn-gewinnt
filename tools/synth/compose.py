@@ -169,6 +169,15 @@ def _noise(shape: tuple[int, ...], rng: np.random.Generator) -> np.ndarray:
     return noise * (NOISE_STD / noise.std())
 
 
+def _photo_area(photo: np.ndarray) -> tuple[slice, slice]:
+    """Ausschnitt des Fotos, außen liegt das Schwarz, das `ReplaySource` um den Zuschnitt legt.
+
+    Schwarze Pixel im Foto selbst liegen innerhalb des umschließenden Rechtecks.
+    """
+    x, y, width, height = cv2.boundingRect(photo.any(axis=2).astype(np.uint8))
+    return np.s_[y : y + height, x : x + width]
+
+
 def render_throw(
     photos: Images,
     calibrations: Mapping[str, Calibration],
@@ -178,7 +187,7 @@ def render_throw(
 ) -> Images:
     """Fotos der Kameras mit den Darts darin, jedes mit eigenem Rauschen.
 
-    Setzt die Mitsuba-Variante auf `VARIANT`.
+    Außerhalb eines Zuschnitts bleibt das Bild schwarz. Setzt die Mitsuba-Variante auf `VARIANT`.
 
     Für Vorher und Nachher je ein Aufruf mit anderem `seed`, ohne Angabe ist er zufällig.
     Gleicher `seed` ergibt gleiche Bilder.
@@ -209,5 +218,7 @@ def render_throw(
                 area = np.s_[box[1] : box[3], box[0] : box[2]]
                 image[area] = color + (1 - alpha) * image[area]
         image += _noise(photo.shape, np.random.default_rng([seed, zlib.crc32(name.encode())]))
-        result[name] = np.clip(image.round(), 0, 255).astype(np.uint8)
+        area = _photo_area(photo)
+        result[name] = photo.copy()
+        result[name][area] = np.clip(image[area].round(), 0, 255).astype(np.uint8)
     return result

@@ -1,10 +1,12 @@
 import hashlib
+import json
 import os
 import subprocess
 import sys
 from dataclasses import replace
 from pathlib import Path
 
+import cv2
 import numpy as np
 import pytest
 from sequence import calibrations, throw
@@ -189,6 +191,51 @@ def test_same_seed_gives_same_images_in_every_process(mi):
 
     assert {digest(3), digest(3), *(o.stdout.strip() for o in others)} == {digest(3)}
     assert digest(4) != digest(3)
+
+
+def outside_of_crop(number=1):
+    """Je Kamera, wo die gespeicherte Aufnahme kein Bild hat."""
+    folder = Path(__file__).parent / "fixtures" / f"dart-{number:02}"
+    cameras = json.loads((folder / "meta.json").read_text(encoding="utf-8"))["cameras"]
+    result = {}
+    for name, camera in cameras.items():
+        (x, y), (width, height) = camera["crop_offset"], camera["original_size"]
+        rows, cols = cv2.imread(str(folder / f"{name}-before.png")).shape[:2]
+        result[name] = np.ones((height, width), bool)
+        result[name][y : y + rows, x : x + cols] = False
+    return result
+
+
+def test_cut_off_part_of_the_photo_stays_black(mi):
+    target = dart(103, 0)
+    outside = outside_of_crop()
+
+    result = render_throw(EMPTY, CALIBRATIONS, [target], seed=1)
+
+    # Sonst prüfte der Test nichts: Die Flights ragen über den Zuschnitt hinaus
+    flights = target[1].to_board(np.array([(0.0, 0.0, REFERENCE_DART.length - 20)]))
+    seen = {n: camera_from(c).project(flights)[0].astype(int) for n, c in CALIBRATIONS.items()}
+    assert any(outside[n][y, x] for n, (x, y) in seen.items() if 0 <= x < 1280 and 0 <= y < 720)
+    for name, image in result.items():
+        assert outside[name].any()
+        assert not image[outside[name]].any()
+
+
+def test_dark_parts_inside_the_photo_are_not_taken_for_the_crop():
+    photo = np.zeros((720, 1280, 3), np.uint8)
+    photo[100:600, 200:1000] = 120
+    # Schwarze und fast schwarze Stellen, auch am Rand des Fotos
+    photo[100:300, 200:400] = 0
+    photo[400:600, 700:1000] = 4
+    photos = dict.fromkeys(CALIBRATIONS, photo)
+
+    result = render_throw(photos, CALIBRATIONS, [], seed=1)
+
+    for image in result.values():
+        for dark in (np.s_[150:250, 250:350], np.s_[450:550, 750:950]):
+            assert (image[dark] != photo[dark]).mean() > 0.2
+        assert (image[..., 0] != photo[..., 0])[:100].sum() == 0
+        assert (image != photo)[:, 1000:].sum() == 0
 
 
 def aside(line, other):
