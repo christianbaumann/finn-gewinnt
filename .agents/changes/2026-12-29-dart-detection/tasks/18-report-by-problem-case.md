@@ -1,5 +1,6 @@
 ---
 id: 18
+status: done
 dependencies: []
 ---
 
@@ -18,16 +19,24 @@ Ein Befehl zeigt, bei welchen Problemfällen und Darteigenschaften die Erkennung
 
 ## Work
 
-* [ ] `accuracy.evaluate` nutzen, Ergebnisse über den Aufnahmenamen mit `synth` aus `meta.json` verbinden
-* [ ] Quote und Fallzahl nach `part`, `case` und jedem Feld aus `spec`; Zahlenwerte in Gruppen
-* [ ] Falsche Treffer mit Status "sicher" gesondert nennen
-* [ ] Zwei Läufe vergleichen: neu richtig, neu falsch
-* [ ] Tests mit selbst angelegten Aufnahmen aus `tests/fixtures/dart-*`
+* [x] `accuracy.evaluate` nutzen, Ergebnisse über den Aufnahmenamen mit `synth` aus `meta.json` verbinden
+* [x] Quote und Fallzahl nach `part`, `case` und jedem Feld aus `spec`; Zahlenwerte in Gruppen
+* [x] Falsche Treffer mit Status "sicher" gesondert nennen
+* [x] Zwei Läufe vergleichen: neu richtig, neu falsch
+* [x] Tests mit selbst angelegten Aufnahmen aus `tests/fixtures/dart-*`
 
 ## Verification
 
-* [ ] Bei Aufnahmen mit bekannten Fehlern stimmen Quote und Fallzahl je Gruppe
-* [ ] Der Vergleich nennt genau die geänderten Würfe
-* [ ] Aufnahmen ohne `synth` brechen die Auswertung nicht ab, sie laufen als eigene Gruppe
-* [ ] `evaluate` liefert unverändert dieselbe Ausgabe
-* [ ] Alle Tests und der Linter laufen fehlerfrei
+* [x] Bei Aufnahmen mit bekannten Fehlern stimmen Quote und Fallzahl je Gruppe
+  **Note:** Verified via `test_share_and_count_per_part_case_and_property`, dazu 14 eigene Aufnahmen von Hand nachgerechnet
+* [x] Der Vergleich nennt genau die geänderten Würfe
+  **Note:** Verified via `test_comparison_names_exactly_the_changed_throws`. Ein Lauf wird mit `--save` abgelegt und mit `--compare` verglichen. Falsch zu anders falsch erscheint nicht
+* [x] Aufnahmen ohne `synth` brechen die Auswertung nicht ab, sie laufen als eigene Gruppe
+  **Note:** Gruppe "ohne synth", Versuch an `data/turns`
+* [x] `evaluate` liefert unverändert dieselbe Ausgabe
+  **Note:** Verified via `test_synth_does_not_change_evaluate`
+* [x] Alle Tests und der Linter laufen fehlerfrei
+
+## Notes
+
+* `synth` gilt je Aufnahme: Zum Problemfall zählen alle 3 Darts, auch die nicht schwierigen. Das verwässert die Quote je Fall, bei den Zielen in Task 20 beachten.
