@@ -29,3 +29,9 @@ Soll: Die Aufnahme läuft weiter.
 Ist: Mit dem Ziehen der Darts ist die Aufnahme weg. Korrigieren und Bestätigen gehen nur davor.
 
 Soll: Die vorige Aufnahme bleibt bis zum nächsten Treffer änderbar.
+
+## Hintergrundbewegung genau in Verlängerung eines Darts
+
+Ist: Bewegt sich hinter der Scheibe etwas Längliches exakt in der Achse des Darts, setzt die Kamera das Spitzenende weit neben die Scheibe und kann das Ergebnis verfälschen.
+
+Soll: Die Achse endet am Dart. Eine reine Grenze für den Spitzenabstand taugt nicht: echte Achsen reichen bis 366 mm, falsche lagen bei 540 mm.

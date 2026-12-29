@@ -1,5 +1,8 @@
+import cv2
 import numpy as np
 import pytest
+from sequence import calibrations as recorded_calibrations
+from sequence import throw
 
 from finn_gewinnt.domain.board import score_at
 from finn_gewinnt.vision.dart_axis import find_dart_axis
@@ -31,3 +34,14 @@ def test_no_axis_without_new_object(factor, images, calibrations):
     after = np.clip(images["cam1"] * factor, 0, 255).astype(np.uint8)
 
     assert find_dart_axis(images["cam1"], after, calibrations["cam1"]) is None
+
+
+def test_movement_beside_dart_axis_does_not_pull_tip_off_the_board():
+    """Etwa eine Person im Hintergrund, deren Umriss fast die Dartachse verlängert."""
+    before, after = (throw(4, label)["cam1"] for label in ("before", "after"))
+    calibration = recorded_calibrations()["cam1"]
+    _, tip = find_dart_axis(before, after, calibration)
+
+    moved = cv2.line(after.copy(), (652, 155), (666, 55), (255, 0, 255), 7)
+
+    assert find_dart_axis(before, moved, calibration)[1] == pytest.approx(tip, abs=10)

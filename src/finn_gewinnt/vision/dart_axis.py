@@ -117,10 +117,14 @@ def _dart_pixels(mask: np.ndarray, target: np.ndarray) -> tuple[np.ndarray, np.n
         rows, cols = np.nonzero(labels == label)
         if len(rows) >= MIN_PART_PX:
             parts.append((np.c_[cols, rows].astype(float), target[rows, cols].any()))
-    spines = [pixels for pixels, _ in parts if _is_elongated(pixels)]
+    # Nur was das Ziel berührt, gibt die Richtung vor: sonst führt Bewegung im Hintergrund
+    spines = [pixels for pixels, hits in parts if hits and _is_elongated(pixels)]
     if not spines:
-        pairs = combinations([pixels for pixels, _ in parts], 2)
-        spines = [np.vstack(pair) for pair in pairs if _continues(*pair)]
+        spines = [
+            np.vstack([first, second])
+            for (first, hits), (second, also_hits) in combinations(parts, 2)
+            if (hits or also_hits) and _continues(first, second)
+        ]
     groups = []
     for spine in spines or [pixels for pixels, _ in parts]:
         center, direction = _principal_axis(spine)
