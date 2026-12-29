@@ -35,17 +35,19 @@ OUTLIER_PX = 3.0
 LINE_LENGTH_PX = 60
 
 
-def _change_mask(before: np.ndarray, after: np.ndarray) -> np.ndarray:
+def change_mask(before: np.ndarray, after: np.ndarray) -> np.ndarray:
+    """1, wo sich das Bild verändert hat, ohne Schatten und Rauschen."""
     changed = cv2.absdiff(before, after).max(axis=2) > DIFF_THRESHOLD
-    factor = (after.astype(np.float32) + 1) / (before.astype(np.float32) + 1)
-    low, high = factor.min(axis=2), factor.max(axis=2)
+    # Nur die veränderten Pixel prüfen: die Live-Anzeige vergleicht laufend
+    factor = (after[changed].astype(np.float32) + 1) / (before[changed].astype(np.float32) + 1)
+    low, high = factor.min(axis=1), factor.max(axis=1)
     shadow = (low >= SHADOW_MIN_FACTOR) & (high < 1) & (high - low <= SHADOW_MAX_FACTOR_SPREAD)
-    mask = (changed & ~shadow).astype(np.uint8)
-    mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    changed[changed] = ~shadow
+    mask = cv2.morphologyEx(changed.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
     return cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((CLOSE_PX, CLOSE_PX), np.uint8))
 
 
-def _disc_mask(calibration: Calibration, radius: float) -> np.ndarray:
+def disc_mask(calibration: Calibration, radius: float) -> np.ndarray:
     circle = [board.polar(radius, d) for d in range(0, 360, 5)]
     outline = calibration.project(np.array([(p.x, p.y) for p in circle]))
     width, height = calibration.size
@@ -127,10 +129,10 @@ def find_dart_axis(
     before: np.ndarray, after: np.ndarray, calibration: Calibration
 ) -> ImageLine | None:
     """Linie entlang der Dartachse, der zweite Punkt ist das sichtbare Spitzenende."""
-    changed = _change_mask(before, after)
-    if changed[_disc_mask(calibration, board.BOARD_RADIUS)].mean() > MAX_CHANGED_SHARE:
+    changed = change_mask(before, after)
+    if changed[disc_mask(calibration, board.BOARD_RADIUS)].mean() > MAX_CHANGED_SHARE:
         return None
-    found = _dart_pixels(changed, _disc_mask(calibration, TIP_RADIUS_MM))
+    found = _dart_pixels(changed, disc_mask(calibration, TIP_RADIUS_MM))
     if found is None:
         return None
     pixels, direction = found

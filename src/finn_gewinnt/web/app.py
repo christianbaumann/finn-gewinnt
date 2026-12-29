@@ -40,7 +40,7 @@ class Click(BaseModel):
     point: tuple[FiniteFloat, FiniteFloat]
 
 
-def _jpeg(image: np.ndarray) -> Response:
+def jpeg(image: np.ndarray) -> Response:
     encoded = cv2.imencode(".jpg", image)[1].tobytes()
     return Response(encoded, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
 
@@ -83,7 +83,7 @@ def create_app(catalog: CameraCatalog, data_dir: Path) -> FastAPI:
 
     @app.get("/api/preview.jpg")
     def preview(id: str) -> Response:
-        return _jpeg(catalog.capture([id])[0].image)
+        return jpeg(catalog.capture([id])[0].image)
 
     @app.post("/api/capture")
     def capture(selection: Selection) -> dict:
@@ -100,7 +100,7 @@ def create_app(catalog: CameraCatalog, data_dir: Path) -> FastAPI:
 
     @app.get("/api/frames/{name}.jpg")
     def frame(name: str) -> Response:
-        return _jpeg(image_of(name))
+        return jpeg(image_of(name))
 
     @app.post("/api/calibrate/{name}")
     def calibrate_camera(name: str, clicks: Clicks) -> dict:

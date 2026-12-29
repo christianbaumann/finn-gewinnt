@@ -10,9 +10,10 @@ from finn_gewinnt.cameras import live
 from finn_gewinnt.cameras.replay import ReplaySource
 from finn_gewinnt.cameras.source import CameraError, RecordingError
 from finn_gewinnt.domain.board import score_at
+from finn_gewinnt.domain.turn import Confidence
 from finn_gewinnt.measure import CameraStats, summarize
 from finn_gewinnt.vision.dart_axis import find_dart_axis
-from finn_gewinnt.vision.locate import Confidence, Hit, locate
+from finn_gewinnt.vision.locate import Hit, locate
 
 DEFAULT_SECONDS = 30.0
 MIN_FPS = 25.0
@@ -114,6 +115,16 @@ def _web(args: argparse.Namespace) -> int:
     return 0
 
 
+def _live(args: argparse.Namespace) -> int:
+    from finn_gewinnt.web.server import serve_live
+
+    saved = storage.load_calibrations(args.data)
+    selected = live.select_cameras(live.list_cameras(), [saved[name][0] for name in sorted(saved)])
+    with _open(selected) as cameras:
+        serve_live(args.port, cameras, {name: c for name, (_, c) in saved.items()})
+    return 0
+
+
 def _positive(text: str) -> float:
     value = float(text)
     if value <= 0:
@@ -155,6 +166,11 @@ def build_parser() -> argparse.ArgumentParser:
     web.add_argument("--data", type=Path, default=DATA_DIR / "calibration", help="Ablage")
     web.add_argument("--replay", type=Path, help="gespeicherte Bilder statt Kameras")
     web.set_defaults(run=_web)
+
+    viewer = commands.add_parser("live", help="Aufnahme live im Browser anzeigen")
+    viewer.add_argument("--port", type=int, default=DEFAULT_PORT)
+    viewer.add_argument("--data", type=Path, default=DATA_DIR / "calibration", help="Kalibrierung")
+    viewer.set_defaults(run=_live)
     return parser
 
 

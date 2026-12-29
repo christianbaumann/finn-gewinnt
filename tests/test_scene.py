@@ -1,0 +1,178 @@
+"""Ereignisse der Szene aus Bildfolgen der aufgenommenen Würfe."""
+
+import cv2
+import numpy as np
+import pytest
+from sequence import FRAME_S, Clock, calibrations, hand, throw
+
+from finn_gewinnt.domain import board
+from finn_gewinnt.domain.board import score_at
+from finn_gewinnt.vision.dart_axis import disc_mask
+from finn_gewinnt.vision.scene import ADOPT_S, DartsPulled, NewDart, Phase, Scene
+
+# So schnell muss der Treffer vorliegen, gemessen ab dem ersten Bild mit Dart
+MAX_DELAY_S = 0.5
+
+
+class Player:
+    def __init__(self):
+        self.scene, self.clock = Scene(calibrations()), Clock()
+        self.events = []
+
+    def show(self, images, seconds=0.6):
+        start = self.clock.now
+        for frames in self.clock.frames(images, seconds):
+            event = self.scene.update(frames)
+            if event:
+                self.events.append((self.clock.now - start, event))
+        return self
+
+    @property
+    def fields(self):
+        return [
+            score_at(e.hit.point).label if e.hit else "unklar"
+            for _, e in self.events
+            if isinstance(e, NewDart)
+        ]
+
+    @property
+    def pulled(self):
+        return sum(isinstance(e, DartsPulled) for _, e in self.events)
+
+
+@pytest.fixture
+def player():
+    return Player().show(throw(1, "before"))
+
+
+@pytest.mark.parametrize(
+    ("first", "expected"),
+    [(1, ["D20", "D6", "D3"]), (4, ["BULL", "25", "D11"]), (7, ["T20"] * 3), (10, None)],
+)
+def test_turn_gives_three_hits_then_pull(first, expected):
+    numbers = range(first, first + 3)
+    empty = throw(first, "before")
+    player = Player().show(empty)
+    for number in numbers:
+        player.show(hand(throw(number, "before")), 0.5).show(throw(number, "after"))
+    player.show(hand(throw(first + 2, "after")), 0.5).show(empty)
+
+    assert player.fields == (expected or ["14", "T11", "D15"])
+    assert player.pulled == 1
+    assert isinstance(player.events[-1][1], DartsPulled)
+
+
+def test_hit_is_reported_quickly(player):
+    player.show(throw(1, "after"))
+
+    delay, _ = player.events[0]
+    assert delay <= MAX_DELAY_S
+
+
+def test_darts_pulled_one_by_one_are_no_hits(player):
+    for number in (1, 2):
+        player.show(throw(number, "after"))
+    player.show(hand(throw(2, "after")), 0.5).show(throw(1, "after"))
+    player.show(hand(throw(1, "after")), 0.5).show(throw(1, "before"))
+
+    assert player.fields == ["D20", "D6"]
+    assert player.pulled == 1
+
+
+def test_slow_brightness_change_is_no_hit(player):
+    empty = throw(1, "before")
+    for factor in np.linspace(1.0, 1.6, 120):
+        player.show({n: cv2.convertScaleAbs(i, alpha=factor) for n, i in empty.items()}, FRAME_S)
+    player.show({n: cv2.convertScaleAbs(i, alpha=1.6) for n, i in empty.items()})
+
+    assert player.events == []
+
+
+def test_hand_in_front_of_board_is_no_hit(player):
+    empty = throw(1, "before")
+
+    player.show(hand(empty), 2.0)
+    assert player.scene.phase is Phase.HAND
+    player.show(empty)
+
+    assert player.events == []
+
+
+def test_resting_large_change_is_adopted(player):
+    changed = hand(throw(1, "before"))
+
+    player.show(changed, ADOPT_S + 1)
+
+    assert player.scene.phase is Phase.QUIET
+    assert player.events == []
+
+
+def test_movement_outside_board_is_no_hit(player):
+    empty = throw(1, "before")
+    moved = {}
+    for name, calibration in calibrations().items():
+        outside = ~disc_mask(calibration, board.BOARD_RADIUS)
+        noise = np.random.default_rng(1).integers(0, 255, empty[name].shape, np.uint8)
+        moved[name] = np.where(outside[..., None], noise, empty[name])
+
+    player.show(moved, FRAME_S)
+    assert player.scene.phase is Phase.QUIET
+    player.show(moved)
+
+    assert player.events == []
+
+
+def test_next_turn_with_darts_still_stuck(player):
+    player.show(throw(1, "after"))
+
+    player.scene.next_turn()
+    player.show(throw(2, "after")).show(throw(1, "before"))
+
+    assert player.fields == ["D20", "D6"]
+    assert player.pulled == 1
+
+
+def brighter(images, factor):
+    return {n: cv2.convertScaleAbs(i, alpha=factor) for n, i in images.items()}
+
+
+def test_dart_seen_by_one_camera_is_unclear():
+    empty = throw(2, "before")
+
+    player = Player().show(empty)
+    player.show({**empty, "cam1": throw(2, "after")["cam1"]}).show(empty)
+
+    assert player.fields == ["unklar"]
+    assert player.pulled == 1
+
+
+def test_dart_after_resting_hand_is_counted(player):
+    empty = throw(1, "before")
+
+    player.show(hand(empty), ADOPT_S + 1).show(empty)
+    player.show(throw(1, "after")).show(empty)
+
+    assert player.fields == ["D20"]
+    assert player.pulled == 1
+
+
+def test_pull_is_seen_after_light_changed_with_darts_in_board(player):
+    stuck = throw(1, "after")
+    player.show(stuck)
+
+    for factor in np.linspace(1.0, 1.3, 60):
+        player.show(brighter(stuck, factor), FRAME_S)
+    player.show(brighter(stuck, 1.3)).show(brighter(throw(1, "before"), 1.3))
+
+    assert player.fields == ["D20"]
+    assert player.pulled == 1
+
+
+def test_next_turn_with_hand_in_view(player):
+    empty = throw(1, "before")
+    player.show(hand(empty))
+
+    player.scene.next_turn()
+    player.show(empty).show(throw(1, "after"))
+
+    assert player.fields == ["D20"]

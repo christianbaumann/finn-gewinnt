@@ -1,6 +1,6 @@
 # finn-gewinnt
 
-Darterkennung für eine Steeldart-Scheibe mit 3 USB-Kameras, ohne KI. Stand: Kalibrierung im Browser und Erkennung eines Darts aus gespeicherten Bildern, noch keine Live-Anzeige.
+Darterkennung für eine Steeldart-Scheibe mit 3 USB-Kameras, ohne KI. Stand: Kalibrierung und Live-Anzeige der Aufnahme im Browser, noch ohne Korrektur von Hand.
 
 Konzept: [docs/brainstorm/index.html](docs/brainstorm/index.html)
 
@@ -19,6 +19,7 @@ macOS fragt beim ersten Zugriff nach der Kamerafreigabe für das Terminal. Nacht
 ```sh
 uv run finn-gewinnt cameras                    # Kameras mit unique ID auflisten
 uv run finn-gewinnt web                        # Kalibrierung auf http://127.0.0.1:8000
+uv run finn-gewinnt live                       # Aufnahme live auf http://127.0.0.1:8000
 uv run finn-gewinnt measure --seconds 30       # Bildrate, Aussetzer, Zeitversatz
 uv run finn-gewinnt snapshot --label empty     # Bildsatz nach data/<Zeit>/
 uv run finn-gewinnt snapshot --label darts --out data/<Zeit>
@@ -47,6 +48,15 @@ Kameras werden nur über die unique ID angesprochen, da der Index wechseln kann.
 Ohne Kameras: `uv run finn-gewinnt web --replay tests/fixtures/throw-01`.
 
 Die Ringradien in `domain/board.py` sind an einer Winmau Blade 6 gemessen (Drahtmitte). Andere Scheiben vorher prüfen.
+
+## Spielen
+
+1. Kalibrieren, `web` beenden (beide brauchen die Kameras).
+2. Scheibe leeren, `uv run finn-gewinnt live` starten, Seite öffnen.
+3. Darts werfen. Die Seite zeigt Feld, Punkte, Summe und je Kamera die Dartachse.
+4. Darts ziehen: die nächste Aufnahme beginnt von selbst. Klappt das nicht, "Nächste Aufnahme" drücken.
+
+"unklar" heißt, die Position ließ sich nicht bestimmen, der Dart zählt 0.
 
 ## Testwürfe aufnehmen
 

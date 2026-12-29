@@ -2,13 +2,13 @@
 
 import math
 from dataclasses import dataclass
-from enum import Enum
 from itertools import combinations
 
 import numpy as np
 
 from finn_gewinnt.domain import board
 from finn_gewinnt.domain.board import BoardPoint
+from finn_gewinnt.domain.turn import Confidence
 from finn_gewinnt.vision.calibration import BoardLine
 
 MIN_LINES = 2
@@ -21,12 +21,6 @@ MAX_TIP_GAP_MM = 4.0
 # Näher an der Feldgrenze ist ein Treffer höchstens knapp
 MIN_BOUNDARY_MM = 2.0
 SURE_CAMERAS = 3
-
-
-class Confidence(Enum):
-    SURE = "sicher"
-    CLOSE = "knapp"
-    UNCLEAR = "unklar"
 
 
 @dataclass(frozen=True)

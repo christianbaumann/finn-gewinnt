@@ -1,0 +1,48 @@
+"""Bildfolgen aus den aufgenommenen Würfen, wie sie die Kameras liefern würden."""
+
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+from finn_gewinnt import storage
+from finn_gewinnt.cameras.replay import ReplaySource
+from finn_gewinnt.cameras.source import Frame, FrameSet
+
+FIXTURES = Path(__file__).parent / "fixtures"
+FRAME_S = 1 / 30
+
+Images = dict[str, np.ndarray]
+
+
+def throw(number: int, label: str) -> Images:
+    source = ReplaySource(FIXTURES / f"dart-{number:02}", label)
+    return {f.camera: f.image for f in source.read().frames}
+
+
+def calibrations() -> dict:
+    saved = storage.load_calibrations(FIXTURES / "dart-01")
+    return {name: calibration for name, (_, calibration) in saved.items()}
+
+
+def hand(images: Images) -> Images:
+    """Eine Hand greift vor die Mitte der Scheibe."""
+    result = {}
+    for name, calibration in calibrations().items():
+        x, y = calibration.project(np.array([(0.0, -40.0)]))[0].astype(int)
+        image = images[name].copy()
+        cv2.ellipse(image, (int(x), int(y)), (150, 110), 20, 0, 360, (90, 130, 200), -1)
+        result[name] = image
+    return result
+
+
+class Clock:
+    """Hängt Bildsätze mit 30 fps aneinander."""
+
+    def __init__(self):
+        self.now = 0.0
+
+    def frames(self, images: Images, seconds: float = 0.6):
+        for _ in range(round(seconds / FRAME_S)):
+            self.now += FRAME_S
+            yield FrameSet(tuple(Frame(n, i, self.now) for n, i in images.items()))

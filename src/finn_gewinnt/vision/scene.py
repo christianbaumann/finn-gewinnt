@@ -1,0 +1,205 @@
+"""Verfolgt die Szene: ruhig, Bewegung, Hand im Bild, neuer Dart, Darts gezogen.
+
+Verglichen wird nur innerhalb der Scheibe. Ausgewertet wird erst, wenn sie ruhig ist.
+"""
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from enum import Enum
+
+import cv2
+import numpy as np
+
+from finn_gewinnt.cameras.source import FrameSet
+from finn_gewinnt.domain import board
+from finn_gewinnt.vision.calibration import Calibration, ImageLine
+from finn_gewinnt.vision.dart_axis import change_mask, disc_mask, find_dart_axis
+from finn_gewinnt.vision.locate import Hit, locate
+
+# So lange ohne Bewegung, bis ausgewertet wird
+QUIET_S = 0.3
+# Veränderte Pixel zum vorigen Bild, ab denen eine Kamera Bewegung sieht
+MOTION_PX = 150
+# Weniger veränderte Pixel zum Vergleichsbild sind Rauschen oder Licht
+MIN_CHANGE_PX = 250
+# Toleranz zum Bild der leeren Scheibe: Einstichlöcher, Licht. Ein Dart liegt darüber.
+MAX_EMPTY_CHANGE_PX = 1000
+# Anteil der Scheibe: Darts bleiben unter 0,06, darüber ist es eine Hand
+HAND_SHARE = 0.08
+# Bleibt eine so große Änderung liegen, ist es anderes Licht und keine Hand
+ADOPT_S = 5.0
+# Anteil der Änderung, der wieder der leeren Scheibe gleicht: neu unter 0,3, gezogen über 0,7
+REMOVAL_SHARE = 0.5
+# Jeder wievielte Pixel für die Helligkeit zählt
+GAIN_STEP = 8
+
+Images = Mapping[str, np.ndarray]
+
+
+class Phase(Enum):
+    QUIET = "ruhig"
+    MOTION = "Bewegung"
+    HAND = "Hand im Bild"
+
+
+@dataclass(frozen=True)
+class NewDart:
+    hit: Hit | None
+    axes: Mapping[str, ImageLine]
+
+
+@dataclass(frozen=True)
+class DartsPulled:
+    pass
+
+
+class Scene:
+    """Die Scheibe muss beim ersten Bild leer sein."""
+
+    def __init__(self, calibrations: Mapping[str, Calibration]):
+        self._calibrations = dict(calibrations)
+        self._discs, self._areas = {}, {}
+        for name, calibration in self._calibrations.items():
+            mask = disc_mask(calibration, board.BOARD_RADIUS)
+            rows, cols = np.nonzero(mask)
+            area = np.s_[rows.min() : rows.max() + 1, cols.min() : cols.max() + 1]
+            self._areas[name] = area
+            self._discs[name] = mask[area]
+        self.phase = Phase.MOTION
+        self._previous: Images | None = None
+        self._reference: Images | None = None
+        # Bilder der leeren Scheibe, das letzte wird laufend nachgeführt
+        self._empties: list[Images] = []
+        self._still_since = 0.0
+        self._occupied = False
+        self._rebase_pending = False
+
+    def _changes(self, before: Images, after: Images) -> dict[str, np.ndarray]:
+        return {
+            name: change_mask(before[name][area], after[name][area]).astype(bool)
+            & self._discs[name]
+            for name, area in self._areas.items()
+        }
+
+    def _differs(self, before: Images, after: Images, limit: int) -> bool:
+        return any(mask.sum() >= limit for mask in self._changes(before, after).values())
+
+    def _relit(self, empty: Images, images: Images) -> Images:
+        """Leere Scheibe in der Helligkeit des aktuellen Bilds."""
+        result = {}
+        for name, area in self._areas.items():
+            sample = np.s_[::GAIN_STEP, ::GAIN_STEP]
+            now, then = (i[name][area][sample][self._discs[name][sample]] for i in (images, empty))
+            gain = np.median((now.astype(np.float32) + 1) / (then.astype(np.float32) + 1))
+            result[name] = cv2.convertScaleAbs(empty[name], alpha=float(gain))
+        return result
+
+    def _looks_like(self, empty: Images, images: Images) -> bool:
+        return not self._differs(self._relit(empty, images), images, MAX_EMPTY_CHANGE_PX)
+
+    def update(self, frames: FrameSet) -> NewDart | DartsPulled | None:
+        images = {frame.camera: frame.image for frame in frames.frames}
+        now = max(frame.timestamp for frame in frames.frames)
+        previous, self._previous = self._previous, images
+        if previous is None or self._differs(previous, images, MOTION_PX):
+            self._still_since = now
+            self.phase = Phase.MOTION
+            return None
+        if now - self._still_since < QUIET_S:
+            return None
+        if self._reference is None:
+            self._reference, self._empties = images, [images]
+        return self._evaluate(images, now)
+
+    def _evaluate(self, images: Images, now: float) -> NewDart | DartsPulled | None:
+        changes = self._changes(self._reference, images)
+        counts = {name: int(mask.sum()) for name, mask in changes.items()}
+        self.phase = Phase.QUIET
+        if max(counts.values()) < MIN_CHANGE_PX:
+            self._follow(images)
+            return None
+        if self._is_empty_again(images):
+            pulled = self._occupied
+            self._start_empty(images)
+            return DartsPulled() if pulled else None
+        if any(counts[n] > HAND_SHARE * self._discs[n].sum() for n in counts):
+            self.phase = Phase.HAND
+            if now - self._still_since >= ADOPT_S:
+                self._adopt(images)
+            return None
+        if self._rebase_pending:
+            self._rebase(images)
+            return None
+        removal = self._is_removal(images, changes)
+        before, self._reference = self._reference, images
+        if removal:
+            return None
+        changed = [name for name, count in counts.items() if count >= MIN_CHANGE_PX]
+        return self._new_dart(before, images, changed)
+
+    def _follow(self, images: Images) -> None:
+        """Nichts Neues: Vergleichsbild und leere Scheibe gehen mit dem Licht mit."""
+        self._reference = images
+        if self._rebase_pending:
+            self._rebase(images)
+        # Nur solange es der leeren Scheibe gleicht, sonst gälte ein Dart als leer
+        elif not self._occupied and not self._differs(self._empties[-1], images, MIN_CHANGE_PX):
+            self._empties[-1] = images
+
+    def _is_empty_again(self, images: Images) -> bool:
+        """Sind die Darts gezogen oder ist das Hindernis wieder weg?"""
+        return any(
+            (self._occupied or not self._looks_like(empty, self._reference))
+            and self._looks_like(empty, images)
+            for empty in self._empties
+        )
+
+    def _start_empty(self, images: Images) -> None:
+        self._reference, self._empties = images, [images]
+        self._occupied = self._rebase_pending = False
+
+    def _adopt(self, images: Images) -> None:
+        """Anderes Licht oder eine ruhende Hand, die bisherige leere Scheibe bleibt bekannt."""
+        self._reference = images
+        if not self._occupied:
+            self._empties = [self._empties[0], images]
+
+    def _rebase(self, images: Images) -> None:
+        self._reference = images
+        self._empties = [self._empties[0], images]
+        self._occupied = self._rebase_pending = False
+
+    def _is_removal(self, images: Images, changes: Mapping[str, np.ndarray]) -> bool:
+        """Sieht das Veränderte wieder aus wie die leere Scheibe?"""
+        total = sum(mask.sum() for mask in changes.values())
+        for empty in self._empties:
+            off_empty = self._changes(self._relit(empty, images), images)
+            restored = sum((changes[name] & ~off_empty[name]).sum() for name in changes)
+            if restored > REMOVAL_SHARE * total:
+                return True
+        return False
+
+    def _new_dart(self, before: Images, after: Images, changed: list[str]) -> NewDart | None:
+        axes, lines = {}, []
+        for name in changed:
+            calibration = self._calibrations[name]
+            axis = find_dart_axis(before[name], after[name], calibration)
+            if axis:
+                axes[name] = axis
+                lines.append(calibration.to_board(axis))
+        if not axes:
+            return None
+        self._occupied = True
+        return NewDart(locate(lines), axes)
+
+    def next_turn(self) -> None:
+        """Von Hand: das aktuelle Bild gilt als Ausgangsstand.
+
+        Mit Hand oder Bewegung im Bild erst das nächste ruhige.
+        """
+        if self._reference is None:
+            return
+        if self.phase is Phase.QUIET:
+            self._rebase(self._previous)
+        else:
+            self._rebase_pending = True

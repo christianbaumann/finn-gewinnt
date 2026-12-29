@@ -4,31 +4,55 @@ import re
 import socket
 import threading
 import time
+from contextlib import contextmanager
 
 import pytest
 import uvicorn
 from conftest import FIXTURE
+from sequence import Clock, calibrations, throw
 
 from finn_gewinnt.web.app import create_app
 from finn_gewinnt.web.cameras import ReplayCatalog
+from finn_gewinnt.web.live_app import create_live_app
+from finn_gewinnt.web.session import LiveSession
 
 sync_api = pytest.importorskip("playwright.sync_api")
 TIMEOUT_MS = 60_000
 
 
-@pytest.fixture
-def url(tmp_path):
+@contextmanager
+def serve(app):
     sock = socket.socket()
     sock.bind(("127.0.0.1", 0))
-    app = create_app(ReplayCatalog(FIXTURE), tmp_path)
     server = uvicorn.Server(uvicorn.Config(app, log_level="warning"))
     thread = threading.Thread(target=server.run, args=([sock],), daemon=True)
     thread.start()
     while not server.started:
         time.sleep(0.01)
-    yield f"http://127.0.0.1:{sock.getsockname()[1]}"
-    server.should_exit = True
-    thread.join()
+    try:
+        yield f"http://127.0.0.1:{sock.getsockname()[1]}"
+    finally:
+        server.should_exit = True
+        thread.join()
+
+
+class Player:
+    """Kameras, die eine leere Scheibe und dann den ersten Dart zeigen."""
+
+    def __init__(self):
+        clock = Clock()
+        self.queue = [*clock.frames(throw(1, "before")), *clock.frames(throw(1, "after"))]
+
+    def read(self):
+        time.sleep(0.01)
+        # Das letzte Bild bleibt stehen
+        return self.queue.pop(0) if len(self.queue) > 1 else self.queue[0]
+
+
+@pytest.fixture
+def url(tmp_path):
+    with serve(create_app(ReplayCatalog(FIXTURE), tmp_path)) as server_url:
+        yield server_url
 
 
 @pytest.fixture
@@ -75,3 +99,23 @@ def test_calibrate_all_cameras_and_save(url, page, truth, tmp_path):
 
     expect(message).to_contain_text("Gespeichert")
     assert (tmp_path / "meta.json").exists()
+
+
+def test_live_page_shows_darts_and_lost_connection(page):
+    session = LiveSession(Player(), calibrations())
+    with serve(create_live_app(session)) as server_url:
+        session.start()
+        page.goto(server_url)
+        expect = sync_api.expect
+
+        expect(page.locator("#darts tr").first).to_contain_text("D20")
+        expect(page.locator("#total")).to_have_text("Summe: 40")
+        expect(page.locator("#board .marker")).to_have_count(1)
+        expect(page.locator("#cameras img")).to_have_count(3)
+
+        page.click("#next")
+        expect(page.locator("#turn")).to_have_text("Aufnahme 2")
+        expect(page.locator("#board .marker")).to_have_count(0)
+        session.stop()
+
+    expect(page.locator("#connection")).to_contain_text("Keine Verbindung")

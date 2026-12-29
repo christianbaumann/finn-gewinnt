@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>finn-gewinnt: Aufnahme</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 1rem auto; max-width: 70rem; padding: 0 1rem; }
+    header { display: flex; justify-content: space-between; background: #dae8fc; padding: 1rem;
+             font-size: 1.5rem; }
+    #connection { background: #b00020; color: #fff; padding: 0.5rem 1rem; }
+    main { display: flex; flex-wrap: wrap; gap: 2rem; margin: 1rem 0; }
+    #board { width: 22rem; }
+    #board text { text-anchor: middle; dominant-baseline: central; }
+    .number { fill: #fff; font-size: 24px; }
+    .marker { fill: #0050ef; stroke: #fff; stroke-width: 2; }
+    .tag { fill: #0050ef; stroke: #fff; stroke-width: 4; paint-order: stroke; font: bold 22px system-ui; }
+    .hits { flex: 1 1 25rem; }
+    table { width: 100%; border-collapse: collapse; text-align: center; }
+    th, td { border: 1px solid #999; padding: 0.6rem; }
+    td.sicher { background: #d5e8d4; }
+    td.knapp { background: #fff2cc; }
+    td.unklar { background: #f8cecc; }
+    button { margin-top: 1rem; padding: 0.8rem 2rem; font-size: 1.1rem; }
+    #cameras { display: flex; flex-wrap: wrap; gap: 1rem; }
+    #cameras figure { flex: 1 1 20rem; margin: 0; }
+    #cameras img { width: 100%; }
+  </style>
+</head>
+<body>
+  <p id="connection" role="alert" hidden></p>
+  <header>
+    <span id="turn">Aufnahme</span>
+    <strong id="total">Summe: 0</strong>
+    <span id="status" role="status">Verbinde ...</span>
+  </header>
+  <main>
+    <svg id="board" role="img" aria-label="Scheibe mit Treffern"></svg>
+    <div class="hits">
+      <table>
+        <thead>
+          <tr><th>Dart</th><th>Feld</th><th>Punkte</th><th>Kameras</th><th>Sicherheit</th></tr>
+        </thead>
+        <tbody id="darts"></tbody>
+      </table>
+      <button id="next">Nächste Aufnahme</button>
+    </div>
+  </main>
+  <section id="cameras"></section>
+  <script src="live.js"></script>
+</body>
+</html>

@@ -7,6 +7,7 @@ from finn_gewinnt import cli, storage
 from finn_gewinnt.cameras import live
 from finn_gewinnt.cameras.replay import ReplaySource
 from finn_gewinnt.cameras.source import Frame, FrameSet, RecordingError
+from finn_gewinnt.web import server
 
 
 class FakeCameras:
@@ -98,3 +99,27 @@ def test_detect_scores_new_dart(after, output, images, only_d15, calibrations, t
     assert status == 0
     assert output in capsys.readouterr().out
     assert len(list(control.glob("*-axis.png"))) == 3
+
+
+def test_live_without_calibration_gives_message(tmp_path, capsys):
+    assert cli.main(["live", "--data", str(tmp_path)]) == 1
+    assert "Keine lesbare Kalibrierung" in capsys.readouterr().err
+
+
+def test_live_opens_cameras_of_the_calibration(monkeypatch, tmp_path):
+    found = [live.CameraInfo(i, "Kamera", unique_id, True) for i, unique_id in enumerate("abc")]
+    monkeypatch.setattr(live, "list_cameras", lambda: found)
+    monkeypatch.setattr(live, "LiveCameras", FakeCameras)
+    cameras = {
+        f"cam{n}": {"unique_id": i, "board_to_image": np.eye(3).tolist(), "original_size": [9, 9]}
+        for n, i in enumerate("cab", start=1)
+    }
+    (tmp_path / "meta.json").write_text(json.dumps({"cameras": cameras}), encoding="utf-8")
+    served = []
+    monkeypatch.setattr(server, "serve_live", lambda *args: served.append(args))
+
+    assert cli.main(["live", "--data", str(tmp_path), "--port", "1234"]) == 0
+
+    assert FakeCameras.indices == [2, 0, 1]
+    assert served[0][0] == 1234
+    assert list(served[0][2]) == ["cam1", "cam2", "cam3"]
