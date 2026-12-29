@@ -38,7 +38,7 @@ Kameras werden im Browser gewählt und mit 4 Klicks kalibriert. Ein Klick auf ei
   **Note:** `test_inaccurate_clicks_give_same_boundaries`; dazu 90 Zufallsversuche: 89 innerhalb 0,1 mm, 1 abgelehnt
 * [x] Falsche Reihenfolge oder unbrauchbare Klicks werden abgelehnt und erklärt
   **Note:** `test_unusable_clicks_are_rejected_with_reason`, Browsertest. Alle um eine gerade Zahl Felder gedrehten Klicks sind nicht erkennbar, nur an den Zahlen im Overlay
-* [ ] Von Hand: Feldgrenzen liegen bei allen 3 echten Kameras sichtbar auf den Drähten (manual testing required)
-  **Note:** Claude hat es am Overlay von Live-Bildern geprüft, Sichtprüfung am Gerät offen.
+* [x] Von Hand: Feldgrenzen liegen bei allen 3 echten Kameras sichtbar auf den Drähten
+  **Note:** Vom Nutzer am Gerät geprüft (2026-12-29)
 * [x] Alle Tests und der Linter laufen fehlerfrei
   **Note:** 107 Tests, `ruff check`, `ruff format --check`
