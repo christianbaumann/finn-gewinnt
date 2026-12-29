@@ -34,4 +34,5 @@ uv run pytest -k <Teil des Testnamens>
 - Welche Kamera welche Kalibrierung hat, entscheidet der Bildabgleich (`match_cameras`), nicht die gespeicherte ID; dessen Schwellwerte sind an `tests/fixtures/dart-*` gemessen
 - Scheibenmaße meinen die Drahtmitte (gemessen), nicht die Normmaße; Änderungen gegen `tests/fixtures/throw-01/calibration.json` prüfen
 - Live und Wiedergabe erkennen über `vision.scene.recognize` mit den Kameras aus `Shot.changed` und der leeren Scheibe aus `Shot.empty` (blendet steckende Darts aus); Aufnahmen speichern beides und das volle Bild, sonst weicht die Wiedergabe ab
+- Dartrichtung: `Calibration.dart_direction` schätzt sie aus der Homographie. `dart_axis.py` bestimmt damit das Spitzenende (nicht über die Breite der Flights) und verwirft Flecken und Linien, die mehr als etwa 70° abweichen
 - `ImageLine` und `BoardLine`: der zweite Punkt ist das sichtbare Spitzenende, `locate` entscheidet damit bei widersprüchlichen Linien

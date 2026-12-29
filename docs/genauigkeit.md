@@ -33,13 +33,13 @@ Hauptursachen:
 - Die verbleibenden zwei Linien sind fast parallel oder eine ist falsch, weil Flights den Schaft verdecken.
 - 5 Fehler sind Darts neben dem Double-Ring.
 
-Danach in drei Runden verbessert: alle Kameras auswerten; Darts neben der Wertung und knapp neben der Scheibe suchen; angestoßene steckende Darts ausblenden. "Heute": dieselben Bilder mit dem aktuellen Stand und allen Kameras.
+Danach in vier Runden verbessert: alle Kameras auswerten; Darts neben der Wertung und knapp neben der Scheibe suchen; angestoßene steckende Darts ausblenden; Linien verwerfen, die ein steckender Dart aus Sicht der Kamera nicht haben kann. "Heute": dieselben Bilder mit dem aktuellen Stand und allen Kameras.
 
 | Würfe | Beim Werfen | Heute |
 |---|---|---|
-| 191 (erste Messung) | 175 (91,6 %) | 184 |
-| 70 | 64 (91,4 %) | 67 |
+| 191 (erste Messung) | 175 (91,6 %) | 186 |
+| 70 | 64 (91,4 %) | 68 |
 | 86 | 76 (88,4 %) | 82 |
-| 347 gesamt | 315 (90,8 %) | 333 (96,0 %) |
+| 347 gesamt | 315 (90,8 %) | 336 (96,8 %) |
 
-Alle diese Würfe dienten zum Nachbessern, die Gegenprobe mit neuen steht aus. `evaluate` zeigt für die erste Messung 181, weil diese Aufnahmen nur die damals ausgewerteten Kameras nennen.
+Alle diese Würfe dienten zum Nachbessern, die Gegenprobe mit neuen steht aus. `evaluate` zeigt für die erste Messung 183, weil diese Aufnahmen nur die damals ausgewerteten Kameras nennen.

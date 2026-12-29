@@ -20,6 +20,8 @@ MIN_DART_PX = 250
 MIN_LENGTH_PX = 40
 # Barrel oder Schaft: deutlich länger als breit, gibt die Richtung des Darts vor
 MIN_ELONGATION = 3.0
+# Weicht eine Linie mehr als etwa 70 Grad von der möglichen Dartrichtung ab, ist sie kein Dart
+MIN_DIRECTION_MATCH = 0.35  # Kosinus
 # Weitere Teile desselben Darts liegen so nah an der Achse (Flights bis zur halben Breite)
 JOIN_DISTANCE_PX = 12
 # Stücke eines zerfallenen Schafts: kleine Lücke, beide in Richtung des Ganzen
@@ -130,8 +132,25 @@ def _continues(first: np.ndarray, second: np.ndarray) -> bool:
     )
 
 
-def _dart_pixels(mask: np.ndarray, target: np.ndarray) -> tuple[np.ndarray, np.ndarray] | None:
+def _toward_tip(
+    center: np.ndarray, direction: np.ndarray, calibration: Calibration
+) -> np.ndarray | None:
+    """Richtung zur Spitze gedreht, None wenn ein steckender Dart nicht so liegen kann."""
+    # Die Flights ragen zur Kamera
+    match = -(direction @ calibration.dart_direction(center))
+    if abs(match) < MIN_DIRECTION_MATCH:
+        return None
+    return direction if match > 0 else -direction
+
+
+def _dart_pixels(
+    mask: np.ndarray, target: np.ndarray, calibration: Calibration
+) -> tuple[np.ndarray, np.ndarray] | None:
     """Pixel des Darts und seine Richtung: größte Gruppe von Flecken, die ins Ziel reicht."""
+
+    def is_possible(pixels: np.ndarray) -> bool:
+        return _toward_tip(*_principal_axis(pixels), calibration) is not None
+
     count, labels = cv2.connectedComponents(mask)
     parts = []
     for label in range(1, count):
@@ -139,15 +158,19 @@ def _dart_pixels(mask: np.ndarray, target: np.ndarray) -> tuple[np.ndarray, np.n
         if len(rows) >= MIN_PART_PX:
             parts.append((np.c_[cols, rows].astype(float), target[rows, cols].any()))
     # Nur was das Ziel berührt, gibt die Richtung vor: sonst führt Bewegung im Hintergrund
-    spines = [pixels for pixels, hits in parts if hits and _is_elongated(pixels)]
+    spines = [
+        pixels for pixels, hits in parts if hits and _is_elongated(pixels) and is_possible(pixels)
+    ]
     if not spines:
         spines = [
             np.vstack([first, second])
             for (first, hits), (second, also_hits) in combinations(parts, 2)
-            if (hits or also_hits) and _continues(first, second)
+            if (hits or also_hits)
+            and _continues(first, second)
+            and is_possible(np.vstack([first, second]))
         ]
     groups = []
-    for spine in spines or [pixels for pixels, _ in parts]:
+    for spine in spines or [pixels for pixels, _ in parts if is_possible(pixels)]:
         center, direction = _principal_axis(spine)
         members = [
             (pixels, hits)
@@ -192,9 +215,9 @@ def find_dart_axis(
         changed = _without_stuck_darts(changed, empty, before, disc)
     # Weiter außen nur, wenn innen nichts ist: neben der Wertung, dann knapp neben der Scheibe
     found = (
-        _dart_pixels(changed, disc_mask(calibration, TIP_RADIUS_MM))
-        or _dart_pixels(changed, disc)
-        or _dart_pixels(changed, _widened(disc, EDGE_MARGIN_PX))
+        _dart_pixels(changed, disc_mask(calibration, TIP_RADIUS_MM), calibration)
+        or _dart_pixels(changed, disc, calibration)
+        or _dart_pixels(changed, _widened(disc, EDGE_MARGIN_PX), calibration)
     )
     if found is None:
         return None
@@ -203,12 +226,6 @@ def find_dart_axis(
     positions, centers, widths = _slices(pixels, center, direction)
     if np.ptp(positions) < MIN_LENGTH_PX:
         return None
-    # Das Ende mit den Flights ist breiter, die Richtung zeigt danach zur Spitze
-    quarter = max(len(widths) // 4, 1)
-    if widths[-quarter:].mean() > widths[:quarter].mean():
-        direction, positions = -direction, -positions
-        order = slice(None, None, -1)
-        positions, centers, widths = positions[order], centers[order], widths[order]
     narrow = widths <= MAX_SHAFT_WIDTH_PX
     if narrow.sum() >= MIN_SHAFT_SLICES:
         used = centers[narrow]
@@ -218,8 +235,10 @@ def find_dart_axis(
             if len(kept) < MIN_SHAFT_SLICES:
                 break
             used = kept
-        center, fitted = _principal_axis(used)
-        direction = fitted if fitted @ direction > 0 else -fitted
+        center, direction = _principal_axis(used)
+    direction = _toward_tip(center, direction, calibration)
+    if direction is None:
+        return None
     tip = center + ((pixels - center) @ direction).max() * direction
     tail = tip - LINE_LENGTH_PX * direction
     return (float(tail[0]), float(tail[1])), (float(tip[0]), float(tip[1]))

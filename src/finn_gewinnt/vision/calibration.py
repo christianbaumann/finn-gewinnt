@@ -97,6 +97,35 @@ class Calibration:
     def to_board(self, line: ImageLine) -> BoardLine:
         return self.point_to_board(line[0]), self.point_to_board(line[1])
 
+    def _camera(self) -> tuple[float, np.ndarray]:
+        """Brennweite in Pixel und Scheibennormale in Kamerakoordinaten, Vorzeichen offen.
+
+        Geschätzt aus der Homografie: Hauptpunkt in der Bildmitte, quadratische Pixel.
+        """
+        width, height = self.size
+        center = np.array([[1, 0, -width / 2], [0, 1, -height / 2], [0, 0, 1]])
+        h1, h2 = (center @ self.board_to_image)[:, :2].T
+        (a1, w1), (a2, w2) = (h1[:2], h1[2]), (h2[:2], h2[2])
+        # Beide Achsen der Scheibe sind im Raum senkrecht und gleich lang, g = 1/f²
+        factors = np.array([a1 @ a2, a1 @ a1 - a2 @ a2])
+        rest = np.array([w1 * w2, w1**2 - w2**2])
+        focal = 1 / np.sqrt(-(factors @ rest) / (factors @ factors))
+        normal = np.cross(np.r_[a1 / focal, w1], np.r_[a2 / focal, w2])
+        return float(focal), normal / np.linalg.norm(normal)
+
+    def dart_direction(self, pixel: ImagePoint) -> np.ndarray:
+        """Einheitsvektor im Bild von der Spitze zu den Flights.
+
+        Gilt für einen Dart, der bei `pixel` senkrecht in der Scheibe steckt.
+        """
+        focal, normal = self._camera()
+        offset = np.array(pixel) - np.array(self.size) / 2
+        # Die Flights liegen auf der Seite der Kamera
+        if normal @ np.r_[offset / focal, 1] > 0:
+            normal = -normal
+        direction = focal * normal[:2] - normal[2] * offset
+        return direction / np.linalg.norm(direction)
+
 
 def _xy(points: Sequence[BoardPoint]) -> np.ndarray:
     return np.array([(p.x, p.y) for p in points])

@@ -88,3 +88,70 @@ def test_movement_away_from_the_board_is_no_dart():
     before, after, calibration, _ = _dart_above_board(30)
 
     assert find_dart_axis(before, after, calibration) is None
+
+
+CAMERAS = ["cam1", "cam2", "cam3"]
+DART_COLOR = (255, 0, 255)
+
+
+def _bar(image, start, end, width):
+    ends = [tuple(int(v) for v in np.round(p)) for p in (start, end)]
+    return cv2.line(image.copy(), *ends, DART_COLOR, width)
+
+
+def _spot(name):
+    """Leere Scheibe, eine Stelle darauf und die dort mögliche Dartrichtung."""
+    calibration = recorded_calibrations()[name]
+    spot = calibration.project(np.array([(0.0, 0.0)]))[0]
+    return throw(1, "before")[name], calibration, spot, calibration.dart_direction(spot)
+
+
+@pytest.mark.parametrize("name", CAMERAS)
+@pytest.mark.parametrize("width", [8, 45], ids=["länglich", "unförmig"])
+def test_change_across_possible_dart_direction_is_no_dart(width, name):
+    before, calibration, spot, (dx, dy) = _spot(name)
+    across = 50 * np.array([-dy, dx])
+
+    after = _bar(before, spot - across, spot + across, width)
+
+    assert find_dart_axis(before, after, calibration) is None
+
+
+@pytest.mark.parametrize("name", CAMERAS)
+def test_dart_is_found_beside_larger_impossible_change(name):
+    before, calibration, spot, direction = _spot(name)
+    across = np.array([-direction[1], direction[0]])
+    dart = _bar(before, spot, spot + 80 * direction, 8)
+    # Größer als der Dart und nicht in seiner Verlängerung
+    beside = spot - 50 * direction
+    after = _bar(dart, beside + 20 * across, beside + 160 * across, 12)
+
+    _, tip = find_dart_axis(before, after, calibration)
+
+    assert tip == pytest.approx(spot, abs=10)
+
+
+@pytest.mark.parametrize("name", CAMERAS)
+def test_tip_is_found_when_flights_look_narrower_than_shaft(name):
+    before, calibration, spot, direction = _spot(name)
+    middle, end = spot + 50 * direction, spot + 100 * direction
+    after = _bar(_bar(before, spot, middle, 14), middle, end, 6)
+
+    _, tip = find_dart_axis(before, after, calibration)
+
+    assert tip == pytest.approx(spot, abs=10)
+
+
+@pytest.mark.parametrize("name", CAMERAS)
+def test_broken_shaft_is_found_beside_impossible_change(name):
+    before, calibration, spot, direction = _spot(name)
+    across = np.array([-direction[1], direction[0]])
+    after = before
+    for start in (0, 45):
+        after = _bar(after, spot + start * direction, spot + (start + 25) * direction, 10)
+    beside = spot - 50 * direction
+    after = _bar(after, beside + 20 * across, beside + 160 * across, 12)
+
+    _, tip = find_dart_axis(before, after, calibration)
+
+    assert tip == pytest.approx(spot, abs=10)

@@ -1,10 +1,12 @@
 import math
 
+import cv2
 import numpy as np
 import pytest
+from sequence import calibrations as recorded_calibrations
 
 from finn_gewinnt.domain import board
-from finn_gewinnt.vision.calibration import CalibrationError, calibrate
+from finn_gewinnt.vision.calibration import Calibration, CalibrationError, calibrate
 
 CAMERAS = ["cam1", "cam2", "cam3"]
 RADII = {
@@ -62,3 +64,112 @@ def test_inaccurate_clicks_give_same_boundaries(name, directions, images, calibr
 def test_unusable_clicks_are_rejected_with_reason(change, message, images, truth):
     with pytest.raises(CalibrationError, match=message):
         calibrate(images["cam1"], change(truth["cam1"]["clicks"]))
+
+
+IMAGE_SIZE = (1280, 720)
+# Brennweite in px, Kameraposition in mm vor der Scheibe (x, y, Abstand)
+POSES = [
+    (700, (0, -350, 300)),
+    (750, (320, 180, 330)),
+    (600, (-280, 250, 450)),
+]
+BOARD_POINTS = np.array([(0, 0), (0, 165), (103, 0), (-90, -120), (60, -40)], float)
+FLIGHT_HEIGHT_MM = 80
+
+
+def _synthetic_camera(focal, position):
+    """Kamera an `position`, Blick auf die Scheibenmitte. z zeigt aus der Scheibe."""
+    forward = -np.array(position, float) / np.linalg.norm(position)
+    right = np.cross(forward, (0, 0, 1))
+    right /= np.linalg.norm(right)
+    rotation = np.array([right, np.cross(forward, right), forward])
+    matrix = np.array([[focal, 0, IMAGE_SIZE[0] / 2], [0, focal, IMAGE_SIZE[1] / 2], [0, 0, 1]])
+    translation = -rotation @ position
+
+    def project(points):
+        image, _ = cv2.projectPoints(
+            points, cv2.Rodrigues(rotation)[0], translation, matrix.astype(float), None
+        )
+        return image[:, 0]
+
+    homography = matrix @ np.column_stack([rotation[:, :2], translation])
+    return homography, project
+
+
+@pytest.mark.parametrize("focal,position", POSES)
+# Eine Homografie gilt nur bis auf den Faktor, auch mit anderem Vorzeichen
+@pytest.mark.parametrize("scale", [1, -2])
+def test_dart_direction_matches_point_above_board(focal, position, scale):
+    homography, project = _synthetic_camera(focal, position)
+    calibration = Calibration(scale * homography / homography[2, 2], IMAGE_SIZE)
+    tips = np.c_[BOARD_POINTS, np.zeros(len(BOARD_POINTS))]
+
+    pixels = project(tips)
+    expected = project(tips + (0, 0, FLIGHT_HEIGHT_MM)) - pixels
+    expected /= np.linalg.norm(expected, axis=1)[:, None]
+
+    actual = [calibration.dart_direction(pixel) for pixel in pixels]
+    np.testing.assert_allclose(actual, expected, atol=1e-6)
+
+
+# Je Kamera und Wurf dart-01 bis dart-13, an den Bildern abgelesen: (Spitze, Punkt Richtung Flights)
+RECORDED_DARTS = {
+    "cam1": [
+        ((854, 300), (893, 176)),
+        ((892, 718), (975, 480)),
+        ((208, 572), (70, 320)),
+        ((593, 418), (620, 190)),
+        ((558, 420), (560, 200)),
+        ((440, 262), (456, 180)),
+        ((768, 350), (810, 176)),
+        ((744, 332), (752, 180)),
+        ((762, 345), (785, 180)),
+        ((518, 258), (518, 176)),
+        ((487, 282), (481, 182)),
+        ((538, 718), (555, 500)),
+        ((356, 432), (262, 260)),
+    ],
+    "cam2": [
+        ((392, 300), (360, 175)),
+        ((773, 258), (782, 170)),
+        ((1014, 570), (1140, 300)),
+        ((646, 420), (636, 180)),
+        ((668, 420), (688, 200)),
+        ((400, 718), (478, 350)),
+        ((480, 335), (455, 170)),
+        ((465, 345), (445, 175)),
+        ((487, 325), (497, 200)),
+        ((370, 590), (250, 320)),
+        ((506, 556), (480, 280)),
+        ((926, 336), (970, 170)),
+        ((820, 564), (930, 340)),
+    ],
+    "cam3": [
+        ((608, 716), (620, 540)),
+        ((288, 395), (215, 250)),
+        ((620, 208), (620, 170)),
+        ((627, 398), (615, 200)),
+        ((636, 380), (633, 200)),
+        ((976, 410), (880, 190)),
+        ((614, 596), (600, 320)),
+        ((648, 590), (680, 340)),
+        ((600, 585), (590, 320)),
+        ((956, 444), (1060, 220)),
+        ((866, 390), (890, 190)),
+        ((410, 284), (376, 170)),
+        ((700, 275), (714, 190)),
+    ],
+}
+# Etwa 70 Grad: weiter weg von der Senkrechten steckt kein Dart
+MIN_DIRECTION_COSINE = 0.35
+
+
+@pytest.mark.parametrize("name", CAMERAS)
+def test_dart_direction_fits_recorded_darts(name):
+    calibration = recorded_calibrations()[name]
+
+    for number, (tip, rear) in enumerate(RECORDED_DARTS[name], start=1):
+        along = np.subtract(rear, tip)
+        cosine = calibration.dart_direction(tip) @ along / np.linalg.norm(along)
+
+        assert cosine > MIN_DIRECTION_COSINE, f"dart-{number:02}"
