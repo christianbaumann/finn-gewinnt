@@ -1,0 +1,40 @@
+{
+  "expected": [
+    "BULL",
+    "25",
+    "D15"
+  ],
+  "note": "Alle 3 Darts stecken gleichzeitig, Reihenfolge der Wuerfe unbekannt",
+  "cameras": {
+    "cam1": {
+      "crop_offset": [
+        0,
+        190
+      ],
+      "original_size": [
+        1280,
+        720
+      ]
+    },
+    "cam2": {
+      "crop_offset": [
+        0,
+        80
+      ],
+      "original_size": [
+        1280,
+        720
+      ]
+    },
+    "cam3": {
+      "crop_offset": [
+        0,
+        120
+      ],
+      "original_size": [
+        1280,
+        720
+      ]
+    }
+  }
+}
