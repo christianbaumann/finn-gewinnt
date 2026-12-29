@@ -25,6 +25,7 @@ Für Referenzdart und Varianten steht fest, wie gut die Erkennung heute ist und 
 ## Work
 
 * [ ] `generate.py`: Satz, Teil, Anzahl, Startwert und Zielordner als Argumente, speichert über `save_turn`, ergänzt `synth`
+* [ ] `spec` um `traits(spec)` aus `variants.py` ergänzen, sonst fehlen die benannten Eigenschaften in der Auswertung; Varianten je Problemfall mit eigenem Aufruf ziehen, damit jeder Wert in jedem Fall gleich oft vorkommt
 * [ ] Leere Scheiben aus den vorhandenen Aufnahmen wählen. `data/` liegt nicht in Git: in einem Worktree den Pfad zum Hauptordner übergeben
 * [ ] Beide Sätze erzeugen: je 120 schwierige und 40 wie echt verteilte Aufnahmen
 * [ ] Mit `report.py` auswerten, Fehlerbilder ansehen, Ursachen ordnen
