@@ -18,7 +18,7 @@ Zählweise:
 
 ## Ergebnis 2026-12-29
 
-Winmau Blade 6, 3 Kameras mit 1280x720.
+Winmau Blade 6, 3 Kameras OV9732 mit 1280x720.
 
 Erste Messung: 175 von 191 Würfen richtig (91,6 %), Ergebnis nach höchstens 0,50 s.
 

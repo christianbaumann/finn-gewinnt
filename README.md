@@ -16,7 +16,7 @@ Jede Kamera liefert eine Linie entlang des Darts, der Schnittpunkt ist der Einst
 
 ## Start
 
-Voraussetzung: [uv](https://docs.astral.sh/uv/), 3 USB-Kameras mit 1280x720.
+Voraussetzung: [uv](https://docs.astral.sh/uv/), 3 USB-Kameras mit 1280x720 (verwendet: OV9732).
 
 ```sh
 uv sync
