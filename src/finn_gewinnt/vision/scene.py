@@ -7,13 +7,12 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from enum import Enum
 
-import cv2
 import numpy as np
 
 from finn_gewinnt.cameras.source import FrameSet
 from finn_gewinnt.domain import board
 from finn_gewinnt.vision.calibration import Calibration, ImageLine, align
-from finn_gewinnt.vision.dart_axis import change_mask, disc_mask, find_dart_axis
+from finn_gewinnt.vision.dart_axis import change_mask, disc_mask, find_dart_axis, relit
 from finn_gewinnt.vision.locate import Hit, locate
 
 # So lange ohne Bewegung, bis ausgewertet wird
@@ -34,8 +33,6 @@ REMOVAL_SHARE = 0.5
 CHECK_S = 1.0
 # Mit weniger Kameras gibt es keinen Treffer, das Vergleichsbild bleibt dann unberührt
 MIN_CAMERAS = 2
-# Jeder wievielte Pixel für die Helligkeit zählt
-GAIN_STEP = 8
 
 Images = Mapping[str, np.ndarray]
 
@@ -52,6 +49,7 @@ class Shot:
 
     before: Images
     after: Images
+    empty: Images  # leere Scheibe dieser Aufnahme
     changed: tuple[str, ...]  # ausgewertete, also alle nicht verrutschten Kameras
 
 
@@ -64,6 +62,7 @@ class Recognition:
 def recognize(
     before: Images,
     after: Images,
+    empty: Images,
     calibrations: Mapping[str, Calibration],
     changed: Iterable[str],
 ) -> Recognition:
@@ -71,7 +70,7 @@ def recognize(
     axes, lines = {}, []
     for name in changed:
         calibration = calibrations[name]
-        axis = find_dart_axis(before[name], after[name], calibration)
+        axis = find_dart_axis(before[name], after[name], calibration, empty[name])
         if axis:
             axes[name] = axis
             lines.append(calibration.to_board(axes[name]))
@@ -168,10 +167,8 @@ class Scene:
         """Leere Scheibe in der Helligkeit des aktuellen Bilds."""
         result = {}
         for name, area in self._areas.items():
-            sample = np.s_[::GAIN_STEP, ::GAIN_STEP]
-            now, then = (i[name][area][sample][self._discs[name][sample]] for i in (images, empty))
-            gain = np.median((now.astype(np.float32) + 1) / (then.astype(np.float32) + 1))
-            result[name] = cv2.convertScaleAbs(empty[name], alpha=float(gain))
+            result[name] = np.zeros_like(empty[name])
+            result[name][area] = relit(empty[name][area], images[name][area], self._discs[name])
         return result
 
     def _looks_like(self, empty: Images, images: Images) -> bool:
@@ -275,8 +272,9 @@ class Scene:
     def _new_dart(
         self, before: Images, after: Images, changed: list[str]
     ) -> NewDart | Unrecognized:
-        found = recognize(before, after, self._calibrations, changed)
-        shot = Shot(before, after, tuple(changed))
+        empty = self._empties[-1]
+        found = recognize(before, after, empty, self._calibrations, changed)
+        shot = Shot(before, after, empty, tuple(changed))
         if not found.axes:
             return Unrecognized(shot)
         self._occupied = True

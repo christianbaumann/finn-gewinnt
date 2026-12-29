@@ -45,7 +45,7 @@ def test_snapshot_into_calibration_folder_keeps_calibration(tmp_path, images, ca
 
 def test_turn_keeps_full_images(tmp_path, images, only_d15, calibrations):
     ids = {name: name for name in images}
-    shot = Shot(images, only_d15, ("cam1",))
+    shot = Shot(images, only_d15, images, ("cam1",))
 
     storage.save_turn(tmp_path / "turn", [(Dart(), shot, False)], ids, calibrations, True)
 
@@ -58,8 +58,8 @@ def test_turn_keeps_full_images(tmp_path, images, only_d15, calibrations):
 
 
 def test_saved_turn_is_recognized_like_the_live_images(tmp_path, images, only_d15, calibrations):
-    live = recognize(images, only_d15, calibrations, list(calibrations))
-    shot = Shot(images, only_d15, tuple(calibrations))
+    live = recognize(images, only_d15, images, calibrations, list(calibrations))
+    shot = Shot(images, only_d15, images, tuple(calibrations))
     ids = {name: name for name in images}
 
     storage.save_turn(tmp_path / "turn", [(Dart(), shot, False)], ids, calibrations, True)
@@ -67,4 +67,34 @@ def test_saved_turn_is_recognized_like_the_live_images(tmp_path, images, only_d1
     before, after = (
         storage.load_images(tmp_path / "turn", label) for label in ("dart1-before", "dart1-after")
     )
-    assert recognize(before, after, calibrations, list(calibrations)) == live
+    assert recognize(before, after, images, calibrations, list(calibrations)) == live
+
+
+def test_empty_board_is_saved_once_per_turn(tmp_path, images, only_d15, darts, calibrations):
+    ids = {name: name for name in images}
+    shots = [Shot(images, only_d15, images, ("cam1",)), Shot(only_d15, darts, images, ("cam1",))]
+
+    storage.save_turn(
+        tmp_path / "turn", [(Dart(), shot, False) for shot in shots], ids, calibrations, True
+    )
+
+    _, saved = storage.load_turn(tmp_path / "turn")
+    assert [dart.empty for dart in saved] == ["empty1", "empty1"]
+    assert len(list((tmp_path / "turn").glob("cam1-empty*.png"))) == 1
+    empty = storage.load_images(tmp_path / "turn", "empty1")
+    assert all(np.array_equal(empty[name], image) for name, image in images.items())
+
+
+def test_older_turn_uses_image_before_first_dart_as_empty_board(
+    tmp_path, images, only_d15, darts, calibrations
+):
+    ids = {name: name for name in images}
+    shots = [Shot(images, only_d15, images, ("cam1",)), Shot(only_d15, darts, images, ("cam1",))]
+    folder = tmp_path / "turn"
+    storage.save_turn(folder, [(Dart(), shot, False) for shot in shots], ids, calibrations, True)
+    meta = json.loads((folder / "meta.json").read_text(encoding="utf-8"))
+    for entry in meta["darts"]:
+        del entry["empty"]
+    (folder / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
+
+    assert [dart.empty for dart in storage.load_turn(folder)[1]] == ["dart1-before"] * 2

@@ -3,7 +3,7 @@
 import cv2
 import numpy as np
 import pytest
-from sequence import FRAME_S, Clock, calibrations, hand, throw
+from sequence import FRAME_S, Clock, bumped, calibrations, hand, throw
 
 from finn_gewinnt.domain import board
 from finn_gewinnt.domain.board import score_at
@@ -199,3 +199,28 @@ def test_moved_camera_is_not_evaluated():
 
     assert player.scene.moved == {"cam3"}
     assert player.events[0][1].shot.changed == ("cam1", "cam2")
+
+
+@pytest.mark.parametrize(
+    ("first", "number", "expected"), [(1, 2, "D6"), (7, 8, "T20"), (7, 9, "T20"), (10, 11, "T11")]
+)
+def test_new_dart_counts_although_it_bumps_a_stuck_one(first, number, expected):
+    empty, stuck = throw(first, "before"), throw(number, "before")
+    player = Player().show(empty)
+    for earlier in range(first, number):
+        player.show(throw(earlier, "after"))
+
+    player.show(bumped(throw(number, "after"), empty, stuck))
+
+    assert player.fields[-1] == expected
+
+
+def test_bump_is_ignored_after_light_changed_with_darts_in_board(player):
+    empty, stuck = throw(1, "before"), throw(2, "before")
+    player.show(stuck)
+    for factor in np.linspace(1.0, 1.3, 60):
+        player.show(brighter(stuck, factor), FRAME_S)
+
+    player.show(brighter(bumped(throw(2, "after"), empty, stuck), 1.3))
+
+    assert player.fields == ["D20", "D6"]

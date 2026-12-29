@@ -128,19 +128,31 @@ def save_turn(
         shutil.rmtree(draft, ignore_errors=True)
         draft.mkdir(parents=True)
         entries = []
+        empties: list[tuple[Mapping[str, np.ndarray], str]] = []
+
+        def save(images: Mapping[str, np.ndarray], label: str) -> str:
+            frames = FrameSet(tuple(Frame(n, i, 0.0) for n, i in images.items()))
+            save_frames(frames, draft, label, camera_ids, calibrations, crop=False)
+            return label
+
         for number, (dart, shot, removed) in enumerate(darts, start=1):
             entry = {
                 "before": None,
                 "after": None,
+                "empty": None,
                 "changed": [],
                 "recognized": _recognized(dart),
                 "confirmed": None if removed else _result(dart.position, dart.score),
             }
             if shot:
                 for key, images in (("before", shot.before), ("after", shot.after)):
-                    entry[key] = f"dart{number}-{key}"
-                    frames = FrameSet(tuple(Frame(n, i, 0.0) for n, i in images.items()))
-                    save_frames(frames, draft, entry[key], camera_ids, calibrations, crop=False)
+                    entry[key] = save(images, f"dart{number}-{key}")
+                # Gilt fast immer für die ganze Aufnahme und wird dann nur einmal gespeichert
+                label = next((name for images, name in empties if images is shot.empty), None)
+                if label is None:
+                    label = save(shot.empty, f"empty{len(empties) + 1}")
+                    empties.append((shot.empty, label))
+                entry["empty"] = label
                 entry["changed"] = list(shot.changed)
             entries.append(entry)
         meta_path = draft / META_FILE
@@ -162,6 +174,7 @@ class SavedDart:
     changed: tuple[str, ...]
     before: str | None  # Label der Bilder
     after: str | None
+    empty: str | None  # leere Scheibe
 
 
 def load_turn(folder: Path) -> tuple[bool, list[SavedDart]]:
@@ -170,6 +183,8 @@ def load_turn(folder: Path) -> tuple[bool, list[SavedDart]]:
     try:
         meta = json.loads(path.read_text(encoding="utf-8"))
         darts = []
+        # Ältere Aufnahmen speichern keine leere Scheibe, vor dem ersten Dart ist sie es meist
+        first = next((e["before"] for e in meta["darts"] if e["before"]), None)
         for entry in meta["darts"]:
             confirmed = entry["confirmed"]
             result = confirmed or {"field": None, "position": None}
@@ -183,6 +198,7 @@ def load_turn(folder: Path) -> tuple[bool, list[SavedDart]]:
                     tuple(entry["changed"]),
                     entry["before"],
                     entry["after"],
+                    entry.get("empty", first),
                 )
             )
         return meta["verified"], darts

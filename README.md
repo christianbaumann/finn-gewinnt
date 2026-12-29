@@ -77,7 +77,7 @@ Die Ringradien in `domain/board.py` sind an einer Winmau Blade 6 gemessen (Draht
 
 ### Gespeicherte Aufnahmen
 
-Nur bestätigte Aufnahmen landen in `data/turns/<Zeit>-<Aufnahme>/` (anderer Ort: `--turns`): je Dart die Bilder davor (`dartN-before`) und danach (`dartN-after`), in `meta.json` das erkannte (`recognized`) und bestätigte (`confirmed`) Ergebnis samt Kalibrierung. Die Bilder sind vollständig (1280x720), der Hintergrund samt Personen ist darauf. Eine spätere Änderung setzt `verified` auf `false`, bis erneut bestätigt wird.
+Nur bestätigte Aufnahmen landen in `data/turns/<Zeit>-<Aufnahme>/` (anderer Ort: `--turns`): die leere Scheibe (`empty1`), je Dart die Bilder davor (`dartN-before`) und danach (`dartN-after`), in `meta.json` das erkannte (`recognized`) und bestätigte (`confirmed`) Ergebnis samt Kalibrierung. Die Bilder sind vollständig (1280x720), der Hintergrund samt Personen ist darauf. Eine Aufnahme braucht ca. 24 MB. Eine spätere Änderung setzt `verified` auf `false`, bis erneut bestätigt wird.
 
 ## Genauigkeit messen
 
@@ -85,7 +85,7 @@ Ziel: mindestens 95 % richtige Felder bei 100 Würfen, Ergebnis unter 1 s je Dar
 
 1. Mit `uv run finn-gewinnt live` spielen, bei verschiedenem Tageslicht. Jede Aufnahme vor dem Ziehen korrigieren und bestätigen: übersehene Darts ergänzen, falsche Treffer anklicken und richtig setzen.
 2. `uv run finn-gewinnt evaluate` erkennt alle bestätigten Aufnahmen aus den gespeicherten Bildern neu (anderer Ort: `--turns`).
-3. Nach Änderungen an der Erkennung mit mindestens 30 neuen Würfen in eigenem Ordner gegenprüfen, je Prüfung ein neuer Ordner: `live --turns data/turns-check2`, dann `evaluate --turns data/turns-check2`.
+3. Nach Änderungen an der Erkennung mit 100 neuen Würfen in eigenem Ordner gegenprüfen, je Prüfung ein neuer Ordner: `live --turns data/turns-check3`, dann `evaluate --turns data/turns-check3`.
 
 Ausgegeben werden Quote, Zeit bis zum Ergebnis, Fehler nach Status, Kamerazahl und Abstand zur Feldgrenze sowie die Fehlerliste. `unklar` und übersehene Darts zählen als falsch. Ergänzte Abpraller und gelöschte Treffer zählen nicht als Wurf; ein erkannter Dart, der auf "Abpraller" gesetzt wird, zählt als falsch. Nach dem Bestätigen geänderte, nicht erneut bestätigte Aufnahmen fehlen in der Quote, ihre Anzahl wird ausgegeben. Unter 95 % endet der Befehl mit Fehlercode.
 
@@ -104,14 +104,16 @@ Hauptursachen:
 - Die verbleibenden zwei Linien sind fast parallel oder eine ist falsch, weil Flights den Schaft verdecken.
 - 5 Fehler sind Darts neben dem Double-Ring.
 
-Danach verbessert: alle Kameras auswerten, Darts neben der Wertung suchen, fast parallele Linien mit bis zu 20 mm Spitzenabstand annehmen. Dieselben Bilder neu ausgewertet:
+Danach in drei Runden verbessert: alle Kameras auswerten; Darts neben der Wertung und knapp neben der Scheibe suchen; angestoßene steckende Darts ausblenden. "Beim Werfen" ist das Ergebnis mit neuen Würfen, "heute" dieselben Bilder mit dem aktuellen Stand und allen Kameras:
 
-| Würfe | Vorher | Nachher |
+| Würfe | Beim Werfen | Heute |
 |---|---|---|
-| 191 der ersten Messung, alle Kameras | 177 | 183 (95,8 %) |
-| 70 weitere | 64 | 67 (95,7 %) |
+| 191 (erste Messung) | 175 (91,6 %) | 184 |
+| 70 | 64 (91,4 %) | 67 |
+| 86 | 76 (88,4 %) | 82 |
+| 347 gesamt | 315 (90,8 %) | 333 (96,0 %) |
 
-Beide Sätze dienten zum Nachbessern, die Gegenprobe mit neuen Würfen steht aus. `evaluate` zeigt für die erste Messung 179, weil diese Aufnahmen nur die damals ausgewerteten Kameras nennen.
+Alle diese Würfe dienten zum Nachbessern, die Gegenprobe mit neuen steht aus. `evaluate` zeigt für die erste Messung 181, weil diese Aufnahmen nur die damals ausgewerteten Kameras nennen.
 
 ## Testwürfe aufnehmen
 

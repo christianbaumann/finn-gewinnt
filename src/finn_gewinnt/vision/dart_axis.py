@@ -40,6 +40,8 @@ MIN_SHAFT_SLICES = 5
 OUTLIER_PX = 3.0
 # Abstand des ersten Linienpunkts vom Spitzenende
 LINE_LENGTH_PX = 60
+# Jeder wievielte Pixel für die Helligkeit zählt
+GAIN_STEP = 8
 
 
 def change_mask(before: np.ndarray, after: np.ndarray) -> np.ndarray:
@@ -52,6 +54,21 @@ def change_mask(before: np.ndarray, after: np.ndarray) -> np.ndarray:
     changed[changed] = ~shadow
     mask = cv2.morphologyEx(changed.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
     return cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((CLOSE_PX, CLOSE_PX), np.uint8))
+
+
+def relit(empty: np.ndarray, image: np.ndarray, disc: np.ndarray) -> np.ndarray:
+    """Leere Scheibe in der Helligkeit des Bilds, gemessen innerhalb von `disc`."""
+    sample = np.s_[::GAIN_STEP, ::GAIN_STEP]
+    now, then = (i[sample][disc[sample]].astype(np.float32) + 1 for i in (image, empty))
+    return cv2.convertScaleAbs(empty, alpha=float(np.median(now / then)))
+
+
+def _without_stuck_darts(
+    changed: np.ndarray, empty: np.ndarray, before: np.ndarray, disc: np.ndarray
+) -> np.ndarray:
+    """Stößt der neue Dart einen steckenden an, verändert sich auch dieser."""
+    stuck = change_mask(relit(empty, before, disc), before)
+    return cv2.morphologyEx(changed & (1 - stuck), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
 
 
 def disc_mask(calibration: Calibration, radius: float) -> np.ndarray:
@@ -158,13 +175,21 @@ def _slices(pixels: np.ndarray, center: np.ndarray, direction: np.ndarray):
 
 
 def find_dart_axis(
-    before: np.ndarray, after: np.ndarray, calibration: Calibration
+    before: np.ndarray,
+    after: np.ndarray,
+    calibration: Calibration,
+    empty: np.ndarray | None = None,
 ) -> ImageLine | None:
-    """Linie entlang der Dartachse, der zweite Punkt ist das sichtbare Spitzenende."""
+    """Linie entlang der Dartachse, der zweite Punkt ist das sichtbare Spitzenende.
+
+    Mit dem Bild der leeren Scheibe `empty` zählen bereits steckende Darts nicht mit.
+    """
     changed = change_mask(before, after)
     disc = disc_mask(calibration, board.BOARD_RADIUS)
     if changed[disc].mean() > MAX_CHANGED_SHARE:
         return None
+    if empty is not None:
+        changed = _without_stuck_darts(changed, empty, before, disc)
     # Weiter außen nur, wenn innen nichts ist: neben der Wertung, dann knapp neben der Scheibe
     found = (
         _dart_pixels(changed, disc_mask(calibration, TIP_RADIUS_MM))

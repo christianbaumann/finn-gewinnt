@@ -8,6 +8,7 @@ import numpy as np
 from finn_gewinnt import storage
 from finn_gewinnt.cameras.replay import ReplaySource
 from finn_gewinnt.cameras.source import Frame, FrameSet
+from finn_gewinnt.vision.dart_axis import change_mask
 
 FIXTURES = Path(__file__).parent / "fixtures"
 FRAME_S = 1 / 30
@@ -46,3 +47,16 @@ class Clock:
         for _ in range(round(seconds / FRAME_S)):
             self.now += FRAME_S
             yield FrameSet(tuple(Frame(n, i, self.now) for n, i in images.items()))
+
+
+def bumped(images: Images, empty: Images, stuck: Images, shift_px: int = 8) -> Images:
+    """Der in `stuck` steckende Dart ist in `images` um einige Pixel zur Seite gerückt."""
+    result = {}
+    for name, image in images.items():
+        dart = change_mask(empty[name], stuck[name]).astype(bool)
+        moved = image.copy()
+        moved[dart] = empty[name][dart]
+        target = np.roll(dart, shift_px, axis=1)
+        moved[target] = np.roll(stuck[name], shift_px, axis=1)[target]
+        result[name] = moved
+    return result

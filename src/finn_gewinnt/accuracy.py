@@ -53,10 +53,11 @@ class Evaluation:
 def _throw(folder: Path, name: str, dart: storage.SavedDart, calibrations: dict) -> Throw:
     hit = seconds = None
     if dart.before and dart.after:
-        before = storage.load_images(folder, dart.before)
-        after = storage.load_images(folder, dart.after)
+        before, after, empty = (
+            storage.load_images(folder, label) for label in (dart.before, dart.after, dart.empty)
+        )
         start = time.perf_counter()
-        hit = recognize(before, after, calibrations, dart.changed).hit
+        hit = recognize(before, after, empty, calibrations, dart.changed).hit
         seconds = time.perf_counter() - start
     return Throw(
         name,

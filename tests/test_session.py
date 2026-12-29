@@ -2,7 +2,7 @@ import json
 
 import pytest
 from fastapi.testclient import TestClient
-from sequence import Clock, calibrations, throw
+from sequence import Clock, bumped, calibrations, throw
 
 from finn_gewinnt import accuracy, storage
 from finn_gewinnt.cameras.replay import ReplaySource
@@ -165,11 +165,11 @@ def test_saved_turn_replays_to_the_recognized_result(client, session, source, tu
     assert not any(any(camera["crop_offset"]) for camera in meta["cameras"].values())
     matrices = {n: c for n, (_, c) in storage.load_calibrations(folder).items()}
     for entry in meta["darts"]:
-        before, after = (
+        before, after, empty = (
             {f.camera: f.image for f in ReplaySource(folder, entry[key]).read().frames}
-            for key in ("before", "after")
+            for key in ("before", "after", "empty")
         )
-        hit = recognize(before, after, matrices, entry["changed"]).hit
+        hit = recognize(before, after, empty, matrices, entry["changed"]).hit
         assert score_at(hit.point).label == entry["recognized"]["field"]
         assert [hit.point.x, hit.point.y] == pytest.approx(
             entry["recognized"]["position"], abs=0.01
@@ -255,3 +255,15 @@ def test_confirmed_turn_is_evaluated(session, source, turns):
     evaluation = accuracy.evaluate(turns)
 
     assert (evaluation.right, len(evaluation.throws)) == (1, 1)
+
+
+def test_turn_started_with_stuck_darts_is_evaluated_like_live(session, source, turns):
+    empty, stuck = throw(7, "before"), throw(8, "before")
+    play(session, source, empty, throw(7, "after"))
+    session.next_turn()
+    play(session, source, throw(8, "after"), bumped(throw(9, "after"), empty, stuck))
+    live = [dart["field"] for dart in session.snapshot()["darts"]]
+    session.confirm(2)
+
+    assert len(live) == 2
+    assert [throw_.found for throw_ in accuracy.evaluate(turns).throws] == live
