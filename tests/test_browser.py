@@ -24,6 +24,7 @@ from finn_gewinnt.web.session import LiveSession
 
 sync_api = pytest.importorskip("playwright.sync_api")
 TIMEOUT_MS = 60_000
+sync_api.expect.set_options(timeout=TIMEOUT_MS)  # sonst 5 s, zu wenig für langsame Rechner
 
 
 @contextmanager

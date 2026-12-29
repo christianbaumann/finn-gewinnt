@@ -1,6 +1,5 @@
 import json
 
-import cv2
 import numpy as np
 import pytest
 
@@ -9,6 +8,7 @@ from finn_gewinnt.cameras.replay import ReplaySource
 from finn_gewinnt.cameras.source import Frame, FrameSet, RecordingError
 from finn_gewinnt.domain import board
 from finn_gewinnt.domain.turn import Dart
+from finn_gewinnt.image_file import read_image
 from finn_gewinnt.vision.scene import Shot, recognize
 
 
@@ -51,7 +51,7 @@ def test_turn_keeps_full_images(tmp_path, images, only_d15, calibrations):
 
     for label, expected in (("dart1-before", images), ("dart1-after", only_d15)):
         for name, image in expected.items():
-            saved = cv2.imread(str(tmp_path / "turn" / f"{name}-{label}.png"))
+            saved = read_image(tmp_path / "turn" / f"{name}-{label}.png")
             assert np.array_equal(saved, image)
     loaded = storage.load_calibrations(tmp_path / "turn")
     assert np.allclose(loaded["cam2"][1].board_to_image, calibrations["cam2"].board_to_image)

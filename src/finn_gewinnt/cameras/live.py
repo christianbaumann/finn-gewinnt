@@ -1,6 +1,7 @@
 import sys
 import threading
 import time
+from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
@@ -25,10 +26,17 @@ WARMUP_TIMEOUT_S = 10.0
 WARMUP_FRAMES = 15
 RETRY_DELAY_S = 0.01
 
-ACCESS_HINT = (
-    "macOS: unter Systemeinstellungen > Datenschutz & Sicherheit > Kamera "
-    "das Terminal freigeben und es neu starten."
-)
+ACCESS_HINTS = {
+    "darwin": "macOS: unter Systemeinstellungen > Datenschutz & Sicherheit > Kamera "
+    "das Terminal freigeben und es neu starten.",
+    "win32": "Windows: unter Einstellungen > Datenschutz und Sicherheit > Kamera "
+    "den Kamerazugriff und den Zugriff für Desktop-Apps erlauben.",
+}
+ACCESS_HINT = ACCESS_HINTS.get(sys.platform, "Kamerafreigabe des Betriebssystems prüfen.")
+
+# Auflisten und Öffnen brauchen dieselbe Schnittstelle, sonst passt der Index nicht.
+# Windows: CAP_ANY listet jede Kamera doppelt, MSMF fehlt in opencv-python-headless
+BACKENDS = {"darwin": cv2.CAP_AVFOUNDATION, "win32": cv2.CAP_DSHOW}
 
 
 @dataclass(frozen=True)
@@ -40,7 +48,7 @@ class CameraInfo:
 
 
 def _backend() -> int:
-    return cv2.CAP_AVFOUNDATION if sys.platform == "darwin" else cv2.CAP_ANY
+    return BACKENDS.get(sys.platform, cv2.CAP_ANY)
 
 
 def list_cameras() -> list[CameraInfo]:
@@ -52,21 +60,35 @@ def list_cameras() -> list[CameraInfo]:
     ]
 
 
+def suggest_cameras(cameras: Sequence[CameraInfo]) -> list[CameraInfo]:
+    """Die USB-Kameras nach ID sortiert, unter Windows nur die gleichnamigen.
+
+    Dort zählt auch die eingebaute Kamera eines Laptops als USB-Kamera. Sie darf eine
+    fehlende Kamera nicht unbemerkt ersetzen.
+    """
+    usb = sorted((c for c in cameras if c.is_usb), key=lambda c: c.unique_id)
+    if sys.platform == "win32" and len(usb) >= CAMERA_COUNT:
+        name, count = Counter(c.name for c in usb).most_common(1)[0]
+        if count > 1:
+            return [c for c in usb if c.name == name]
+    return usb
+
+
 def select_cameras(
     cameras: Sequence[CameraInfo], unique_ids: Sequence[str] | None = None
 ) -> list[CameraInfo]:
-    """Kameras zu den unique IDs, ohne Vorgabe die USB-Kameras nach ID sortiert.
+    """Kameras zu den unique IDs, ohne Vorgabe die aus `suggest_cameras`.
 
     Der Index gilt nur bis zum nächsten Umstecken und wird daher nie vorgegeben.
     """
     if unique_ids is None:
-        usb = [c for c in cameras if c.is_usb]
+        usb = suggest_cameras(cameras)
         if len(usb) != CAMERA_COUNT:
             raise CameraMissingError(
                 f"{len(usb)} USB-Kameras gefunden, {CAMERA_COUNT} erwartet. "
                 "USB-Verbindung prüfen oder mit --cameras wählen (siehe 'finn-gewinnt cameras')."
             )
-        return sorted(usb, key=lambda c: c.unique_id)
+        return usb
     if len(set(unique_ids)) != CAMERA_COUNT:
         raise CameraMissingError(f"Es braucht {CAMERA_COUNT} verschiedene Kameras.")
     return [find_camera(cameras, unique_id) for unique_id in unique_ids]
@@ -84,6 +106,10 @@ def open_capture(index: int) -> cv2.VideoCapture:
     capture.set(cv2.CAP_PROP_FRAME_WIDTH, FRAME_WIDTH)
     capture.set(cv2.CAP_PROP_FRAME_HEIGHT, FRAME_HEIGHT)
     capture.set(cv2.CAP_PROP_FPS, FRAME_RATE)
+    if sys.platform == "win32":
+        # Unkomprimiert reicht USB nicht für 3 Kameras. Erst nach der Größe setzen,
+        # die stellt das Format sonst zurück
+        capture.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter.fourcc(*"MJPG"))
     return capture
 
 
