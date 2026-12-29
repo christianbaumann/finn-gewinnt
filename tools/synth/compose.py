@@ -36,7 +36,9 @@ AMBIENT_RADIANCE = (1.0, 1.0, 1.15)
 
 # Kamera: Unschärfe und Rauschen wie in den Aufnahmen
 DART_BLUR_PX = 0.8
-NOISE_STD = 3.0  # Grauwerte je Bild und Kanal
+# Grauwerte je Bild und Kanal. Das Rauschen des Fotos kommt dazu: Die Differenz zweier Bilder
+# rauscht damit so stark wie bei echten.
+NOISE_STD = 2.1
 NOISE_SHARED = 0.6  # Anteil der Varianz, den die 3 Kanäle gemeinsam haben
 NOISE_BLUR_PX = 0.85
 

@@ -5,6 +5,7 @@ Nur `mitsuba_shapes` braucht Mitsuba (Gruppe `synth`).
 
 from dataclasses import dataclass
 
+import cv2
 import numpy as np
 
 from tools.synth.model import FLIGHT_PATTERNS, DartSpec, Placement
@@ -36,7 +37,11 @@ FLIGHT_OUTLINES = {
 
 TEXTURE_PX_PER_MM = 8
 VEIN_CELL_MM = 9.5
-VEIN_WIDTH_MM = 0.6
+VEIN_WIDTH_MM = 0.4
+# Echte Adern sind unterschiedlich hell: Flecken dieser Größe dunkeln sie ab
+VEIN_SHADE_MM = 6.0
+VEIN_DARKEST = 0.3
+GROOVE_SHARE = 0.35  # Anteil der Rille an Rille und Steg
 COLORFUL = ("#d8262c", "#f2c314", "#1e9e4a", "#1f62c9", "#e86aa6", "#f4f4f4")
 
 
@@ -82,7 +87,9 @@ def _barrel(spec: DartSpec) -> list[Part]:
             spec.barrel_color,
         )
     ]
-    edges = np.linspace(nose, tail, 2 * spec.barrel_rings + 2)
+    # Abwechselnd Steg und schmalere Rille, außen je ein Steg
+    widths = np.resize((1 - GROOVE_SHARE, GROOVE_SHARE), 2 * spec.barrel_rings + 1)
+    edges = nose + (tail - nose) * np.concatenate([[0], np.cumsum(widths) / widths.sum()])
     for i, (z0, z1) in enumerate(zip(edges, edges[1:], strict=False)):
         groove = i % 2 == 1
         r = radius - GROOVE_DEPTH if groove else radius
@@ -122,7 +129,11 @@ def _flight_texture(spec: DartSpec, seed: int) -> np.ndarray | None:
         return colors[rng.integers(len(colors), size=len(seeds))[distance.argmin(-1)]]
     nearest = np.partition(distance, 1, axis=-1)
     vein = nearest[..., 1] - nearest[..., 0] < VEIN_WIDTH_MM
-    return np.where(vein[..., None], _rgb(spec.flight_pattern_color), _rgb(spec.flight_color))
+    cells = np.ceil(size[::-1] / VEIN_SHADE_MM).astype(int) + 1
+    shade = cv2.resize(rng.uniform(VEIN_DARKEST, 1.0, cells), (int(width), int(height)))[..., None]
+    base = _rgb(spec.flight_color).astype(float)
+    veins = base + shade * (_rgb(spec.flight_pattern_color) - base)
+    return np.where(vein[..., None], veins, base).round().astype(np.uint8)
 
 
 def _flights(spec: DartSpec) -> list[Part]:
@@ -180,15 +191,18 @@ def _bsdf(mi, part: Part) -> dict:
         base = {"type": "rgb", "value": _linear(part.color)}
     else:
         base = {"type": "bitmap", "bitmap": mi.Bitmap(part.texture)}
-    metallic, roughness = {"metal": (0.8, 0.35), "plastic": (0.0, 0.3), "flight": (0.0, 0.45)}[
-        part.material
-    ]
+    # Mehr Glanz bei Kunststoff hellt Schwarz sichtbar auf, die echten Schäfte sind fast schwarz
+    metallic, roughness, specular = {
+        "metal": (0.9, 0.22, 0.5),
+        "plastic": (0.0, 0.3, 0.05),
+        "flight": (0.0, 0.45, 0.02),
+    }[part.material]
     bsdf = {
         "type": "principled",
         "base_color": base,
         "metallic": metallic,
         "roughness": roughness,
-        "specular": 0.2,
+        "specular": specular,
     }
     # Flügel sind Flächen ohne Dicke und von beiden Seiten zu sehen
     return {"type": "twosided", "material": bsdf} if part.material == "flight" else bsdf

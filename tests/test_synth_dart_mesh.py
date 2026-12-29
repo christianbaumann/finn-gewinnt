@@ -91,7 +91,10 @@ def test_marbled_flights_show_veins_on_dark_ground():
     texture = next(p for p in build_parts(REFERENCE_DART) if p.name == "flight_0").texture
     dark = (texture == texture.min(axis=(0, 1))).all(axis=-1).mean()
 
-    assert len(np.unique(texture.reshape(-1, 3), axis=0)) == 2
+    # Adern unterschiedlich hell, aber nie heller als ihre Farbe
+    assert len(np.unique(texture.reshape(-1, 3), axis=0)) > 10
+    pattern = np.array([int(REFERENCE_DART.flight_pattern_color[i : i + 2], 16) for i in (1, 3, 5)])
+    assert (texture <= pattern).all()
     assert 0.5 < dark < 0.95
 
 

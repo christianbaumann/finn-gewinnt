@@ -343,3 +343,26 @@ def test_rebuilt_dart_lies_on_the_axis_of_the_real_one(mi, number, point, tilt, 
         angle, offset = aside(axis, synthetic.axes[name])
         assert angle < 3, name
         assert offset < 4, name
+
+
+def test_photo_is_darkened_in_the_shadow(mi):
+    photos = dict.fromkeys(CALIBRATIONS, np.full((720, 1280, 3), 200, np.uint8))
+    darts = [dart(50, 10, tilt=25)]
+
+    result = render_throw(photos, CALIBRATIONS, darts, seed=1)
+
+    for name, calibration in CALIBRATIONS.items():
+        camera = camera_from(calibration)
+        body = np.zeros((720, 1280), np.uint8)
+        for points, _ in compose._outlines(darts):
+            hull = cv2.convexHull(camera.project(points).astype(np.float32))
+            cv2.fillConvexPoly(body, hull[:, 0].astype(np.int32), 1)
+        # Neben dem Dart sieht man nur das Foto, im Schatten dunkler
+        mask = shadow(calibration, darts)
+        near = cv2.dilate(body, np.ones((9, 9))).astype(bool)
+        beside = (mask > 0.3) & ~near
+        assert beside.sum() > 100
+        expected = 200 * (1 - compose.SHADOW_STRENGTH * mask[beside])
+        assert result[name][beside].mean() == pytest.approx(expected.mean(), abs=2)
+        # Deutlich dunkler als das Foto daneben
+        assert result[name][beside].mean() < 180
