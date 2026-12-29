@@ -45,3 +45,9 @@ Soll: Mit leerer Scheibe `uv run finn-gewinnt live` starten und von Hand prüfen
 1. Programm beenden, zwei USB-Kameras an den Anschlüssen tauschen, neu starten: keine neuen Klicks, keine Warnung, Treffer stimmen.
 2. 3 Darts werfen und ziehen, Hand kurz vor die Scheibe halten, Licht ändern: keine Warnung.
 3. Eine Kamera leicht verdrehen: Warnung für genau diese, der Link führt zur Neukalibrierung.
+
+## Zwei übersehene Darts in einer Aufnahme
+
+Ist: Nur die Bilder der letzten nicht erkannten Änderung bleiben, der erste ergänzte Treffer bekommt sie. `evaluate` rechnet ihn dann mit den Bildern des anderen Darts, der zweite hat keine.
+
+Soll: Jeder ergänzte Treffer bekommt seine eigenen Bilder.

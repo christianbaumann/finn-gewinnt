@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sequence import Clock, calibrations, throw
 
-from finn_gewinnt import storage
+from finn_gewinnt import accuracy, storage
 from finn_gewinnt.cameras.replay import ReplaySource
 from finn_gewinnt.cameras.source import CameraReadError, RecordingError
 from finn_gewinnt.domain.board import score_at
@@ -246,3 +246,12 @@ def test_failed_revocation_allows_confirming_again(client, session, source, turn
 
     assert put(client, "/api/darts/0", BULL).status_code == 500
     assert not client.get("/api/state").json()["verified"]
+
+
+def test_confirmed_turn_is_evaluated(session, source, turns):
+    play(session, source, throw(1, "before"), throw(1, "after"))
+    session.confirm(1)
+
+    evaluation = accuracy.evaluate(turns)
+
+    assert (evaluation.right, len(evaluation.throws)) == (1, 1)

@@ -16,17 +16,23 @@ Ein Befehl wertet gespeicherte Würfe aus und zeigt, ob das Ziel von 95 % erreic
 
 ## Work
 
-* [ ] Befehl in `cli.py`: alle geprüften Würfe neu auswerten, Trefferquote, Laufzeit und Fehlerliste ausgeben
-* [ ] Fehler nach Status, Kamerazahl und Abstand zur Feldgrenze gruppieren
-* [ ] Mit dem Nutzer 100 Testwürfe bei verschiedenem Tageslicht aufnehmen
+* [x] Befehl in `cli.py`: alle geprüften Würfe neu auswerten, Trefferquote, Laufzeit und Fehlerliste ausgeben
+  **Note:** Befehl `evaluate` (`measure` ist die Bildratenmessung). Ergänzte Abpraller und gelöschte Treffer zählen nicht als Wurf, da nicht erkennbar bzw. kein Dart
+* [x] Fehler nach Status, Kamerazahl und Abstand zur Feldgrenze gruppieren
+* [-] Mit dem Nutzer 100 Testwürfe bei verschiedenem Tageslicht aufnehmen
+  **Note:** 191 Würfe bestätigt, Lichtbedingungen offen
 * [ ] Erkennung und Startwerte anhand der Fehler verbessern, danach mit neuen Würfen gegenprüfen
 * [ ] Ergebnis und Messbedingungen in `README.md` festhalten
 
 ## Verification
 
-* [ ] Der Befehl liefert bei gleichen Daten immer dasselbe Ergebnis
+* [x] Der Befehl liefert bei gleichen Daten immer dasselbe Ergebnis
+  **Note:** `test_same_data_gives_same_result`; zwei Läufe über `data/turns` ohne Unterschied (außer Zeitmessung)
 * [ ] Mindestens 95 von 100 Würfen haben ohne Korrektur das richtige Feld, `unklar` zählt als falsch
-* [ ] Die Quote gilt auch für mindestens 30 Würfe, die nicht zum Nachbessern dienten
-* [ ] Das Ergebnis liegt pro Dart unter 1 s vor
-* [ ] Wird das Ziel verfehlt, sind Quote und Hauptursachen dokumentiert und mit dem Nutzer besprochen
-* [ ] Alle Tests und der Linter laufen fehlerfrei
+  **Note:** Verfehlt: 175/191 = 91,6 %. Dart 3 der Aufnahme 13 war laut Nutzer ein Abpraller, als gelöschter Treffer nachgetragen
+* [ ] (manual testing required) Die Quote gilt auch für mindestens 30 Würfe, die nicht zum Nachbessern dienten
+* [x] Das Ergebnis liegt pro Dart unter 1 s vor
+  **Note:** Vorläufig: max. 0,50 s bei 191 Würfen
+* [-] Wird das Ziel verfehlt, sind Quote und Hauptursachen dokumentiert und mit dem Nutzer besprochen
+* [x] Alle Tests und der Linter laufen fehlerfrei
+  **Note:** volle Suite, `ruff check`, `ruff format --check`

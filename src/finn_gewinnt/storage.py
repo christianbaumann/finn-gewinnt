@@ -3,6 +3,7 @@
 import json
 import shutil
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 import cv2
@@ -158,9 +159,50 @@ def save_turn(
         raise RecordingError(f"Speichern nach {folder} fehlgeschlagen: {error}") from error
 
 
+@dataclass(frozen=True)
+class SavedDart:
+    field: str | None  # bestätigtes Ergebnis, None: blieb unklar
+    point: board.BoardPoint | None
+    removed: bool
+    by_hand: bool
+    changed: tuple[str, ...]
+    before: str | None  # Label der Bilder
+    after: str | None
+
+
+def load_turn(folder: Path) -> tuple[bool, list[SavedDart]]:
+    """Ob die Aufnahme geprüft ist, und ihre Darts."""
+    path = folder / META_FILE
+    try:
+        meta = json.loads(path.read_text(encoding="utf-8"))
+        darts = []
+        for entry in meta["darts"]:
+            confirmed = entry["confirmed"]
+            result = confirmed or {"field": None, "position": None}
+            position = result["position"]
+            darts.append(
+                SavedDart(
+                    result["field"],
+                    board.BoardPoint(*position) if position else None,
+                    confirmed is None,
+                    entry["recognized"] is None,
+                    tuple(entry["changed"]),
+                    entry["before"],
+                    entry["after"],
+                )
+            )
+        return meta["verified"], darts
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        raise RecordingError(f"Keine lesbare Aufnahme in {path}.") from error
+
+
+def load_images(folder: Path, label: str) -> dict[str, np.ndarray]:
+    return {f.camera: f.image for f in ReplaySource(folder, label).read().frames}
+
+
 def load_references(folder: Path) -> dict[str, np.ndarray]:
     """Je Kameraname das Bild, an dem kalibriert wurde."""
-    return {f.camera: f.image for f in ReplaySource(folder, CALIBRATION_LABEL).read().frames}
+    return load_images(folder, CALIBRATION_LABEL)
 
 
 def save_camera_ids(folder: Path, camera_ids: Mapping[str, str]) -> None:

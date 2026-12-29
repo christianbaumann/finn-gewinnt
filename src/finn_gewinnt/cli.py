@@ -5,7 +5,7 @@ from pathlib import Path
 
 import cv2
 
-from finn_gewinnt import storage
+from finn_gewinnt import accuracy, storage
 from finn_gewinnt.cameras import live
 from finn_gewinnt.cameras.replay import ReplaySource
 from finn_gewinnt.cameras.source import (
@@ -114,6 +114,12 @@ def _detect(args: argparse.Namespace) -> int:
     return 0
 
 
+def _evaluate(args: argparse.Namespace) -> int:
+    evaluation = accuracy.evaluate(args.turns)
+    print(accuracy.format_report(evaluation))
+    return 0 if evaluation.share >= accuracy.TARGET_SHARE else 1
+
+
 def _web(args: argparse.Namespace) -> int:
     from finn_gewinnt.web.server import serve
 
@@ -186,6 +192,10 @@ def build_parser() -> argparse.ArgumentParser:
     detect.add_argument("--calibration", type=Path, help="Standard: meta.json im Ordner")
     detect.add_argument("--out", type=Path, default=DATA_DIR / "detect", help="Kontrollbilder")
     detect.set_defaults(run=_detect)
+
+    evaluate = commands.add_parser("evaluate", help="Genauigkeit an geprüften Aufnahmen messen")
+    evaluate.add_argument("--turns", type=Path, default=DATA_DIR / "turns", help="Aufnahmen")
+    evaluate.set_defaults(run=_evaluate)
 
     web = commands.add_parser("web", help="Kalibrierung im Browser")
     web.add_argument("--port", type=int, default=DEFAULT_PORT)

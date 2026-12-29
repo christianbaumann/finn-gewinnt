@@ -1,6 +1,6 @@
 # finn-gewinnt
 
-Darterkennung für eine Steeldart-Scheibe mit 3 USB-Kameras, ohne KI. Stand: Kalibrierung, Live-Anzeige, Korrektur und Speichern der Aufnahmen im Browser, Kamerazuordnung beim Start, Warnung bei verrutschter Kamera.
+Darterkennung für eine Steeldart-Scheibe mit 3 USB-Kameras, ohne KI. Stand: Kalibrierung, Live-Anzeige, Korrektur und Speichern der Aufnahmen im Browser, Kamerazuordnung beim Start, Warnung bei verrutschter Kamera, Messung der Trefferquote. Das Ziel von 95 % richtigen Feldern ist noch nicht erreicht (siehe unten).
 
 Konzept: [docs/brainstorm/index.html](docs/brainstorm/index.html)
 
@@ -24,6 +24,7 @@ uv run finn-gewinnt measure --seconds 30       # Bildrate, Aussetzer, Zeitversat
 uv run finn-gewinnt snapshot --label empty     # Bildsatz nach data/<Zeit>/
 uv run finn-gewinnt snapshot --label darts --out data/<Zeit>
 uv run finn-gewinnt detect <Ordner>            # neuen Dart im Bildpaar erkennen
+uv run finn-gewinnt evaluate                   # Trefferquote der geprüften Aufnahmen
 ```
 
 `measure` und `snapshot` nehmen die USB-Kameras. Andere Auswahl: `--cameras ID ID ID`.
@@ -77,6 +78,31 @@ Die Ringradien in `domain/board.py` sind an einer Winmau Blade 6 gemessen (Draht
 ### Gespeicherte Aufnahmen
 
 Nur bestätigte Aufnahmen landen in `data/turns/<Zeit>-<Aufnahme>/` (anderer Ort: `--turns`): je Dart die Bilder davor (`dartN-before`) und danach (`dartN-after`), in `meta.json` das erkannte (`recognized`) und bestätigte (`confirmed`) Ergebnis samt Kalibrierung. Der Zuschnitt umfasst die Scheibe und die erkannten Dartpixel. Eine spätere Änderung setzt `verified` auf `false`, bis erneut bestätigt wird.
+
+## Genauigkeit messen
+
+Ziel: mindestens 95 % richtige Felder bei 100 Würfen, Ergebnis unter 1 s je Dart.
+
+1. Mit `uv run finn-gewinnt live` spielen, bei verschiedenem Tageslicht. Jede Aufnahme vor dem Ziehen korrigieren und bestätigen: übersehene Darts ergänzen, falsche Treffer anklicken und richtig setzen.
+2. `uv run finn-gewinnt evaluate` erkennt alle bestätigten Aufnahmen aus den gespeicherten Bildern neu (anderer Ort: `--turns`).
+3. Nach Änderungen an der Erkennung mit mindestens 30 neuen Würfen in eigenem Ordner gegenprüfen: `live --turns data/turns-check`, dann `evaluate --turns data/turns-check`.
+
+Ausgegeben werden Quote, Zeit bis zum Ergebnis, Fehler nach Status, Kamerazahl und Abstand zur Feldgrenze sowie die Fehlerliste. `unklar` und übersehene Darts zählen als falsch. Ergänzte Abpraller und gelöschte Treffer zählen nicht als Wurf; ein erkannter Dart, der auf "Abpraller" gesetzt wird, zählt als falsch. Nach dem Bestätigen geänderte, nicht erneut bestätigte Aufnahmen fehlen in der Quote, ihre Anzahl wird ausgegeben. Unter 95 % endet der Befehl mit Fehlercode.
+
+### Ergebnis 2026-12-29
+
+175 von 191 Würfen richtig (91,6 %), Ergebnis nach höchstens 0,50 s. Winmau Blade 6, 3 Kameras mit 1280x720.
+
+| Kameras mit Dartachse | Falsch |
+|---|---|
+| 3 | 1 von 148 |
+| 2 oder keine | 15 von 43 |
+
+Hauptursachen:
+
+- Die dritte Kamera fällt aus: Ragt ein Dart in ihrem Bild über die Scheibe hinaus, liegt innerhalb der Scheibe zu wenig Änderung.
+- Die verbleibenden zwei Linien sind fast parallel oder eine ist falsch, weil Flights den Schaft verdecken.
+- 5 Fehler sind Darts neben dem Double-Ring.
 
 ## Testwürfe aufnehmen
 
