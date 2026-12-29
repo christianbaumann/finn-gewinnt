@@ -40,6 +40,7 @@ Kameras werden nur über die unique ID angesprochen, da der Index wechseln kann.
 1. `uv run finn-gewinnt web` starten, die Scheibe muss leer sein.
 2. 3 Kameras wählen, "Bilder aufnehmen".
 3. Je Kamera am äußeren Rand des Triple-Rings die Drähte 20/1, 6/10, 3/19 und 11/14 anklicken.
+   Wurde schon einmal gespeichert, markieren große Kreise und ein Pfeil die ungefähren Stellen.
 4. Grenzen und Zahlen prüfen, ein Klick ins Bild zeigt Feld und Punkte. Um eine gerade Zahl Felder gedrehte Klicks (z. B. Beginn bei 3/19) erkennt nur das Auge an den Zahlen.
 5. "Speichern" legt Kalibrierung und zugeschnittene Referenzbilder in `data/calibration/` ab.
 

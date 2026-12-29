@@ -93,3 +93,16 @@ def test_non_finite_point_is_rejected(client):
 
 def test_save_needs_a_json_body(client):
     assert client.post("/api/save").status_code == 422
+
+
+def test_capture_hints_click_points_of_saved_calibration(client, truth):
+    assert client.post("/api/capture", json={"ids": IDS}).json()["hints"] == {}
+    for name in ("cam1", "cam2", "cam3"):
+        client.post(f"/api/calibrate/{name}", json={"points": truth[name]["clicks"]})
+    client.post("/api/save", json={})
+
+    hints = client.post("/api/capture", json={"ids": IDS[::-1]}).json()["hints"]
+
+    # Die Hinweise folgen der Kamera, nicht ihrem Platz in der Auswahl
+    for name, source in (("cam1", "cam3"), ("cam2", "cam2"), ("cam3", "cam1")):
+        np.testing.assert_allclose(hints[name], truth[source]["clicks"], atol=20)

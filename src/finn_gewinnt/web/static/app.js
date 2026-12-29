@@ -4,7 +4,7 @@ const WIRES = ["20 und 1", "6 und 10", "3 und 19", "11 und 14"];
 const $ = (id) => document.getElementById(id);
 const canvas = $("view");
 const context = canvas.getContext("2d");
-// je Kamera: Bild, Klicks, Feldgrenzen, zuletzt geprüfter Punkt
+// je Kamera: Bild, ungefähre Klickpunkte, Klicks, Feldgrenzen, zuletzt geprüfter Punkt
 let cameras = {};
 let current = null;
 
@@ -68,6 +68,30 @@ function marker([x, y], text) {
   context.fillText(text, x + 10, y - 6);
 }
 
+// Absichtlich große Markierung, die ungefähre Stelle genügt
+function hint([x, y], number, isNext) {
+  context.save();
+  context.strokeStyle = context.fillStyle = isNext ? "#f0f" : "#fff";
+  context.lineWidth = isNext ? 8 : 3;
+  context.beginPath();
+  context.arc(x, y, 45, 0, 2 * Math.PI);
+  context.stroke();
+  context.font = "bold 48px system-ui";
+  context.fillText(number, x + 50, y - 35);
+  if (isNext) {
+    // Pfeil von oben, am oberen Bildrand von unten
+    const side = y > 180 ? -1 : 1;
+    context.beginPath();
+    context.moveTo(x, y + side * 170);
+    context.lineTo(x, y + side * 60);
+    context.moveTo(x - 25, y + side * 90);
+    context.lineTo(x, y + side * 55);
+    context.lineTo(x + 25, y + side * 90);
+    context.stroke();
+  }
+  context.restore();
+}
+
 function draw() {
   const camera = cameras[current];
   context.drawImage(camera.image, 0, 0);
@@ -85,6 +109,11 @@ function draw() {
       context.fillText(text, ...position);
     }
     context.textAlign = "start";
+  }
+  if (!camera.outlines) {
+    camera.hints.forEach((point, i) => {
+      if (i >= camera.clicks.length) hint(point, i + 1, i === camera.clicks.length);
+    });
   }
   context.strokeStyle = context.fillStyle = "#f0f";
   context.lineWidth = 2;
@@ -116,14 +145,14 @@ function setBusy(busy) {
 async function capture() {
   say("Nehme auf ...");
   const ids = [...document.querySelectorAll("#slots select")].map((s) => s.value);
-  const { cameras: names } = await api("/api/capture", { ids });
+  const { cameras: names, hints } = await api("/api/capture", { ids });
   cameras = {};
   $("tabs").replaceChildren();
   for (const name of names) {
     const image = new Image();
     image.src = `/api/frames/${name}.jpg?t=${Date.now()}`;
     await image.decode();
-    cameras[name] = { image, clicks: [], outlines: null, probe: null };
+    cameras[name] = { image, hints: hints[name] ?? [], clicks: [], outlines: null, probe: null };
     const button = document.createElement("button");
     button.dataset.camera = name;
     button.addEventListener("click", () => select(name));

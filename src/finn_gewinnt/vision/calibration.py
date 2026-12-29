@@ -228,11 +228,20 @@ def _color_match(image: np.ndarray, calibration: Calibration) -> float:
     return float(np.mean(values)) if values else 0.0
 
 
+def _click_targets() -> np.ndarray:
+    return _xy([board.polar(board.TRIPLE_OUTER_RADIUS, d) for d in CLICK_DEGREES])
+
+
+def click_points(calibration: Calibration) -> list[list[float]]:
+    """Wo im Bild die 4 Klicks liegen."""
+    return calibration.project(_click_targets()).tolist()
+
+
 def from_clicks(clicks: Sequence[ImagePoint], size: tuple[int, int]) -> Calibration:
     """Grobe Umrechnung allein aus den 4 Klicks."""
     pixels = np.array(clicks, float)
     _check_clicks(pixels, size)
-    targets = _xy([board.polar(board.TRIPLE_OUTER_RADIUS, d) for d in CLICK_DEGREES])
+    targets = _click_targets()
     matrix = cv2.getPerspectiveTransform(targets.astype(np.float32), pixels.astype(np.float32))
     return Calibration(matrix, size)
 

@@ -12,9 +12,14 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, FiniteFloat
 
 from finn_gewinnt import storage
-from finn_gewinnt.cameras.source import CAMERA_COUNT, CameraError, CameraMissingError
+from finn_gewinnt.cameras.source import (
+    CAMERA_COUNT,
+    CameraError,
+    CameraMissingError,
+    RecordingError,
+)
 from finn_gewinnt.domain.board import score_at
-from finn_gewinnt.vision.calibration import Calibration, calibrate
+from finn_gewinnt.vision.calibration import Calibration, calibrate, click_points
 from finn_gewinnt.web.cameras import CameraCatalog
 from finn_gewinnt.web.overlay import outlines
 
@@ -60,6 +65,18 @@ def create_app(catalog: CameraCatalog, data_dir: Path) -> FastAPI:
             raise HTTPException(404, f"Kein Bild von {name}. Erst Kameras wählen.")
         return images[name]
 
+    def click_hints() -> dict[str, list]:
+        """Klickpunkte aus der zuletzt gespeicherten Kalibrierung derselben Kameras."""
+        try:
+            saved = dict(storage.load_calibrations(data_dir).values())
+        except RecordingError:
+            return {}
+        return {
+            name: click_points(saved[unique_id])
+            for name, unique_id in camera_ids.items()
+            if unique_id in saved
+        }
+
     @app.get("/api/cameras")
     def list_cameras() -> list[dict]:
         return [{"id": c.unique_id, "name": c.name, "usb": c.is_usb} for c in catalog.cameras()]
@@ -79,7 +96,7 @@ def create_app(catalog: CameraCatalog, data_dir: Path) -> FastAPI:
         for frame, unique_id in zip(frames, selection.ids, strict=True):
             images[frame.camera] = frame.image
             camera_ids[frame.camera] = unique_id
-        return {"cameras": list(images)}
+        return {"cameras": list(images), "hints": click_hints()}
 
     @app.get("/api/frames/{name}.jpg")
     def frame(name: str) -> Response:
