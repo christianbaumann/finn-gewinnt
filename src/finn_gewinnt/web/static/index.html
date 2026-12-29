@@ -13,10 +13,36 @@
     button[aria-pressed="true"] { font-weight: bold; }
     #message { min-height: 1.5em; font-size: 1.2rem; }
     #message.error { color: #b00020; }
+    #help img { width: 100%; max-width: 40rem; }
+    #help summary { cursor: pointer; }
   </style>
 </head>
 <body>
   <h1>Kalibrierung</h1>
+  <details id="help" open>
+    <summary>Anleitung: Wo muss ich klicken?</summary>
+    <ol>
+      <li>Darts abziehen, die Scheibe muss leer sein.</li>
+      <li>Unten 3 verschiedene Kameras wählen, dann "Bilder aufnehmen".</li>
+      <li>
+        Im großen Bild 4 Punkte in dieser Reihenfolge anklicken: 20/1, 6/10, 3/19, 11/14.
+        Jeder Punkt liegt dort, wo der Draht zwischen den beiden Zahlen den Triple-Ring
+        (den inneren farbigen Ring) an dessen <strong>äußerem</strong> Rand kreuzt.
+      </li>
+      <li>
+        Gelbe Linien prüfen: Sie liegen auf den Drähten, die Zahlen stimmen mit der Scheibe
+        überein. Sonst "Neu klicken".
+      </li>
+      <li>Schritt 3 und 4 für cam2 und cam3 wiederholen (Knöpfe über dem Bild).</li>
+      <li>"Speichern".</li>
+    </ol>
+    <p>
+      Beispiel. Jede Kamera sieht die Scheibe anders gedreht, daher an den Zahlen am Rand
+      orientieren.
+    </p>
+    <img src="kalibrierpunkte.jpg"
+         alt="Scheibe mit den 4 Klickpunkten am äußeren Rand des Triple-Rings">
+  </details>
   <section>
     <div class="slots" id="slots"></div>
     <p><button id="capture">Bilder aufnehmen</button></p>
