@@ -1,5 +1,5 @@
 ---
-datetime: 2026-12-29T15:45:23+01:00
+datetime: 2026-12-29T17:01:02+01:00
 author: Christian Baumann
 tags: [darts, computer-vision, opencv, calibration, live-view]
 ---
@@ -41,7 +41,7 @@ Die Kalibrierung läuft einmal nach dem Aufstellen, die Erkennung bei jedem Dart
 
 ![Kalibrierung und Erkennungsschritte pro Dart](../../../docs/brainstorm/erkennungsablauf.png)
 
-- **Nur der neue Dart zählt:** Verglichen wird mit dem Bild vor dem Einstich. Bereits steckende Darts fallen dadurch weg.
+- **Nur der neue Dart zählt:** Verglichen wird mit dem Bild vor dem Einstich. Bereits steckende Darts fallen dadurch weg. Stößt der neue einen alten an, zählt dessen Bewegung nicht (siehe [Steckende Darts abziehen](#steckende-darts-abziehen)).
 - **Tageslicht:** Das Vergleichsbild wird laufend aktualisiert, solange die Szene ruhig ist.
 - **Ende der Aufnahme:** Sind alle Darts gezogen, beginnt die nächste.
 
@@ -87,6 +87,36 @@ neu:    Änderung in einer Kamera meldet den Dart
         -> alle nicht verrutschten Kameras werden ausgewertet, volles Bild gespeichert
 ```
 
+## Weitere Messungen
+
+Alle am 2026-12-29, jeweils mit neuen Würfen und dem damaligen Stand:
+
+| Ordner | Richtig | Danach geändert |
+|---|---|---|
+| `data/turns` | 175/191 (91,6 %) | alle Kameras auswerten |
+| `data/turns-check` | 64/70 (91,4 %) | Suche neben der Wertung, parallele Linien |
+| `data/turns-check2` | 76/86 (88,4 %) | steckende Darts abziehen, Suche über den Scheibenrand |
+
+Hauptursache in allen 347 Würfen ist der dritte Dart: 14 % falsch, beim ersten 1 %. Alte Darts bewegen sich mit oder verdecken den neuen.
+
+```text
+Änderung  =  vorher / nachher verschieden
+             MINUS  Pixel, auf denen vorher schon ein Dart war   (vorher / leere Scheibe verschieden)
+
+Suche     =  1. bis 186 mm (Wertung)
+             2. ganze Scheibe
+             3. bis 10 px über den Scheibenrand
+             die nächste Stufe nur, wenn die vorige nichts findet
+```
+
+An den gespeicherten Würfen neu gerechnet (dieselben, an denen ausgewählt wurde):
+
+| Variante | Richtig | Dart 3 falsch | Falsch "sicher" |
+|---|---|---|---|
+| bisher | 326/347 (93,9 %) | 15 | 3 |
+| Suche über den Rand | 329/347 (94,8 %) | 12 | 3 |
+| dazu steckende Darts abziehen | 333/347 (96,0 %) | 8 | 0 |
+
 ## Struktur
 
 ![Datenfluss von cameras über vision und domain zu web](../../../docs/brainstorm/struktur.png)
@@ -123,7 +153,7 @@ def score_at(p: BoardPoint) -> Score: ...     # (x, y) in mm, z. B. D15 = 30
 class Calibration:
     def to_board(self, line: ImageLine) -> BoardLine: ...
 
-def find_dart_axis(before, after, calibration) -> ImageLine | None: ...
+def find_dart_axis(before, after, calibration, empty) -> ImageLine | None: ...   # empty: leere Scheibe
 def locate(lines: list[BoardLine]) -> Hit | None: ...   # Punkt, Kameras, Sicherheit
 ```
 
@@ -217,11 +247,35 @@ Startwerte, werden an den Testwürfen angepasst:
 - **Reason:** Ziel ist das richtige Feld ohne Korrektur, ein Abpraller ist nicht erkennbar.
 - **Trade-offs:** Nach dem Bestätigen geänderte, nicht erneut bestätigte Aufnahmen fehlen in der Quote, ihre Anzahl wird ausgegeben.
 
+### Suche in Stufen
+
+- **Decision:** Zuerst zählt, was in die Wertung reicht (186 mm), dann die ganze Scheibe, zuletzt 10 px über ihren Rand hinaus.
+- **Reason:** Darts im Zahlenring und solche, deren Ende im Bild frei neben der Scheibe steht, lieferten keine Achse. Am Rand ragt bewegter Hintergrund hinein, deshalb geht die Wertung vor.
+- **Trade-offs:** Ohne Dart in der Wertung kann Hintergrund eine falsche Linie liefern. Verworfen: sofort auf der ganzen Scheibe suchen (verdrängt echte Darts), 25 px (kein Gewinn, mehr Risiko).
+
+### Parallele Linien bis 20 mm Spitzenabstand
+
+- **Decision:** Zwei fast parallele Linien ergeben einen Treffer, wenn ihre Spitzenenden höchstens 20 statt 4 mm auseinander liegen.
+- **Reason:** Sieht eine Kamera die Spitze nicht, liegt ihr Linienende weiter hinten.
+- **Trade-offs:** Statt "unklar" kann ein falsches Feld erscheinen, höchstens als "knapp".
+
+### Steckende Darts abziehen
+
+- **Decision:** Die Achsensuche bekommt das Bild der leeren Scheibe. Pixel, auf denen vorher schon ein Dart war, zählen nicht als Änderung. Sie werden genau abgezogen, nicht geweitet.
+- **Reason:** Angestoßene alte Darts lieferten sonst die Achse, einmal in allen 3 Kameras und damit fälschlich "sicher".
+- **Trade-offs:** Verdeckt ein alter Dart den neuen, fehlen dessen Pixel: 7 Würfe werden richtig, 3 falsch. Verworfen: 5 px geweitet (328/347), ganze Flecken verwerfen (höchstens 330/347), erst in `locate` aussortieren.
+
+### Leere Scheibe je Aufnahme speichern
+
+- **Decision:** Jede Aufnahme speichert das verwendete Bild der leeren Scheibe einmal mit. Bei alten Aufnahmen nimmt `evaluate` das Bild vor Dart 1.
+- **Reason:** Live und Wiedergabe müssen dasselbe rechnen.
+- **Trade-offs:** Ca. 2 bis 3 MB mehr je Aufnahme. Verworfen: immer das Bild vor Dart 1 (falsch, wenn beim Start noch Darts stecken), Kalibrierbild (anderes Licht).
+
 ### Gegenprobe mit neuen Würfen
 
-- **Decision:** Nach der Änderung ca. 30 neue Würfe nach `data/turns-check`, ab 95 % ohne weitere Änderung auf 100 auffüllen. Die bisherigen 191 dienen der Fehlersuche.
-- **Reason:** Die Quote muss für Würfe gelten, die nicht zum Nachbessern dienten.
-- **Trade-offs:** Reicht die Änderung nicht, müssen die Kameras anders stehen und neu kalibriert werden.
+- **Decision:** Nach jeder Änderung an der Erkennung 100 neue Würfe in einen eigenen Ordner, als nächstes `data/turns-check3`. Dazwischen keine Codeänderung, Abbruch bei 6 Fehlern. Bleibt die Quote unter 95 %, folgt eine weitere Runde an der Erkennung.
+- **Reason:** Die Quote muss für Würfe gelten, die nicht zum Nachbessern dienten. 30 Würfe sind zu wenig: In `data/turns-check2` standen nach 32 Würfen 97 %, am Ende 88 %.
+- **Trade-offs:** Mehr Würfe je Runde. Mit jeder Runde passt sich die Erkennung stärker an die vorhandenen Würfe an. Verworfen: Kameras umstellen und neu kalibrieren, Ziel senken.
 
 ### Lichtbedingungen nicht dokumentieren
 

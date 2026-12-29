@@ -29,6 +29,8 @@ MIN_ALIGNMENT = 0.94  # Kosinus, etwa 20 Grad
 MAX_GAP_PX = 150
 # Zuerst zählt, was bis hierher reicht: am Scheibenrand ragt bewegter Hintergrund hinein
 TIP_RADIUS_MM = 186
+# So weit neben der Scheibe darf ein Dart im Bild enden, dessen Spitze nicht zu sehen ist
+EDGE_MARGIN_PX = 10
 # Mehr veränderte Scheibenfläche ist kein Dart, sondern Licht oder etwas davor
 MAX_CHANGED_SHARE = 0.25
 SLICE_PX = 4
@@ -59,6 +61,11 @@ def disc_mask(calibration: Calibration, radius: float) -> np.ndarray:
     mask = np.zeros((height, width), np.uint8)
     cv2.fillConvexPoly(mask, outline.round().astype(np.int32), 1)
     return mask.astype(bool)
+
+
+def _widened(mask: np.ndarray, margin: int) -> np.ndarray:
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * margin + 1, 2 * margin + 1))
+    return cv2.dilate(mask.astype(np.uint8), kernel).astype(bool)
 
 
 def _principal_axis(pixels: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -158,9 +165,11 @@ def find_dart_axis(
     disc = disc_mask(calibration, board.BOARD_RADIUS)
     if changed[disc].mean() > MAX_CHANGED_SHARE:
         return None
-    # Nur ohne Fund dort kann es ein Dart neben der Wertung sein
-    found = _dart_pixels(changed, disc_mask(calibration, TIP_RADIUS_MM)) or _dart_pixels(
-        changed, disc
+    # Weiter außen nur, wenn innen nichts ist: neben der Wertung, dann knapp neben der Scheibe
+    found = (
+        _dart_pixels(changed, disc_mask(calibration, TIP_RADIUS_MM))
+        or _dart_pixels(changed, disc)
+        or _dart_pixels(changed, _widened(disc, EDGE_MARGIN_PX))
     )
     if found is None:
         return None

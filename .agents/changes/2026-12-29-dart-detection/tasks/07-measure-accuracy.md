@@ -4,6 +4,8 @@ dependencies:
 - 05
 - 09
 - 10
+- 11
+- 12
 ---
 
 # Task 07: Genauigkeit messen
@@ -24,7 +26,7 @@ Ein Befehl wertet gespeicherte Würfe aus und zeigt, ob das Ziel von 95 % erreic
 * [-] Mit dem Nutzer 100 Testwürfe bei verschiedenem Tageslicht aufnehmen
   **Note:** 191 Würfe bestätigt; Lichtbedingungen auf Wunsch des Nutzers nicht dokumentiert
 * [-] Erkennung und Startwerte anhand der Fehler verbessern, danach mit neuen Würfen gegenprüfen
-  **Note:** Suche neben der Wertung, wenn innen nichts gefunden wird; Spitzenabstand paralleler Linien 20 statt 4 mm. Alle Kameras: 183/191 und 67/70. Die Würfe in `data/turns-check` dienten damit zum Nachbessern, Gegenprobe mit neuen Würfen in `data/turns-check2` offen
+  **Note:** Suche neben der Wertung, wenn innen nichts gefunden wird; Spitzenabstand paralleler Linien 20 statt 4 mm. Alle Kameras: 183/191 und 67/70. Die Würfe in `data/turns-check` dienten damit zum Nachbessern, Gegenprobe in `data/turns-check2`: 76/86 = 88,4 %, verfehlt. Nach Task 11 und 12 nächste Gegenprobe mit 100 neuen Würfen in `data/turns-check3`
 * [ ] Ergebnis und Messbedingungen in `README.md` festhalten
 
 ## Verification

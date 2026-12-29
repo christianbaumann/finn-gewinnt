@@ -6,7 +6,7 @@ from sequence import throw
 
 from finn_gewinnt.domain import board
 from finn_gewinnt.domain.board import score_at
-from finn_gewinnt.vision.dart_axis import find_dart_axis
+from finn_gewinnt.vision.dart_axis import disc_mask, find_dart_axis
 from finn_gewinnt.vision.locate import Confidence, locate
 
 
@@ -59,3 +59,32 @@ def test_dart_in_number_ring_is_found():
     _, tip = find_dart_axis(before, after, calibration)
 
     assert tip == pytest.approx((x, y), abs=10)
+
+
+def _dart_above_board(gap_px: int):
+    """Ein Dart, der im Bild gap_px über dem oberen Scheibenrand endet."""
+    before = throw(1, "before")["cam1"]
+    calibration = recorded_calibrations()["cam1"]
+    x, top = min(
+        ((c, r) for r, c in np.argwhere(disc_mask(calibration, board.BOARD_RADIUS))),
+        key=lambda p: p[1],
+    )
+    end = (int(x), int(top) - gap_px)
+    # Rechteck statt Linie: genaues Ende
+    after = before.copy()
+    after[end[1] - 90 : end[1] + 1, end[0] - 4 : end[0] + 5] = (255, 0, 255)
+    return before, after, calibration, end
+
+
+def test_dart_ending_just_beside_the_board_is_found():
+    before, after, calibration, end = _dart_above_board(6)
+
+    _, tip = find_dart_axis(before, after, calibration)
+
+    assert tip == pytest.approx(end, abs=10)
+
+
+def test_movement_away_from_the_board_is_no_dart():
+    before, after, calibration, _ = _dart_above_board(30)
+
+    assert find_dart_axis(before, after, calibration) is None
