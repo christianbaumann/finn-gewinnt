@@ -85,7 +85,7 @@ Ziel: mindestens 95 % richtige Felder bei 100 Würfen, Ergebnis unter 1 s je Dar
 
 1. Mit `uv run finn-gewinnt live` spielen, bei verschiedenem Tageslicht. Jede Aufnahme vor dem Ziehen korrigieren und bestätigen: übersehene Darts ergänzen, falsche Treffer anklicken und richtig setzen.
 2. `uv run finn-gewinnt evaluate` erkennt alle bestätigten Aufnahmen aus den gespeicherten Bildern neu (anderer Ort: `--turns`).
-3. Nach Änderungen an der Erkennung mit mindestens 30 neuen Würfen in eigenem Ordner gegenprüfen: `live --turns data/turns-check`, dann `evaluate --turns data/turns-check`.
+3. Nach Änderungen an der Erkennung mit mindestens 30 neuen Würfen in eigenem Ordner gegenprüfen, je Prüfung ein neuer Ordner: `live --turns data/turns-check2`, dann `evaluate --turns data/turns-check2`.
 
 Ausgegeben werden Quote, Zeit bis zum Ergebnis, Fehler nach Status, Kamerazahl und Abstand zur Feldgrenze sowie die Fehlerliste. `unklar` und übersehene Darts zählen als falsch. Ergänzte Abpraller und gelöschte Treffer zählen nicht als Wurf; ein erkannter Dart, der auf "Abpraller" gesetzt wird, zählt als falsch. Nach dem Bestätigen geänderte, nicht erneut bestätigte Aufnahmen fehlen in der Quote, ihre Anzahl wird ausgegeben. Unter 95 % endet der Befehl mit Fehlercode.
 
@@ -103,6 +103,15 @@ Hauptursachen:
 - Die dritte Kamera fällt aus: Ragt ein Dart in ihrem Bild über die Scheibe hinaus, liegt innerhalb der Scheibe zu wenig Änderung.
 - Die verbleibenden zwei Linien sind fast parallel oder eine ist falsch, weil Flights den Schaft verdecken.
 - 5 Fehler sind Darts neben dem Double-Ring.
+
+Danach verbessert: alle Kameras auswerten, Darts neben der Wertung suchen, fast parallele Linien mit bis zu 20 mm Spitzenabstand annehmen. Dieselben Bilder neu ausgewertet:
+
+| Würfe | Vorher | Nachher |
+|---|---|---|
+| 191 der ersten Messung, alle Kameras | 177 | 183 (95,8 %) |
+| 70 weitere | 64 | 67 (95,7 %) |
+
+Beide Sätze dienten zum Nachbessern, die Gegenprobe mit neuen Würfen steht aus. `evaluate` zeigt für die erste Messung 179, weil diese Aufnahmen nur die damals ausgewerteten Kameras nennen.
 
 ## Testwürfe aufnehmen
 

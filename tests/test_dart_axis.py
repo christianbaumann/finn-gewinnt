@@ -4,6 +4,7 @@ import pytest
 from sequence import calibrations as recorded_calibrations
 from sequence import throw
 
+from finn_gewinnt.domain import board
 from finn_gewinnt.domain.board import score_at
 from finn_gewinnt.vision.dart_axis import find_dart_axis
 from finn_gewinnt.vision.locate import Confidence, locate
@@ -45,3 +46,16 @@ def test_movement_beside_dart_axis_does_not_pull_tip_off_the_board():
     moved = cv2.line(after.copy(), (652, 155), (666, 55), (255, 0, 255), 7)
 
     assert find_dart_axis(before, moved, calibration)[1] == pytest.approx(tip, abs=10)
+
+
+def test_dart_in_number_ring_is_found():
+    """Der Dart steckt neben der Wertung und ragt im Bild von der Scheibe weg."""
+    before = throw(1, "before")["cam1"]
+    calibration = recorded_calibrations()["cam1"]
+    point = board.polar(205, 180)
+    x, y = calibration.project(np.array([(point.x, point.y)]))[0].round().astype(int)
+    after = cv2.line(before.copy(), (int(x), int(y)), (int(x) + 10, int(y) - 100), (255, 0, 255), 8)
+
+    _, tip = find_dart_axis(before, after, calibration)
+
+    assert tip == pytest.approx((x, y), abs=10)

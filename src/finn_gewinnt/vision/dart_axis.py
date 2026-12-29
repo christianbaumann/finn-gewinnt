@@ -27,7 +27,7 @@ MAX_FRAGMENT_GAP_PX = 25
 MIN_ALIGNMENT = 0.94  # Kosinus, etwa 20 Grad
 # Größte Lücke, wo der schwarze Schaft vor schwarzem Feld verschwindet
 MAX_GAP_PX = 150
-# Darts stecken im Wertungsbereich, weiter außen bewegt sich der Hintergrund
+# Zuerst zählt, was bis hierher reicht: am Scheibenrand ragt bewegter Hintergrund hinein
 TIP_RADIUS_MM = 186
 # Mehr veränderte Scheibenfläche ist kein Dart, sondern Licht oder etwas davor
 MAX_CHANGED_SHARE = 0.25
@@ -155,9 +155,13 @@ def find_dart_axis(
 ) -> ImageLine | None:
     """Linie entlang der Dartachse, der zweite Punkt ist das sichtbare Spitzenende."""
     changed = change_mask(before, after)
-    if changed[disc_mask(calibration, board.BOARD_RADIUS)].mean() > MAX_CHANGED_SHARE:
+    disc = disc_mask(calibration, board.BOARD_RADIUS)
+    if changed[disc].mean() > MAX_CHANGED_SHARE:
         return None
-    found = _dart_pixels(changed, disc_mask(calibration, TIP_RADIUS_MM))
+    # Nur ohne Fund dort kann es ein Dart neben der Wertung sein
+    found = _dart_pixels(changed, disc_mask(calibration, TIP_RADIUS_MM)) or _dart_pixels(
+        changed, disc
+    )
     if found is None:
         return None
     pixels, direction = found

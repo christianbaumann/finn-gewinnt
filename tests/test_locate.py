@@ -52,6 +52,14 @@ def test_nearly_parallel_lines_with_matching_tips_are_close():
     assert (hit.cameras, hit.confidence) == (2, Confidence.CLOSE)
 
 
+def test_nearly_parallel_lines_with_one_hidden_tip_are_close():
+    """Eine Kamera sieht die Spitze nicht, ihr sichtbares Ende liegt weiter hinten."""
+    hit = locate([line(T20, 0), line(BoardPoint(T20.x, T20.y + 15), 5)])
+
+    assert distance(hit.point, BoardPoint(T20.x, T20.y + 7.5)) < 0.01
+    assert (hit.cameras, hit.confidence) == (2, Confidence.CLOSE)
+
+
 def test_near_boundary_is_close():
     point = board.polar(board.TRIPLE_OUTER_RADIUS - 1, 0)
 
@@ -63,8 +71,8 @@ def test_near_boundary_is_close():
     [
         [],
         [line(T20, 0)],
-        [line(T20, 0), line(BoardPoint(T20.x, T20.y - 20), 5)],
-        [line(T20, 90), line(BoardPoint(T20.x, T20.y + 5), 270)],
+        [line(T20, 0), line(BoardPoint(T20.x, T20.y - 30), 5)],
+        [line(T20, 90), line(BoardPoint(T20.x, T20.y + 30), 270)],
         [line(BoardPoint(0, 400), 0), line(BoardPoint(0, 400), 90)],
     ],
     ids=["keine", "eine", "fast parallel", "parallel", "neben der Scheibe"],
