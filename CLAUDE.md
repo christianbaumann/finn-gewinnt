@@ -9,3 +9,4 @@ Einrichtung, Befehle, Tests: siehe [README.md](README.md).
 - OpenCV meldet fehlende macOS-Freigabe nicht gesondert, daher steht der Hinweis in den Meldungen
 - Kameras immer über die unique ID ansprechen, nie den Index vorgeben oder speichern
 - Scheibenmaße meinen die Drahtmitte (gemessen), nicht die Normmaße; Änderungen gegen `tests/fixtures/throw-01/calibration.json` prüfen
+- `ImageLine` und `BoardLine`: der zweite Punkt ist das sichtbare Spitzenende, `locate` entscheidet damit bei widersprüchlichen Linien

@@ -58,3 +58,22 @@ def score_at(p: BoardPoint) -> Score:
     if radius >= DOUBLE_INNER_RADIUS:
         return Score(f"D{sector}", 2 * sector)
     return Score(str(sector), sector)
+
+
+def boundary_distance(p: BoardPoint) -> float:
+    """Abstand in mm zur nächsten Feldgrenze."""
+    radius = math.hypot(p.x, p.y)
+    rings = (
+        BULL_RADIUS,
+        OUTER_BULL_RADIUS,
+        TRIPLE_INNER_RADIUS,
+        TRIPLE_OUTER_RADIUS,
+        DOUBLE_INNER_RADIUS,
+        DOUBLE_OUTER_RADIUS,
+    )
+    distance = min(abs(radius - ring) for ring in rings)
+    if OUTER_BULL_RADIUS < radius <= DOUBLE_OUTER_RADIUS:
+        degrees = math.degrees(math.atan2(p.x, p.y))
+        off_wire = degrees % SECTOR_DEGREES - SECTOR_DEGREES / 2
+        distance = min(distance, radius * math.sin(math.radians(abs(off_wire))))
+    return distance

@@ -3,10 +3,16 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
+import cv2
+
 from finn_gewinnt import storage
 from finn_gewinnt.cameras import live
-from finn_gewinnt.cameras.source import CameraError
+from finn_gewinnt.cameras.replay import ReplaySource
+from finn_gewinnt.cameras.source import CameraError, RecordingError
+from finn_gewinnt.domain.board import score_at
 from finn_gewinnt.measure import CameraStats, summarize
+from finn_gewinnt.vision.dart_axis import find_dart_axis
+from finn_gewinnt.vision.locate import Confidence, Hit, locate
 
 DEFAULT_SECONDS = 30.0
 MIN_FPS = 25.0
@@ -14,6 +20,7 @@ MIN_FPS = 25.0
 MAX_GAP_MS = 1000.0
 DATA_DIR = Path("data")
 DEFAULT_PORT = 8000
+AXIS_COLOR = (0, 255, 0)
 
 
 def _format_skew(skew_ms: float | None) -> str:
@@ -66,6 +73,40 @@ def _snapshot(args: argparse.Namespace) -> int:
     return 0
 
 
+def _format_hit(hit: Hit | None) -> str:
+    if hit is None:
+        return f"{Confidence.UNCLEAR.value}: keine Punkte, Eingabe von Hand"
+    score = score_at(hit.point)
+    return (
+        f"Feld {score.label}, {score.points} Punkte, {hit.confidence.value} ({hit.cameras} Kameras)"
+    )
+
+
+def _detect(args: argparse.Namespace) -> int:
+    calibrations = storage.load_calibrations(args.calibration or args.folder)
+    before = {f.camera: f.image for f in ReplaySource(args.folder, args.before).read().frames}
+    lines = []
+    args.out.mkdir(parents=True, exist_ok=True)
+    for frame in ReplaySource(args.folder, args.after).read().frames:
+        if frame.camera not in calibrations:
+            raise RecordingError(f"Keine Kalibrierung für {frame.camera}.")
+        calibration = calibrations[frame.camera][1]
+        axis = find_dart_axis(before[frame.camera], frame.image, calibration)
+        image = frame.image.copy()
+        if axis:
+            lines.append(calibration.to_board(axis))
+            tail, tip = (tuple(map(round, point)) for point in axis)
+            cv2.line(image, tail, tip, AXIS_COLOR, 2)
+        else:
+            print(f"{frame.camera}: keine Dartachse")
+        path = args.out / f"{frame.camera}-axis.png"
+        if not cv2.imwrite(str(path), image):
+            raise RecordingError(f"{path} lässt sich nicht schreiben.")
+    print(_format_hit(locate(lines)))
+    print(f"Kontrollbilder: {args.out}")
+    return 0
+
+
 def _web(args: argparse.Namespace) -> int:
     from finn_gewinnt.web.server import serve
 
@@ -100,6 +141,14 @@ def build_parser() -> argparse.ArgumentParser:
     snapshot.add_argument("--label", default="empty", help="z. B. empty oder darts")
     snapshot.add_argument("--out", type=Path, help="Zielordner, Standard data/<Zeit>")
     snapshot.set_defaults(run=_snapshot)
+
+    detect = commands.add_parser("detect", help="Neuen Dart in einem Bildpaar erkennen")
+    detect.add_argument("folder", type=Path, help="Ordner mit Bildern und meta.json")
+    detect.add_argument("--before", default="empty", help="Label vor dem Einstich")
+    detect.add_argument("--after", default="darts", help="Label nach dem Einstich")
+    detect.add_argument("--calibration", type=Path, help="Standard: meta.json im Ordner")
+    detect.add_argument("--out", type=Path, default=DATA_DIR / "detect", help="Kontrollbilder")
+    detect.set_defaults(run=_detect)
 
     web = commands.add_parser("web", help="Kalibrierung im Browser")
     web.add_argument("--port", type=int, default=DEFAULT_PORT)

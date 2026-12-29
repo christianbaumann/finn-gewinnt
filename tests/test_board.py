@@ -1,3 +1,5 @@
+import math
+
 import pytest
 
 from finn_gewinnt.domain import board
@@ -48,3 +50,17 @@ def test_points_of_bull_and_miss():
     assert score_at(BoardPoint(0, 0)) == Score("BULL", 50)
     assert score_at(BoardPoint(10, 0)) == Score("25", 25)
     assert score_at(BoardPoint(300, 300)) == Score("0", 0)
+
+
+@pytest.mark.parametrize(
+    "radius,degrees,distance",
+    [
+        (0, 0, board.BULL_RADIUS),
+        (board.TRIPLE_OUTER_RADIUS + 2, 0, 2),
+        (130, 0, 130 * math.sin(math.radians(9))),
+        (130, 8, 130 * math.sin(math.radians(1))),
+        (board.DOUBLE_OUTER_RADIUS + 3, 9, 3),
+    ],
+)
+def test_boundary_distance(radius, degrees, distance):
+    assert board.boundary_distance(board.polar(radius, degrees)) == pytest.approx(distance)

@@ -74,3 +74,27 @@ def test_unwritable_target_is_reported(tmp_path):
 
     with pytest.raises(RecordingError):
         storage.save_frames(FrameSet(()), target, "empty", {})
+
+
+@pytest.mark.parametrize(
+    "after,output",
+    [("darts", "Feld D15, 30 Punkte, sicher (3 Kameras)"), ("empty", "unklar: keine Punkte")],
+)
+def test_detect_scores_new_dart(after, output, images, only_d15, calibrations, tmp_path, capsys):
+    ids = {name: name for name in images}
+    storage.save_calibration(tmp_path, images, ids, calibrations)
+    frames = {"empty": images, "darts": only_d15}[after]
+    storage.save_frames(
+        FrameSet(tuple(Frame(n, i, 0.0) for n, i in frames.items())),
+        tmp_path,
+        "after",
+        ids,
+        calibrations,
+    )
+    control = tmp_path / "control"
+
+    status = cli.main(["detect", str(tmp_path), "--after", "after", "--out", str(control)])
+
+    assert status == 0
+    assert output in capsys.readouterr().out
+    assert len(list(control.glob("*-axis.png"))) == 3

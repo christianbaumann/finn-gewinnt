@@ -1,6 +1,6 @@
 # finn-gewinnt
 
-Darterkennung für eine Steeldart-Scheibe mit 3 USB-Kameras, ohne KI. Stand: Aufnahme der Kamerabilder und Kalibrierung im Browser, noch keine Erkennung.
+Darterkennung für eine Steeldart-Scheibe mit 3 USB-Kameras, ohne KI. Stand: Kalibrierung im Browser und Erkennung eines Darts aus gespeicherten Bildern, noch keine Live-Anzeige.
 
 Konzept: [docs/brainstorm/index.html](docs/brainstorm/index.html)
 
@@ -22,6 +22,7 @@ uv run finn-gewinnt web                        # Kalibrierung auf http://127.0.0
 uv run finn-gewinnt measure --seconds 30       # Bildrate, Aussetzer, Zeitversatz
 uv run finn-gewinnt snapshot --label empty     # Bildsatz nach data/<Zeit>/
 uv run finn-gewinnt snapshot --label darts --out data/<Zeit>
+uv run finn-gewinnt detect <Ordner>            # neuen Dart im Bildpaar erkennen
 ```
 
 `measure` und `snapshot` nehmen die USB-Kameras. Andere Auswahl: `--cameras ID ID ID`.
@@ -31,6 +32,8 @@ uv run finn-gewinnt snapshot --label darts --out data/<Zeit>
 Kameras werden nur über die unique ID angesprochen, da der Index wechseln kann. `cam1` bis `cam3` folgen den sortierten IDs oder der Reihenfolge von `--cameras`. Unter macOS hängt die ID der USB-Kameras am Anschluss: nach Umstecken an einen anderen Port neu kalibrieren.
 
 `data/` enthält Bilder und Kalibrierung und ist nicht in Git.
+
+`detect` vergleicht `<Kamera>-empty.png` mit `<Kamera>-darts.png` (`--before`, `--after`), nennt Feld, Punkte und Sicherheit und legt die Achsen als Kontrollbilder in `data/detect/` ab. Die Kalibrierung kommt aus der `meta.json` des Ordners, sonst `--calibration data/calibration`; `snapshot` speichert sie nicht mit.
 
 ## Kalibrieren
 
