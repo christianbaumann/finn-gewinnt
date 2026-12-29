@@ -55,7 +55,8 @@ echtes Foto der leeren Scheibe  +  gerenderter Dart samt Schatten  =  Testbild
 ```
 
 - Eine 3D-Szene je Wurf, gerendert aus allen 3 Kameras: Die Bilder passen geometrisch zusammen.
-- Die Scheibenebene wird mitgerendert, aber nur für Schatten und Verdeckung. Sichtbar bleibt das Foto.
+- Mitsuba rendert nur die Darts. Den Schatten auf der Scheibe berechnet `compose.py` geometrisch aus ihren Umrissen, das spart ein zweites Rendern je Kamera. Sichtbar bleibt das Foto.
+- Zugeschnittene Fotos bleiben außerhalb des Zuschnitts schwarz.
 - Lichtrichtung aus den Schatten der echten Aufnahmen. Schärfe und Rauschen des Darts wie im Foto. Vorher- und Nachher-Bild rauschen unterschiedlich, wie bei echten Kameras.
 - Leere Scheiben: aus den vorhandenen Aufnahmen, mit deren Kalibrierung.
 
@@ -69,7 +70,7 @@ Zum Rendern braucht es Brennweite, Bildmittelpunkt und Lage. Die Homographie in 
 | Hauptpunkt je Kamera angepasst | unter 0,1 px |
 
 - Horizontal liegt der angepasste Hauptpunkt je Kamera in allen Aufbauten fast gleich (x etwa 575, 622 und 633). Das spricht für einen echten Versatz.
-- Brennweite und vertikaler Hauptpunkt gleichen sich aus: 700, 750 und 800 px passen gleich gut. Erst Darts, die aus der Ebene ragen, entscheiden darüber. Das klärt Schritt 1.
+- Brennweite und vertikaler Hauptpunkt gleichen sich aus: 700, 750 und 800 px passen gleich gut. Erst Darts, die aus der Ebene ragen, entscheiden darüber. Gemessen an 284 echten Darts: 725 px, das Minimum ist flach, 600 bis 800 px passen fast gleich gut.
 
 ## Dartmodell
 
@@ -155,7 +156,7 @@ class Placement:
 
 Darts = Sequence[tuple[DartSpec, Placement]]
 
-def render_throw(photos: Images, calibrations: Mapping[str, Calibration], darts: Darts) -> Images: ...
+def render_throw(photos: Images, calibrations: Mapping[str, Calibration], darts: Darts, *, seed: int | None = None) -> Images: ...
 ```
 
 - Speichern über `storage.save_turn`, dadurch laufen `evaluate` und `recognize` unverändert.
