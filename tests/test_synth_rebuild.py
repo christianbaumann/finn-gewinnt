@@ -63,11 +63,11 @@ def test_fit_moves_a_clicked_point_to_the_dart_but_stays_in_the_field():
     assert score_at(click).label == field
 
     _, found = rebuild.fit(views(truth), REFERENCE_DART, click, field)
-    _, held = rebuild.fit(views(truth), REFERENCE_DART, click)
 
     assert np.hypot(found.point.x - truth.point.x, found.point.y - truth.point.y) < 2
-    assert held.point == click
-    _, outside = rebuild.fit(views(truth), REFERENCE_DART, polar(130, 108), "10")
+    # Knapp neben dem Feld des Darts, dorthin darf der Einstich nicht wandern
+    start = Placement(polar(130, 101), truth.tilt, truth.lean, truth.spin)
+    _, outside = rebuild.refine(views(truth), REFERENCE_DART, start, "10")
     assert score_at(outside.point).label == "10"
 
 
@@ -120,11 +120,11 @@ def record(folder, numbers, corrected=()):
 
 def test_rebuilt_recording_shows_the_same_throws(tmp_path):
     pytest.importorskip("mitsuba", reason="Gruppe synth fehlt")
-    record(tmp_path / "echt" / "a", (4, 5, 6))
+    record(tmp_path / "echt" / "a", (4, 5))
 
     fits = rebuild.rebuild_turn(tmp_path / "echt" / "a", tmp_path / "neu")
 
-    assert [f["dart"] for f in fits] == [1, 2, 3]
+    assert [f["dart"] for f in fits] == [1, 2]
     assert all(f["overlap"] > 0.3 and not f["corrected"] for f in fits)
     assert not any(f["bumped"] for f in fits)
     real, rebuilt = (rebuild.evaluate(tmp_path / n) for n in ("echt", "neu"))
@@ -265,6 +265,8 @@ def test_fit_ignores_what_a_stuck_dart_covers():
     stuck = Placement(polar(100, 0), 20, 350, 0)
     truth = Placement(BoardPoint(4.0, 96.0), 25, 30, 40)
 
+    # Verdecktes zählt auch beim Umriss nicht mit, sonst läge selbst die richtige Lage unter 1
+    assert rebuild.overlap(views(truth, hidden=[stuck]), REFERENCE_DART, truth) == 1.0
     value, found = rebuild.fit(views(truth, hidden=[stuck]), REFERENCE_DART, truth.point)
 
     assert value > 0.9

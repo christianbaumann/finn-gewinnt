@@ -21,7 +21,7 @@ import zlib
 from collections.abc import Sequence
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, replace
-from functools import cache, partial
+from functools import cache, cached_property, partial
 from itertools import product
 from pathlib import Path
 
@@ -60,28 +60,43 @@ BUMP_GAIN = 0.03
 
 
 @cache
-def _outlines(spec: DartSpec) -> list[tuple[np.ndarray, bool]]:
-    """Je Teil die Eckpunkte im Körper und ob sein Umriss die konvexe Hülle ist."""
-    outlines = []
+def _outlines(spec: DartSpec) -> tuple[np.ndarray, list[tuple[slice, bool]]]:
+    """Alle Eckpunkte im Körper, dazu je Teil sein Bereich darin und ob sein Umriss die konvexe
+    Hülle ist.
+    """
+    points, parts, end = [], [], 0
     for part in build_parts(spec):
-        points, is_round = part.vertices, part.material != "flight"
+        vertices, is_round = part.vertices, part.material != "flight"
         if not is_round:
             # Außen hin, auf der Achse zurück
-            outer, inner = np.split(points, 2)
-            points = np.vstack([outer, inner[::-1]])
-        outlines.append((points, is_round))
-    return outlines
+            outer, inner = np.split(vertices, 2)
+            vertices = np.vstack([outer, inner[::-1]])
+        points.append(vertices)
+        parts.append((slice(end, end + len(vertices)), is_round))
+        end += len(vertices)
+    return np.vstack(points), parts
+
+
+def _polygons(camera: Camera, spec: DartSpec, board_points: np.ndarray) -> list[np.ndarray]:
+    """Umriss je Teil im Bild, mit 4 Nachkommabits für `fillPoly`."""
+    pixels = camera.project(board_points).astype(np.float32)
+    polygons = []
+    for part, is_round in _outlines(spec)[1]:
+        outline = cv2.convexHull(pixels[part])[:, 0] if is_round else pixels[part]
+        polygons.append(np.round(outline * 16).astype(np.int32))
+    return polygons
+
+
+def _fill(mask: np.ndarray, polygons: list[np.ndarray]) -> None:
+    for polygon in polygons:
+        cv2.fillPoly(mask, [polygon], 1, cv2.LINE_8, 4)
 
 
 def silhouette(camera: Camera, spec: DartSpec, placement: Placement) -> np.ndarray:
     """1, wo der Dart im Bild der Kamera liegt."""
     width, height = camera.size
     mask = np.zeros((height, width), np.uint8)
-    for points, is_round in _outlines(spec):
-        pixels = camera.project(placement.to_board(points)).astype(np.float32)
-        if is_round:
-            pixels = cv2.convexHull(pixels)[:, 0]
-        cv2.fillPoly(mask, [np.round(pixels * 16).astype(np.int32)], 1, cv2.LINE_8, 4)
+    _fill(mask, _polygons(camera, spec, placement.to_board(_outlines(spec)[0])))
     return mask
 
 
@@ -92,6 +107,10 @@ class View:
     camera: Camera
     changed: np.ndarray
     hidden: np.ndarray
+
+    @cached_property
+    def changed_count(self) -> int:
+        return cv2.countNonZero(self.changed)
 
 
 def _views(
@@ -116,12 +135,23 @@ def _views(
 
 def overlap(views: Sequence[View], spec: DartSpec, placement: Placement) -> float:
     """Schnitt durch Vereinigung von Umriss und Änderung über alle Kameras, 0 bis 1."""
+    board_points = placement.to_board(_outlines(spec)[0])
     both = either = 0
     for view in views:
-        shape = silhouette(view.camera, spec, placement) & (1 - view.hidden)
-        common = cv2.countNonZero(shape & view.changed)
+        polygons = _polygons(view.camera, spec, board_points)
+        # Nur im Rechteck um den Umriss zeichnen und zählen, das ist um ein Vielfaches schneller
+        corners = np.vstack(polygons)
+        x0, y0 = np.clip(corners.min(axis=0) // 16 - 1, 0, view.camera.size)
+        x1, y1 = np.clip(corners.max(axis=0) // 16 + 3, 0, view.camera.size)
+        common = area = 0
+        if x1 > x0 and y1 > y0:
+            shape = np.zeros((y1 - y0, x1 - x0), np.uint8)
+            _fill(shape, [p - (x0 * 16, y0 * 16) for p in polygons])
+            shape &= 1 - view.hidden[y0:y1, x0:x1]
+            common = cv2.countNonZero(shape & view.changed[y0:y1, x0:x1])
+            area = cv2.countNonZero(shape)
         both += common
-        either += cv2.countNonZero(shape) + cv2.countNonZero(view.changed) - common
+        either += area + view.changed_count - common
     return both / max(either, 1)
 
 
