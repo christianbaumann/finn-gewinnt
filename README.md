@@ -24,7 +24,14 @@ uv run finn-gewinnt web     # 1. kalibrieren, danach beenden
 uv run finn-gewinnt live    # 2. spielen
 ```
 
-Beide Seiten laufen auf http://127.0.0.1:8000. macOS fragt beim ersten Zugriff nach der Kamerafreigabe für das Terminal (nachträglich: Systemeinstellungen > Datenschutz & Sicherheit > Kamera).
+Beide Seiten laufen auf http://127.0.0.1:8000, Ende mit Strg+C.
+
+| | macOS | Windows |
+|---|---|---|
+| uv einrichten | `brew install uv` | `winget install astral-sh.uv`, danach das Terminal neu öffnen |
+| Kamerafreigabe | Abfrage beim ersten Zugriff, nachträglich: Systemeinstellungen > Datenschutz & Sicherheit > Kamera > Terminal | Einstellungen > Datenschutz und Sicherheit > Kamera: Kamerazugriff und Zugriff für Desktop-Apps erlauben |
+
+Python lädt `uv` bei Bedarf selbst. Stockt das Bild: `uv run finn-gewinnt measure` zeigt die Bildrate je Kamera, nötig sind 25 fps.
 
 ## Kalibrieren
 

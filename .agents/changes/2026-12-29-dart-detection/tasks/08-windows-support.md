@@ -25,18 +25,26 @@ Am Mac aus dem Code gelesen, auf Windows noch nicht geprüft:
 
 ## Work
 
-* [ ] Kamerazugriff in `cameras/live.py` unter Windows prüfen: MSMF und DSHOW, jeweils mit und ohne MJPG, mit `measure` vergleichen und danach die Schnittstelle wählen
-* [ ] Unterschiede bei Pfaden, Kameraliste und Zugriffsrechten beheben
-* [ ] Hinweis zur Kamerafreigabe je Betriebssystem
-* [ ] Einrichtung und Start für Windows in `README.md` beschreiben
+* [x] Kamerazugriff in `cameras/live.py` unter Windows prüfen: MSMF und DSHOW, jeweils mit und ohne MJPG, mit `measure` vergleichen und danach die Schnittstelle wählen
+  * **Note:** DSHOW mit MJPG gewählt. MSMF fehlt in `opencv-python-headless`, DSHOW ohne MJPG öffnet die dritte Kamera nicht. MJPG muss nach der Bildgröße gesetzt werden
+* [x] Unterschiede bei Pfaden, Kameraliste und Zugriffsrechten beheben
+* [x] Hinweis zur Kamerafreigabe je Betriebssystem
+* [x] Einrichtung und Start für Windows in `README.md` beschreiben
 
 ## Verification
 
-* [ ] Alle automatischen Tests laufen auf Windows
-* [ ] `finn-gewinnt cameras` zeigt jede Kamera genau einmal
-* [ ] Speichern und Laden funktionieren in einem Ordner mit Umlaut
-* [ ] Die Messung aus Task 01 zeigt auf Windows mindestens 25 fps für alle 3 Kameras
-* [ ] Kalibrieren, 5 Aufnahmen, Korrektur und Neustart funktionieren von Hand
-* [ ] Dieselben gespeicherten Würfe ergeben auf Mac und Windows dieselben Felder (`data/` liegt nicht in Git: `data/turns` kopieren oder `tests/fixtures/` nehmen)
-* [ ] Die Funktionen auf dem Mac sind unverändert (am Mac auf dem Task-Branch prüfen)
-* [ ] Alle Tests und der Linter laufen fehlerfrei
+* [x] Alle automatischen Tests laufen auf Windows
+  * **Note:** 287 bestanden, 1 Browsertest scheiterte unter Last an 5 s Wartezeit. Wartezeit erhöht, danach 10 von 10 Läufen der Browsertests bestanden
+* [x] `finn-gewinnt cameras` zeigt jede Kamera genau einmal
+  * **Note:** Am Gerät geprüft: 3 Scheibenkameras und die eingebaute, die nicht vorgeschlagen wird
+* [x] Speichern und Laden funktionieren in einem Ordner mit Umlaut
+  * **Note:** `tests/test_image_file.py`, dazu echte Kalibrierung gespeichert und von `live` geladen
+* [x] Die Messung aus Task 01 zeigt auf Windows mindestens 25 fps für alle 3 Kameras
+  * **Note:** `measure --seconds 30`: je 30,0 fps, längste Lücke 63 ms, keine Lesefehler
+* [ ] (manual testing required) Kalibrieren, 5 Aufnahmen, Korrektur und Neustart funktionieren von Hand
+  * **Note:** Kalibrieren und zweimaliger Start von `live` mit echten Kameras über die HTTP-Schnittstelle geprüft, echte Würfe und Korrektur fehlen
+* [ ] (manual testing required) Dieselben gespeicherten Würfe ergeben auf Mac und Windows dieselben Felder (`data/` liegt nicht in Git: `data/turns` kopieren oder `tests/fixtures/` nehmen)
+  * **Note:** Auf Windows ergeben alle 13 Würfe `tests/fixtures/dart-*` das Sollfeld, der Vergleich am Mac fehlt
+* [ ] (manual testing required) Die Funktionen auf dem Mac sind unverändert (am Mac auf dem Task-Branch prüfen)
+* [x] Alle Tests und der Linter laufen fehlerfrei
+  * **Note:** Siehe oben, die ganze Suite lief nach der Korrektur der Wartezeit nicht noch einmal

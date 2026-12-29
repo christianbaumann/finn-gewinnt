@@ -54,9 +54,9 @@ uv run finn-gewinnt detect <Ordner>            # neuen Dart im Bildpaar erkennen
 uv run finn-gewinnt evaluate                   # Trefferquote der geprüften Aufnahmen
 ```
 
-- `measure` und `snapshot` nehmen die USB-Kameras, andere Auswahl: `--cameras ID ID ID`.
+- `measure` und `snapshot` nehmen die USB-Kameras, unter Windows nur gleichnamige (sonst zählt die eingebaute Laptop-Kamera mit). Andere Auswahl: `--cameras ID ID ID`, unter Windows jede ID in Anführungszeichen (`"..."`, in PowerShell `'...'`).
 - `measure` endet mit Fehlercode, wenn eine Kamera unter 25 fps liefert oder länger als 1 s ausfällt.
-- Kameras werden nur über die unique ID angesprochen, da der Index wechseln kann. `cam1` bis `cam3` folgen den sortierten IDs oder der Reihenfolge von `--cameras`. Unter macOS hängt die ID der USB-Kameras am Anschluss, `live` erkennt die Kameras daher am Bild.
+- Kameras werden nur über die unique ID angesprochen, da der Index wechseln kann. `cam1` bis `cam3` folgen den sortierten IDs oder der Reihenfolge von `--cameras`. Die ID der USB-Kameras hängt am Anschluss, `live` erkennt die Kameras daher am Bild.
 - `detect` vergleicht `<Kamera>-empty.png` mit `<Kamera>-darts.png` (`--before`, `--after`), nennt Feld, Punkte und Sicherheit und legt die Achsen als Kontrollbilder in `data/detect/` ab. Die Kalibrierung kommt aus der `meta.json` des Ordners, sonst `--calibration data/calibration`; `snapshot` speichert sie nicht mit.
 
 ## Testwürfe aufnehmen
