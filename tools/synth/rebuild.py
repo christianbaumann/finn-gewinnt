@@ -1,11 +1,12 @@
 """Echte Aufnahmen nachbauen und beide gleich auswerten, das Rendern braucht die Gruppe `synth`.
 
 Je Dart wird die Lage an die Bilder angepasst: Der Umriss des Referenzdarts soll die Änderung
-zwischen Vorher- und Nachher-Bild decken. Die Erkennung von Achse und Einstich bleibt außen vor,
-sonst wäre der Vergleich wertlos.
+zwischen Vorher- und Nachher-Bild decken.
 
-Einstich ist die bestätigte Position. Bei korrigierten Würfen ist sie nur ein Klick ins richtige
-Feld, dort wird auch der Einstich angepasst, ohne das Feld zu verlassen.
+Einstich ist die bestätigte Position. Wo niemand korrigiert hat, ist das der Punkt, den die
+Erkennung beim Werfen fand, unabhängig von ihr sind dort nur Neigung und Drehung. Bei
+korrigierten Würfen ist die Position ein Klick ins richtige Feld, dort wird der Einstich im
+ganzen Feld angepasst.
 
 ```sh
 uv run --group synth python -m tools.synth.rebuild data/turns data/turns-check --out <Ordner>
@@ -37,24 +38,25 @@ from tools.synth.compose import Images, photo_area, render_throw
 from tools.synth.dart_mesh import build_parts
 from tools.synth.model import REFERENCE_DART, DartSpec, Placement
 
-# Suche der Lage: erst grob über alle Werte, dann mit halbierten Schritten um die besten
-TILTS = (3.0, 10.0, 18.0, 27.0, 36.0, 46.0, 58.0, 70.0)
-LEANS = tuple(range(0, 360, 30))
-SPINS = (0.0, 30.0, 60.0)
+# Suche der Lage: erst grob über alle Werte, dann mit halbierten Schritten um die besten. Die
+# Deckung ist zerklüftet, ein gröberes Raster blieb bei echten Würfen in Nebenmaxima hängen.
+TILTS = (3.0, 8.0, 13.0, 18.0, 23.0, 28.0, 33.0, 38.0, 43.0, 50.0, 58.0, 66.0, 74.0)
+LEANS = tuple(range(0, 360, 15))
+SPINS = (0.0, 22.5, 45.0, 67.5)
 MAX_TILT = 85.0
-STEPS = (6.0, 25.0, 15.0)  # Neigung, Richtung, Drehung in Grad
+STEPS = (4.0, 10.0, 12.0)  # Neigung, Richtung, Drehung in Grad
 ROUNDS = 5
-STARTS = 4  # so viele Beste der groben Suche werden verfeinert
-# Freier Einstich: Raster im Feld um den Klick
+STARTS = 12  # so viele Beste der groben Suche werden verfeinert, alle verschieden
+START_APART_DEGREES = (8.0, 15.0)  # Achse oder Drehung weichen so weit ab
+# Freier Einstich: Raster über das ganze Feld, der Klick sagt nichts über die Stelle darin
 POINT_STEP_MM = 7.0
-POINT_REACH_MM = 45.0
-POINT_STARTS = 6
+POINT_STARTS = 8
+BOARD_LIMIT_MM = 215.0  # weiter außen steckt kein Dart
 PIVOT_MM = 120.0  # Höhe entlang der Achse, etwa bei den Flights
-# Ein steckender Dart gilt als angestoßen: so viele geänderte Pixel an ihm, neue Lage so viel
-# besser und mindestens so weit gedreht
+# Ein steckender Dart gilt als angestoßen: so viele geänderte Pixel an ihm und neue Lage so viel
+# besser
 BUMP_PIXELS = 120
 BUMP_GAIN = 0.03
-BUMP_DEGREES = 2.0
 
 
 @cache
@@ -162,6 +164,14 @@ def refine(
                 replace(placement, spin=placement.spin + steps[2]),
                 replace(placement, spin=placement.spin - steps[2]),
             ]
+            moves += [
+                replace(
+                    placement,
+                    tilt=placement.tilt + i * steps[0],
+                    lean=placement.lean + j * steps[1],
+                )
+                for i, j in product((-1, 1), repeat=2)
+            ]
             if field:
                 # Einstich verschieben: mit dem ganzen Dart oder bei stehenden Flights
                 p = placement.point
@@ -179,11 +189,21 @@ def refine(
 
 
 def _field_points(click: BoardPoint, field: str) -> list[BoardPoint]:
-    reach = np.arange(-POINT_REACH_MM, POINT_REACH_MM + 1, POINT_STEP_MM)
-    points = [BoardPoint(float(click.x + x), float(click.y + y)) for x, y in product(reach, reach)]
+    reach = np.arange(-BOARD_LIMIT_MM, BOARD_LIMIT_MM + 1, POINT_STEP_MM)
+    points = [BoardPoint(float(x), float(y)) for x, y in product(reach, reach)]
     return [click] + [
-        p for p in points if score_at(p).label == field and math.hypot(p.x, p.y) <= 215
+        p for p in points if score_at(p).label == field and math.hypot(p.x, p.y) <= BOARD_LIMIT_MM
     ]
+
+
+def _apart(chosen: Sequence[Placement], candidate: Placement) -> bool:
+    axis, spin = START_APART_DEGREES
+    return all(
+        c.point != candidate.point
+        or _angle(c, candidate) >= axis
+        or abs((c.spin - candidate.spin + 45) % 90 - 45) >= spin
+        for c in chosen
+    )
 
 
 def fit(
@@ -191,8 +211,8 @@ def fit(
 ) -> tuple[float, Placement]:
     """Lage, deren Umriss die Änderung am besten deckt, und die Deckung."""
 
-    def best_of(candidates: list[Placement], count: int) -> list[Placement]:
-        return sorted(candidates, key=lambda c: overlap(views, spec, c), reverse=True)[:count]
+    def ranked(candidates: list[Placement]) -> list[Placement]:
+        return sorted(candidates, key=lambda c: overlap(views, spec, c), reverse=True)
 
     points = [point]
     if field:
@@ -200,18 +220,22 @@ def fit(
         rough = [
             Placement(p, tilt, lean, 0.0)
             for p in _field_points(point, field)
-            for tilt, lean in product((8.0, 28.0), range(0, 360, 45))
+            for tilt, lean in product((8.0, 28.0, 48.0), range(0, 360, 45))
         ]
         points = []
-        for candidate in best_of(rough, len(rough)):
+        for candidate in ranked(rough):
             if candidate.point not in points:
                 points.append(candidate.point)
             if len(points) == POINT_STARTS:
                 break
-    starts = best_of(
-        [Placement(p, t, lean, s) for p, t, lean, s in product(points, TILTS, LEANS, SPINS)],
-        STARTS,
-    )
+    starts: list[Placement] = []
+    for candidate in ranked(
+        [Placement(p, t, lean, s) for p, t, lean, s in product(points, TILTS, LEANS, SPINS)]
+    ):
+        if _apart(starts, candidate):
+            starts.append(candidate)
+        if len(starts) == STARTS:
+            break
     return max((refine(views, spec, s, field) for s in starts), key=lambda r: r[0])
 
 
@@ -240,7 +264,7 @@ def _bumped(
     others = [p for i, p in enumerate(placements) if i != number]
     views = _views(cameras, empty, after, others, spec)
     value, moved = refine(views, spec, old)
-    if value - overlap(views, spec, old) < BUMP_GAIN or _angle(old, moved) < BUMP_DEGREES:
+    if value - overlap(views, spec, old) < BUMP_GAIN:
         return None
     return moved
 
@@ -286,12 +310,20 @@ def rebuild_turn(folder: Path, out: Path, spec: DartSpec = REFERENCE_DART) -> li
         views = _views(cameras, before, after, placements, spec)
         value, placement = fit(views, spec, dart.point, field)
         placements.append(placement)
+        stuck_before = placements[:-1]
         bumped = []
-        for other in range(len(placements) - 1):
+        for other in range(len(stuck_before)):
             moved = _bumped(cameras, (base, before, after), placements, other, spec)
             if moved:
                 placements[other] = moved
                 bumped.append(other)
+        if bumped:
+            # Die Bewegung der angestoßenen gehört nicht zum neuen Dart: alte und neue Lage
+            # ausblenden und ihn neu anpassen
+            moved_darts = [placements[i] for i in bumped]
+            views = _views(cameras, before, after, stuck_before + moved_darts, spec)
+            value, placements[-1] = fit(views, spec, dart.point, field)
+            placement = placements[-1]
         write(rendered, dart.before)
         stuck = [(spec, p) for p in placements]
         rendered = render_throw(base, calibrations, stuck, seed=seed + number + 1)

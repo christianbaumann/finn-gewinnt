@@ -46,18 +46,24 @@ Alle diese Würfe dienten zum Nachbessern, die Gegenprobe mit neuen steht aus. `
 
 ## Künstliche Würfe im Vergleich
 
-Alle 347 Würfe von oben mit dem Referenzdart nachgebaut, Lage je Dart an die Änderung im Bild angepasst (nicht an die Erkennung), beide mit `evaluate` und denselben Kameras ausgewertet. Echt sind es damit 333 richtige statt 336, weil ältere Aufnahmen nur die damals ausgewerteten Kameras nennen.
+Alle 347 Würfe von oben mit dem Referenzdart nachgebaut, beide mit `evaluate` und denselben Kameras ausgewertet. Echt sind es damit 333 richtige statt 336, weil ältere Aufnahmen nur die damals ausgewerteten Kameras nennen.
+
+Nicht alles am Nachbau ist von der Erkennung unabhängig: Bei 315 unkorrigierten Würfen ist der Einstich der Punkt, den die Erkennung beim Werfen fand, an das Bild angepasst sind nur Neigung und Drehung. Bei 32 korrigierten oder ergänzten ist nur das Feld bekannt, dort ist auch der Einstich angepasst.
 
 | | echt | nachgebaut | Grenze der Abweichung |
 |---|---|---|---|
-| 3 Kameras mit Dartachse | 273 (78,7 %) | 276 (79,5 %) | 10 Punkte |
-| Richtig | 333 (96,0 %) | 325 (93,7 %) | 3 Punkte |
+| 3 Kameras mit Dartachse | 273 (78,7 %) | 274 (79,0 %) | 10 Punkte |
+| Richtig | 333 (96,0 %) | 330 (95,1 %) | 3 Punkte |
+| davon unkorrigiert (315) | 312 | 307 | |
+| davon korrigiert (32) | 21 | 23 | |
 
-Von 14 echt falschen scheitern 10 auch nachgebaut, dazu 12, die echt richtig sind.
+Belastbarkeit:
 
-- Bei 32 korrigierten oder ergänzten Würfen ist der Einstich nur als Klick ins Feld bekannt. Er wird mit angepasst, ohne das Feld zu verlassen. Bleibt er am Klick, sind 329 richtig (94,8 %) und 280 haben 3 Dartachsen.
-- Die Quote hält die Grenze nur knapp: Ein Wurf mehr sind 0,3 Punkte.
-- Mit allen Kameras: echt 336 (96,8 %), nachgebaut 332 (95,7 %).
+- Nur 14 echte Fehler. Bis zur 3-Punkte-Grenze sind 7 Würfe Reserve.
+- Gepaartes 95-%-Intervall der Abweichung: -3,3 bis +1,6 Punkte, die Grenze liegt darin.
+- Darstellung und Anpassung wurden an denselben Würfen nachgebessert.
+- Nur 6 der 14 echten Fehler scheitern auch nachgebaut, 3 davon mit derselben Antwort. 11 Würfe scheitern nur nachgebaut, 8 nur echt.
+- Der Einstich der unkorrigierten Würfe liegt manchmal um Zentimeter neben dem sichtbaren Dart, der Nachbau dann auch.
 - Einen zweiten Dart (glatte schwarze Flights) in einigen Aufnahmen baut der Referenzdart nicht nach.
 
 ```sh

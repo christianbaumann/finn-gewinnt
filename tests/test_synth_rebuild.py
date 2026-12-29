@@ -1,4 +1,5 @@
 import json
+from types import SimpleNamespace
 
 import cv2
 import numpy as np
@@ -56,7 +57,8 @@ def test_fit_recovers_tilt_and_direction_from_the_outline(truth):
 
 def test_fit_moves_a_clicked_point_to_the_dart_but_stays_in_the_field():
     truth = Placement(polar(130, 92), 20, 30, 0)
-    click = polar(145, 97)
+    # Gut 7 cm daneben: der Klick sagt nur das Feld
+    click = polar(55, 97)
     field = score_at(truth.point).label
     assert score_at(click).label == field
 
@@ -109,7 +111,9 @@ def record(folder, numbers, corrected=()):
     for number in numbers:
         shot = Shot(throw(number, "before"), throw(number, "after"), empty, tuple(sorted(empty)))
         hit = recognize(shot.before, shot.after, empty, CALIBRATIONS, shot.changed).hit
-        correction = Correction(hit.point) if number in corrected else None
+        # Ein Klick liegt neben dem Erkannten, hier etwas näher zur Mitte
+        click = BoardPoint(hit.point.x * 0.95, hit.point.y * 0.95)
+        correction = Correction(click) if number in corrected else None
         darts.append((Dart(hit.point, hit.cameras, hit.confidence, correction), shot, False))
     storage.save_turn(folder, darts, IDS, CALIBRATIONS, verified=True)
 
@@ -145,6 +149,91 @@ def test_unverified_recordings_are_left_out(tmp_path):
 
     assert rebuild.rebuild_turn(tmp_path / "a", tmp_path / "neu") is None
     assert not (tmp_path / "neu").exists()
+
+
+@pytest.fixture
+def stubbed(monkeypatch):
+    """rebuild_turn ohne Rendern und Suche: merkt sich, was beide bekommen."""
+    seen = SimpleNamespace(renders=[], fits=[], views=[])
+    views_of = rebuild._views
+
+    def render(photos, calibrations, darts, *, seed=None):
+        seen.renders.append((seed, [p for _, p in darts]))
+        return {name: image.copy() for name, image in photos.items()}
+
+    def views(cameras, before, after, others, spec):
+        seen.views.append(list(others))
+        return views_of(cameras, before, after, others, spec)
+
+    def fit(views, spec, point, field=None):
+        seen.fits.append((point, field))
+        return 0.5, Placement(point, float(len(seen.fits)), 0.0, 0.0)
+
+    monkeypatch.setattr(rebuild, "render_throw", render)
+    monkeypatch.setattr(rebuild, "_views", views)
+    monkeypatch.setattr(rebuild, "fit", fit)
+    monkeypatch.setattr(rebuild, "_bumped", lambda *args: None)
+    return seen
+
+
+def tilts(placements):
+    return [p.tilt for p in placements]
+
+
+def test_each_dart_hides_the_stuck_ones_and_each_image_has_its_own_noise(tmp_path, stubbed):
+    record(tmp_path / "a", (4, 5, 6))
+
+    rebuild.rebuild_turn(tmp_path / "a", tmp_path / "neu")
+
+    assert [tilts(v) for v in stubbed.views] == [[], [1.0], [1.0, 2.0]]
+    assert [tilts(darts) for _, darts in stubbed.renders] == [
+        [],
+        [1.0],
+        [1.0, 2.0],
+        [1.0, 2.0, 3.0],
+    ]
+    assert len({seed for seed, _ in stubbed.renders}) == 4
+
+
+def test_a_correction_passes_the_field_to_the_fit(tmp_path, stubbed):
+    record(tmp_path / "a", (4, 5), corrected=(5,))
+
+    fits = rebuild.rebuild_turn(tmp_path / "a", tmp_path / "neu")
+
+    assert [field for _, field in stubbed.fits] == [None, "25"]
+    assert [f["corrected"] for f in fits] == [False, True]
+
+
+def test_a_bumped_dart_keeps_its_new_pose_and_the_new_one_is_fitted_again(
+    tmp_path, stubbed, monkeypatch
+):
+    pushed = Placement(polar(100, 0), 40.0, 0.0, 0.0)
+    monkeypatch.setattr(
+        rebuild,
+        "_bumped",
+        lambda cameras, images, placements, number, spec: pushed if len(placements) == 2 else None,
+    )
+    record(tmp_path / "a", (4, 5, 6))
+
+    fits = rebuild.rebuild_turn(tmp_path / "a", tmp_path / "neu")
+
+    assert [f["bumped"] for f in fits] == [[], [1], []]
+    # Alte und neue Lage sind beim zweiten Anpassen ausgeblendet
+    assert [tilts(v) for v in stubbed.views] == [[], [1.0], [1.0, 40.0], [40.0, 3.0]]
+    assert [tilts(darts) for _, darts in stubbed.renders][2:] == [[40.0, 3.0], [40.0, 3.0, 4.0]]
+
+
+def test_removed_and_bounced_darts_get_no_images(tmp_path, stubbed):
+    record(tmp_path / "a", (4, 5, 6))
+    path = tmp_path / "a" / "meta.json"
+    meta = json.loads(path.read_text(encoding="utf-8"))
+    meta["darts"][1]["confirmed"] = None
+    path.write_text(json.dumps(meta), encoding="utf-8")
+
+    fits = rebuild.rebuild_turn(tmp_path / "a", tmp_path / "neu")
+
+    assert [f["dart"] for f in fits] == [1, 3]
+    assert not list((tmp_path / "neu" / "a").glob("*-dart2-*"))
 
 
 def evaluation(*results):
