@@ -117,6 +117,56 @@ An den gespeicherten Würfen neu gerechnet (dieselben, an denen ausgewählt wurd
 | Suche über den Rand | 329/347 (94,8 %) | 12 | 3 |
 | dazu steckende Darts abziehen | 333/347 (96,0 %) | 8 | 0 |
 
+## Dartrichtung prüfen
+
+Nach der dritten Messung, zu bauen in Task 13. Basis: 333/347, siehe [Weitere Messungen](#weitere-messungen). `evaluate` nutzt bei alten Aufnahmen die damalige Kameraliste und kommt auf 330/347.
+
+- `find_dart_axis` nimmt den größten passenden Fleck und hält das Ende mit den breiten Flights für hinten. Wo die Kamera steht, spielt keine Rolle.
+- 58 von 1020 Linien zeigen dadurch in eine Richtung, die ein steckender Dart nicht haben kann. 31 davon liegen mehr als 8 mm neben dem Einstich.
+
+Ein Dart ragt von der Spitze aus zur Kamera hin. Wohin das im Bild zeigt, folgt für jede Stelle der Scheibe aus der vorhandenen Homographie:
+
+```text
+möglich:     Spitze x-----== Flights  ->  Kamera
+unmöglich:   Flights ==-----x Spitze  ->  Kamera
+```
+
+Die Prüfung greift zweimal in `find_dart_axis`, `locate` bleibt unverändert:
+
+```text
+je Kamera
+  Flecken im Differenzbild suchen                 # Suchstufen wie bisher
+  Fleck weicht mehr als ca. 70° ab: gibt keine Achse vor
+  Achse durch Schaft und Barrel legen             # wie bisher
+  Spitze = Ende, das von der Kamera weg zeigt     # bisher: das schmalere Ende
+  Linie weicht mehr als ca. 70° ab: keine Linie
+locate(übrige Linien)
+```
+
+| Datei | Änderung |
+|---|---|
+| `src/finn_gewinnt/vision/calibration.py` | Neue Methode `Calibration.dart_direction(pixel)`: Einheitsvektor im Bild von der Spitze zu den Flights |
+| `src/finn_gewinnt/vision/dart_axis.py` | Flecken und Linien prüfen, Spitzenende aus der Richtung |
+
+Für die Richtung muss die Brennweite aus der Homographie geschätzt werden (Bildmitte als Hauptpunkt, quadratische Pixel). Die Schätzung ist grob: 578 bis 785 px bei baugleichen Kameras.
+
+### Ergebnis des Prototyps
+
+| Variante | Richtig | Neu falsch |
+|---|---|---|
+| heute | 333/347 | |
+| nur Spitzenende aus der Kameralage | 332/347 | 1 |
+| nur Flecken prüfen, 70° | 335/347 | 0 |
+| **beides, 70°** | **336/347** | **0** |
+| beides, 78° | 332/347 | 1 |
+| beides, 60° | 335/347 | 1 |
+
+In keiner Variante war ein falscher Treffer "sicher".
+
+### Abnahme der Richtungsprüfung
+
+Alte Würfe, alle Kameras: mindestens 336/347, keiner neu falsch, kein falscher Treffer "sicher", Ergebnis unter 1 s je Dart. Danach die [Gegenprobe](#gegenprobe-mit-neuen-würfen).
+
 ## Struktur
 
 ![Datenfluss von cameras über vision und domain zu web](../../../docs/brainstorm/struktur.png)
@@ -271,11 +321,41 @@ Startwerte, werden an den Testwürfen angepasst:
 - **Reason:** Live und Wiedergabe müssen dasselbe rechnen.
 - **Trade-offs:** Ca. 2 bis 3 MB mehr je Aufnahme. Verworfen: immer das Bild vor Dart 1 (falsch, wenn beim Start noch Darts stecken), Kalibrierbild (anderes Licht).
 
+### Richtungsprüfung vor der Gegenprobe
+
+- **Decision:** Richtungsprüfung einbauen, danach mit neuen Würfen messen.
+- **Reason:** Kleine Änderung an einer belegten Schwäche, danach gibt es eine belastbare Quote.
+- **Trade-offs:** Ohne Messung davor bleibt offen, wie der heutige Stand bei neuen Würfen abschneidet. Verworfen: erst messen (wohl eine zweite Wurfrunde), Alltagstauglichkeit zuerst (hebt die Quote nicht), Aufbau ändern (neue Kalibrierung, alte Würfe nur bedingt vergleichbar).
+
+### Mögliche Richtung aus der Homographie
+
+- **Decision:** `Calibration` berechnet die Richtung je Bildstelle, erlaubt sind höchstens ca. 70° Abweichung (Kosinus 0,35).
+- **Reason:** Braucht keine weiteren Klicks und passt sich jeder Kameraposition an. 70° war im Prototyp der beste Wert.
+- **Trade-offs:** Der Wert ist an bekannten Würfen gewählt. Verworfen: eigener Kalibrierschritt, feste Richtung je Kamera (falsch nach dem Umstellen).
+
+### Spitzenende nur aus der Kameralage
+
+- **Decision:** Der Vergleich der Breiten entfällt.
+- **Reason:** Eine Regel statt zwei. Verdeckte oder angeschnittene Flights können die Breite verfälschen.
+- **Trade-offs:** Allein bringt das nichts, der Gewinn entsteht zusammen mit der Prüfung. Verworfen: Breite behalten (335 statt 336), Widerspruch als "knapp" melden.
+
+### Unmögliche Linien verwerfen
+
+- **Decision:** Die Kamera liefert dann keine Linie, die anderen entscheiden.
+- **Reason:** `locate` kommt mit fehlenden Linien zurecht und bleibt unverändert.
+- **Trade-offs:** Bleiben weniger als 2 Linien übrig, ist der Treffer "unklar". Verworfen: nächstbesten Fleck versuchen, geringer gewichten (`locate` kennt keine Gewichte).
+
+### Keine weiteren Ideen vor der Gegenprobe
+
+- **Decision:** Nur die Richtungsprüfung wird eingebaut.
+- **Reason:** Sonst ist die Wirkung nicht zuzuordnen.
+- **Trade-offs:** Mögliche Verbesserungen warten, siehe [Ideen aus anderen Projekten](#ideen-aus-anderen-projekten).
+
 ### Gegenprobe mit neuen Würfen
 
-- **Decision:** Nach jeder Änderung an der Erkennung 100 neue Würfe in einen eigenen Ordner, als nächstes `data/turns-check3`. Dazwischen keine Codeänderung, Abbruch bei 6 Fehlern. Bleibt die Quote unter 95 %, folgt eine weitere Runde an der Erkennung.
-- **Reason:** Die Quote muss für Würfe gelten, die nicht zum Nachbessern dienten. 30 Würfe sind zu wenig: In `data/turns-check2` standen nach 32 Würfen 97 %, am Ende 88 %.
-- **Trade-offs:** Mehr Würfe je Runde. Mit jeder Runde passt sich die Erkennung stärker an die vorhandenen Würfe an. Verworfen: Kameras umstellen und neu kalibrieren, Ziel senken.
+- **Decision:** Nach jeder Änderung an der Erkennung 100 neue Würfe in einen eigenen Ordner, als nächstes `data/turns-check3`. Dazwischen keine Codeänderung, Abbruch bei 6 Fehlern. Bleibt die Quote unter 95 %, werden zuerst die Bilder der Fehler angesehen, dann wird die nächste Maßnahme gewählt.
+- **Reason:** Die Quote muss für Würfe gelten, die nicht zum Nachbessern dienten. 30 Würfe sind zu wenig: In `data/turns-check2` standen nach 32 Würfen 97 %, am Ende 88 %. Die Ursache der 11 Restfehler im Prototyp ist offen: alle bei Dart 2 oder 3, meist fehlt eine Linie oder liegt grob daneben.
+- **Trade-offs:** Mehr Würfe je Runde. Mit jeder Runde passt sich die Erkennung stärker an die vorhandenen Würfe an. Verworfen: Kameras umstellen und neu kalibrieren, Ziel senken, die nächste Maßnahme schon jetzt festlegen.
 
 ### Lichtbedingungen nicht dokumentieren
 
@@ -289,6 +369,27 @@ Startwerte, werden an den Testwürfen angepasst:
 - **Reason:** Ein Installer verbessert die Erkennung nicht.
 - **Trade-offs:** Python muss auf dem Zielrechner eingerichtet sein.
 
+## Ideen aus anderen Projekten
+
+Untersucht wurden die 7 Projekte in `resources/` (nur lokal, nicht in Git). Die Richtungsprüfung ist angelehnt an [DartMetrics](https://github.com/ManuelPeise/DartMetrics) (`vision/service/dartvision/pose.py`) und [ocd](https://github.com/OpenCoreDarts/ocd) (`open-dart-detection/model/geometry_tip.py`).
+
+**Zurückgestellt, nicht getestet**
+
+| Idee | Quelle | Erwartung |
+|---|---|---|
+| 2 Linien nur werten, wenn eine Spitze höchstens 25 mm vom Schnittpunkt liegt | ocd | eher "unklar" statt falsch, Quote kaum höher |
+| Kamera ohne Linie: gezielt am Schnittpunkt der anderen suchen | ocd | hilft bei höchstens 2 der 11 Restfehler |
+| Mittel aus mehreren Bildern vergleichen | [OpenDartboard](https://github.com/OpenDartboard/OpenDartboard) | weniger Rauschen, mit den gespeicherten Einzelbildern nicht prüfbar |
+
+**Verworfen**
+
+- Radialkorrektur (ocd): kein Versatz messbar
+- Spitzenenden in den Schnittpunkt einrechnen (eigene Idee): kein Gewinn
+- Mehrheit über Punktzahlen (OpenDartboard, [automatic-darts-](https://github.com/Zoofly85/automatic-darts-)): nutzt weniger Information als der Linienschnitt
+- KI-Modelle (ocd, [BullTrack](https://github.com/Thomasff/BullTrack)): Vorgabe "ohne KI"
+
+[AutoDarts-Plus](https://github.com/realTimexo/AutoDarts-Plus) und [Autodarts-TV](https://github.com/TheJim03/Autodarts-TV) enthalten keine Erkennung.
+
 ## Risiken
 
 | Risiko | Umgang |
@@ -296,6 +397,8 @@ Startwerte, werden an den Testwürfen angepasst:
 | 3 Kameras laufen nicht stabil gleichzeitig | Zuerst testen, vor jeder weiteren Entwicklung |
 | Tageslicht wechselt | Testwürfe bei verschiedenem Licht, später evtl. LED-Ring |
 | Kamerazugriff auf Windows ungeprüft | Testen, sobald der Rechner verfügbar ist. Bis dahin nur Tests mit gespeicherten Bildern |
+| Die Richtungsprüfung bringt an bekannten Würfen nur 3 Treffer mehr | Die Gegenprobe entscheidet |
+| Stark hängende Darts oder flache Kameras weichen mehr als 70° ab | Großzügige Grenze, Fehlerbilder der Gegenprobe prüfen |
 | Darts verdecken sich | Double-Ring möglichst ganz ins Bild bringen, unsichere Treffer als "knapp" markieren |
 
 ## Reihenfolge

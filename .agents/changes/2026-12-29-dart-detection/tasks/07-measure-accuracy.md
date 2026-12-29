@@ -6,6 +6,7 @@ dependencies:
 - 10
 - 11
 - 12
+- 13
 ---
 
 # Task 07: Genauigkeit messen
@@ -17,6 +18,8 @@ Ein Befehl wertet gespeicherte Würfe aus und zeigt, ob das Ziel von 95 % erreic
 * `design.md#ziel`
 * `design.md#sicherheit-eines-treffers`
 * `design.md#risiken`
+* `design.md#gegenprobe-mit-neuen-würfen`
+* `README.md`: Ergebnis der Messung
 
 ## Work
 
@@ -26,7 +29,7 @@ Ein Befehl wertet gespeicherte Würfe aus und zeigt, ob das Ziel von 95 % erreic
 * [-] Mit dem Nutzer 100 Testwürfe bei verschiedenem Tageslicht aufnehmen
   **Note:** 191 Würfe bestätigt; Lichtbedingungen auf Wunsch des Nutzers nicht dokumentiert
 * [-] Erkennung und Startwerte anhand der Fehler verbessern, danach mit neuen Würfen gegenprüfen
-  **Note:** Suche neben der Wertung, wenn innen nichts gefunden wird; Spitzenabstand paralleler Linien 20 statt 4 mm. Alle Kameras: 183/191 und 67/70. Die Würfe in `data/turns-check` dienten damit zum Nachbessern, Gegenprobe in `data/turns-check2`: 76/86 = 88,4 %, verfehlt. Nach Task 11 und 12 nächste Gegenprobe mit 100 neuen Würfen in `data/turns-check3`
+  **Note:** Suche neben der Wertung, wenn innen nichts gefunden wird; Spitzenabstand paralleler Linien 20 statt 4 mm. Alle Kameras: 183/191 und 67/70. Die Würfe in `data/turns-check` dienten damit zum Nachbessern, Gegenprobe in `data/turns-check2`: 76/86 = 88,4 %, verfehlt. Nach Task 11, 12 und 13 nächste Gegenprobe mit 100 neuen Würfen in `data/turns-check3`
 * [ ] Ergebnis und Messbedingungen in `README.md` festhalten
 
 ## Verification
@@ -35,7 +38,7 @@ Ein Befehl wertet gespeicherte Würfe aus und zeigt, ob das Ziel von 95 % erreic
   **Note:** `test_same_data_gives_same_result`; zwei Läufe über `data/turns` ohne Unterschied (außer Zeitmessung)
 * [ ] Mindestens 95 von 100 Würfen haben ohne Korrektur das richtige Feld, `unklar` zählt als falsch
   **Note:** Verfehlt: 175/191 = 91,6 %. Dart 3 der Aufnahme 13 war laut Nutzer ein Abpraller, als gelöschter Treffer nachgetragen
-* [ ] (manual testing required) Die Quote gilt auch für mindestens 30 Würfe, die nicht zum Nachbessern dienten
+* [ ] (manual testing required) Die Quote gilt auch für 100 Würfe in `data/turns-check3`, die nicht zum Nachbessern dienten
 * [x] Das Ergebnis liegt pro Dart unter 1 s vor
   **Note:** Vorläufig: max. 0,50 s bei 191 Würfen
 * [-] Wird das Ziel verfehlt, sind Quote und Hauptursachen dokumentiert und mit dem Nutzer besprochen
