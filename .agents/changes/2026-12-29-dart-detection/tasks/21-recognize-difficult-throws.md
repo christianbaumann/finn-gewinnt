@@ -1,0 +1,37 @@
+---
+id: 21
+dependencies:
+- 20
+---
+
+# Task 21: Schwierige Würfe und andere Darts besser erkennen
+
+Die Erkennung trifft bei engen, verdeckten und randnahen Darts sowie bei anderen Dartsätzen öfter das richtige Feld. Bei Bedarf nach Task 20 je Ursache aufteilen.
+
+## References
+
+* `synthetic-throws.md#ziel`
+* `synthetic-throws.md#echte-würfe-entscheiden-über-änderungen`
+* `synthetic-throws.md#keine-sonderbehandlung-je-darttyp`
+* `synthetic-throws.md#regressionstests-zugeschnitten`
+* `src/finn_gewinnt/vision/dart_axis.py`, `src/finn_gewinnt/vision/locate.py`, je nach Ursache `scene.py`
+* Neu: `tests/test_synthetic.py`, `tests/fixtures/synth-*`
+* `docs/genauigkeit.md`, `CLAUDE.md`
+* Feature-Dateien: keine
+
+## Work
+
+* [ ] 5 bis 10 typische Fälle zugeschnitten und ohne Personen als Fixtures
+* [ ] Je Ursache: Test, der den Fehler zeigt, dann beheben, ein Commit je Ursache
+* [ ] Nach jeder Änderung beide künstlichen Sätze und die 347 echten Würfe neu auswerten. `data/` liegt nicht in Git: in einem Worktree den Pfad zum Hauptordner übergeben
+* [ ] Quoten vorher und nachher in `docs/genauigkeit.md`
+
+## Verification
+
+* [ ] Die Ziele je Problemfall aus Task 20 sind erreicht, sonst sind die Ursachen mit dem Nutzer besprochen
+* [ ] Wie echt verteilte Würfe: mindestens 95 % im Referenzsatz und bei den Varianten
+* [ ] Von den 347 echten Würfen ist keiner neu falsch, mindestens 333 richtig mit `evaluate`
+* [ ] Kein falscher Treffer ist "sicher", weder echt noch künstlich
+* [ ] Keine Einstellung und keine Sonderregel je Darttyp
+* [ ] Ergebnis je Dart unter 1 s
+* [ ] Alle Tests und der Linter laufen fehlerfrei

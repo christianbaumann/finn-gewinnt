@@ -117,6 +117,10 @@ An den gespeicherten Würfen neu gerechnet (dieselben, an denen ausgewählt wurd
 | Suche über den Rand | 329/347 (94,8 %) | 12 | 3 |
 | dazu steckende Darts abziehen | 333/347 (96,0 %) | 8 | 0 |
 
+## Künstliche Würfe
+
+Schwierige Lagen und andere Darts werden mit gerenderten Darts in echten Fotos geprüft, vor der nächsten Gegenprobe: [synthetic-throws.md](synthetic-throws.md), Tasks 14 bis 21.
+
 ## Dartrichtung prüfen
 
 Nach der dritten Messung, zu bauen in Task 13. Basis: 333/347, siehe [Weitere Messungen](#weitere-messungen). `evaluate` nutzt bei alten Aufnahmen die damalige Kameraliste und kommt auf 330/347.
