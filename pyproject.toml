@@ -1,0 +1,31 @@
+[project]
+name = "finn-gewinnt"
+version = "0.1.0"
+description = "Darterkennung mit 3 USB-Kameras"
+readme = "README.md"
+requires-python = ">=3.11,<3.14"
+dependencies = [
+    "cv2-enumerate-cameras>=1.1,<2",
+    "numpy>=2,<3",
+    "opencv-python-headless>=4.10,<5",
+]
+
+[project.scripts]
+finn-gewinnt = "finn_gewinnt.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8,<10", "ruff>=0.8,<1"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+line-length = 100
+extend-exclude = ["*.md"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

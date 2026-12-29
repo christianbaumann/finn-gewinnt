@@ -1,0 +1,202 @@
+import sys
+import threading
+import time
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+
+import cv2
+
+from finn_gewinnt.cameras.source import (
+    CAMERA_COUNT,
+    CameraAccessError,
+    CameraMissingError,
+    CameraReadError,
+    Frame,
+    FrameSet,
+)
+
+FRAME_WIDTH = 1280
+FRAME_HEIGHT = 720
+FRAME_RATE = 30
+READ_TIMEOUT_S = 2.0
+# Anlauf dauert länger, auch bei nur 10 fps
+WARMUP_TIMEOUT_S = 10.0
+# Die ersten Bilder sind noch nicht belichtet
+WARMUP_FRAMES = 15
+RETRY_DELAY_S = 0.01
+
+ACCESS_HINT = (
+    "macOS: unter Systemeinstellungen > Datenschutz & Sicherheit > Kamera "
+    "das Terminal freigeben und es neu starten."
+)
+
+
+@dataclass(frozen=True)
+class CameraInfo:
+    index: int
+    name: str
+    unique_id: str
+    is_usb: bool
+
+
+def _backend() -> int:
+    return cv2.CAP_AVFOUNDATION if sys.platform == "darwin" else cv2.CAP_ANY
+
+
+def list_cameras() -> list[CameraInfo]:
+    from cv2_enumerate_cameras import enumerate_cameras
+
+    return [
+        CameraInfo(c.index, c.name, c.path, c.vid is not None)
+        for c in enumerate_cameras(_backend())
+    ]
+
+
+def select_cameras(
+    cameras: Sequence[CameraInfo], indices: Sequence[int] | None = None
+) -> list[int]:
+    """Ohne Vorgabe die USB-Kameras, damit Laptop- und Handykamera außen vor bleiben."""
+    if indices is None:
+        indices = [c.index for c in cameras if c.is_usb]
+        if len(indices) != CAMERA_COUNT:
+            raise CameraMissingError(
+                f"{len(indices)} USB-Kameras gefunden, {CAMERA_COUNT} erwartet. "
+                "USB-Verbindung prüfen oder mit --cameras wählen (siehe 'finn-gewinnt cameras')."
+            )
+        return sorted(indices)
+    if len(set(indices)) != CAMERA_COUNT:
+        raise CameraMissingError(f"--cameras braucht {CAMERA_COUNT} verschiedene Indizes.")
+    missing = sorted(set(indices) - {c.index for c in cameras})
+    if missing:
+        raise CameraMissingError(f"Keine Kamera mit Index {', '.join(map(str, missing))}.")
+    return list(indices)
+
+
+def open_capture(index: int) -> cv2.VideoCapture:
+    capture = cv2.VideoCapture(index, _backend())
+    capture.set(cv2.CAP_PROP_FRAME_WIDTH, FRAME_WIDTH)
+    capture.set(cv2.CAP_PROP_FRAME_HEIGHT, FRAME_HEIGHT)
+    capture.set(cv2.CAP_PROP_FPS, FRAME_RATE)
+    return capture
+
+
+def _check_size(frame: Frame) -> None:
+    height, width = frame.image.shape[:2]
+    if (width, height) != (FRAME_WIDTH, FRAME_HEIGHT):
+        raise CameraAccessError(
+            f"{frame.camera} liefert {width}x{height} statt {FRAME_WIDTH}x{FRAME_HEIGHT}."
+        )
+
+
+class _Reader(threading.Thread):
+    """Liest eine Kamera fortlaufend und hält nur das neueste Bild."""
+
+    def __init__(self, name: str, capture: cv2.VideoCapture):
+        super().__init__(daemon=True)
+        self.camera = name
+        self.capture = capture
+        self.latest: Frame | None = None
+        self.count = 0
+        self.failures = 0
+        self.history: list[float] | None = None
+        self.condition = threading.Condition()
+        self.stopped = threading.Event()
+
+    def run(self) -> None:
+        try:
+            while not self.stopped.is_set():
+                self._grab()
+        finally:
+            self.capture.release()
+
+    def _grab(self) -> None:
+        try:
+            ok, image = self.capture.read()
+        except cv2.error:
+            ok, image = False, None
+        now = time.monotonic()
+        if not ok:
+            self.failures += 1
+            time.sleep(RETRY_DELAY_S)
+            return
+        with self.condition:
+            self.latest = Frame(self.camera, image, now)
+            self.count += 1
+            if self.history is not None:
+                self.history.append(now)
+            self.condition.notify_all()
+
+    def wait_for(self, count: int, timeout: float) -> Frame:
+        with self.condition:
+            if not self.condition.wait_for(lambda: self.count >= count, timeout):
+                raise CameraReadError(f"{self.camera} liefert keine Bilder mehr. {ACCESS_HINT}")
+            return self.latest
+
+
+class LiveCameras:
+    """FrameSource für die angeschlossenen Kameras, benannt cam1 bis cam3."""
+
+    def __init__(
+        self,
+        indices: Sequence[int],
+        capture_factory: Callable[[int], cv2.VideoCapture] = open_capture,
+    ):
+        captures = []
+        for index in indices:
+            capture = capture_factory(index)
+            if not capture.isOpened():
+                for opened in captures:
+                    opened.release()
+                capture.release()
+                raise CameraAccessError(
+                    f"Kamera {index} lässt sich nicht öffnen. Belegt sie ein anderes Programm? "
+                    f"{ACCESS_HINT}"
+                )
+            captures.append(capture)
+        self._readers = [_Reader(f"cam{n}", c) for n, c in enumerate(captures, start=1)]
+        for reader in self._readers:
+            reader.start()
+        try:
+            for reader in self._readers:
+                _check_size(reader.wait_for(WARMUP_FRAMES, WARMUP_TIMEOUT_S))
+        except BaseException:
+            self.close()
+            raise
+
+    def read(self) -> FrameSet:
+        """Von jeder Kamera das nächste Bild nach dem Aufruf."""
+        targets = [r.count + 1 for r in self._readers]
+        return FrameSet(
+            tuple(
+                r.wait_for(t, READ_TIMEOUT_S) for r, t in zip(self._readers, targets, strict=True)
+            )
+        )
+
+    def record(self, seconds: float) -> tuple[float, dict[str, tuple[list[float], int]]]:
+        """Startzeit, dazu Zeitstempel und Lesefehler je Kamera über die Messdauer."""
+        failures_before = [r.failures for r in self._readers]
+        for reader in self._readers:
+            with reader.condition:
+                reader.history = []
+        start = time.monotonic()
+        time.sleep(seconds)
+        end = start + seconds
+        result = {}
+        for reader, before in zip(self._readers, failures_before, strict=True):
+            with reader.condition:
+                times = [t for t in reader.history if start <= t <= end]
+                result[reader.camera] = (times, reader.failures - before)
+                reader.history = None
+        return start, result
+
+    def close(self) -> None:
+        for reader in self._readers:
+            reader.stopped.set()
+        for reader in self._readers:
+            reader.join(READ_TIMEOUT_S)
+
+    def __enter__(self) -> "LiveCameras":
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.close()
