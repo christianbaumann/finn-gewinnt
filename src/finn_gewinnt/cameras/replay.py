@@ -1,10 +1,10 @@
 import json
 from pathlib import Path
 
-import cv2
 import numpy as np
 
 from finn_gewinnt.cameras.source import Frame, FrameSet, RecordingError
+from finn_gewinnt.image_file import read_image
 
 META_FILE = "meta.json"
 
@@ -36,9 +36,6 @@ class ReplaySource:
         return FrameSet(tuple(self._load(name) for name in sorted(self._cameras)))
 
     def _load(self, name: str) -> Frame:
-        path = self._folder / f"{name}-{self._label}.png"
-        image = cv2.imread(str(path))
-        if image is None:
-            raise RecordingError(f"Bild {path} fehlt oder ist unlesbar.")
+        image = read_image(self._folder / f"{name}-{self._label}.png")
         crop = self._cameras[name]
         return Frame(name, _restore(image, crop["crop_offset"], crop["original_size"]), 0.0)

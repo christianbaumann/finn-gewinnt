@@ -6,7 +6,6 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-import cv2
 import numpy as np
 
 from finn_gewinnt.cameras.replay import META_FILE, ReplaySource
@@ -14,6 +13,7 @@ from finn_gewinnt.cameras.source import Frame, FrameSet, RecordingError
 from finn_gewinnt.domain import board
 from finn_gewinnt.domain.board import score_at
 from finn_gewinnt.domain.turn import Dart
+from finn_gewinnt.image_file import write_image
 from finn_gewinnt.vision.calibration import Calibration
 from finn_gewinnt.vision.scene import Shot
 
@@ -74,8 +74,7 @@ def save_frames(
                 entry["board_to_image"] = calibration.board_to_image.tolist()
             path = folder / f"{frame.camera}-{label}.png"
             _check_compatible(folder, path, frame.camera, cameras.get(frame.camera), entry)
-            if not cv2.imwrite(str(path), image):
-                raise RecordingError(f"{path} lässt sich nicht schreiben.")
+            write_image(path, image)
             cameras[frame.camera] = entry
         meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
     except (OSError, ValueError) as error:
