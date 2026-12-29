@@ -1,5 +1,7 @@
 """Achse des neuen Darts aus den Bildern vor und nach dem Einstich."""
 
+from itertools import combinations
+
 import cv2
 import numpy as np
 
@@ -20,6 +22,9 @@ MIN_LENGTH_PX = 40
 MIN_ELONGATION = 3.0
 # Weitere Teile desselben Darts liegen so nah an der Achse (Flights bis zur halben Breite)
 JOIN_DISTANCE_PX = 12
+# Stücke eines zerfallenen Schafts: kleine Lücke, beide in Richtung des Ganzen
+MAX_FRAGMENT_GAP_PX = 25
+MIN_ALIGNMENT = 0.94  # Kosinus, etwa 20 Grad
 # Größte Lücke, wo der schwarze Schaft vor schwarzem Feld verschwindet
 MAX_GAP_PX = 150
 # Darts stecken im Wertungsbereich, weiter außen bewegt sich der Hintergrund
@@ -88,6 +93,19 @@ def _belongs(part: np.ndarray, spine: np.ndarray, center: np.ndarray, direction:
     return max(low - end, start - high) <= MAX_GAP_PX
 
 
+def _continues(first: np.ndarray, second: np.ndarray) -> bool:
+    """Bilden zwei für sich zu kurze Flecken zusammen ein Stück Schaft?"""
+    both = np.vstack([first, second])
+    if not _is_elongated(both):
+        return False
+    center, direction = _principal_axis(both)
+    start, end = _extent(first, center, direction)
+    low, high = _extent(second, center, direction)
+    return max(low - end, start - high) <= MAX_FRAGMENT_GAP_PX and all(
+        abs(_principal_axis(part)[1] @ direction) >= MIN_ALIGNMENT for part in (first, second)
+    )
+
+
 def _dart_pixels(mask: np.ndarray, target: np.ndarray) -> tuple[np.ndarray, np.ndarray] | None:
     """Pixel des Darts und seine Richtung: größte Gruppe von Flecken, die ins Ziel reicht."""
     count, labels = cv2.connectedComponents(mask)
@@ -97,6 +115,9 @@ def _dart_pixels(mask: np.ndarray, target: np.ndarray) -> tuple[np.ndarray, np.n
         if len(rows) >= MIN_PART_PX:
             parts.append((np.c_[cols, rows].astype(float), target[rows, cols].any()))
     spines = [pixels for pixels, _ in parts if _is_elongated(pixels)]
+    if not spines:
+        pairs = combinations([pixels for pixels, _ in parts], 2)
+        spines = [np.vstack(pair) for pair in pairs if _continues(*pair)]
     groups = []
     for spine in spines or [pixels for pixels, _ in parts]:
         center, direction = _principal_axis(spine)
