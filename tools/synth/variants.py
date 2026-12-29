@@ -18,7 +18,8 @@ import numpy as np
 
 from tools.synth.model import REFERENCE_DART, DartSpec
 
-# Nicht variiert, damit sich nur die benannten Eigenschaften unterscheiden
+# Nicht variiert, damit sich nur die benannten Eigenschaften unterscheiden.
+# 50 ist der Median der Quelle, die 47 des Referenzdarts sind nur geschätzt.
 BARREL_LENGTH = 50.0
 
 FLIGHT_COLORS = {"schwarz": "#0c0c0e", "weiß": "#f2f2f2", "rot": "#d8262c", "grün": "#1e9e4a"}
@@ -38,6 +39,7 @@ TRAITS = {
         "schmal": {"flight_length": 44.0, "flight_width": 24.0},
         "groß": {"flight_length": 42.0, "flight_width": 35.0},
     },
+    # 48 ist bei Harrows "medium", zählt aber als lang: dartsroom nennt "long" ab 45
     "shaft_length": {"kurz": {"shaft_length": 35.0}, "lang": {"shaft_length": 48.0}},
     "shaft_color": {"dunkel": {"shaft_color": "#101012"}, "hell": {"shaft_color": "#e6e6e2"}},
     "barrel_diameter": {"dünn": {"barrel_diameter": 6.3}, "dick": {"barrel_diameter": 8.0}},

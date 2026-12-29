@@ -23,8 +23,11 @@ SPANS = {
     "barrel_diameter": (6.2, 8.0),
     "shaft_length": (33, 49),
     "flight_length": (41, 44),
-    "flight_width": (24, 40),
+    "flight_width": (24, 35),
 }
+# Grenzen der benannten Werte laut Quellen, in mm
+MAX_SLIM_WIDTH = 24
+MIN_LONG_SHAFT = 45
 
 
 def test_traits_are_those_of_the_design():
@@ -68,6 +71,11 @@ def test_measures_stay_within_researched_spans():
             assert low <= getattr(spec, name) <= high, name
         assert spec.shaft_diameter * SHAFT_FLARE <= spec.barrel_diameter
         build_parts(spec)
+
+
+def test_named_values_stay_clearly_apart():
+    assert TRAITS["flight_size"]["schmal"]["flight_width"] <= MAX_SLIM_WIDTH
+    assert TRAITS["shaft_length"]["lang"]["shaft_length"] >= MIN_LONG_SHAFT
 
 
 def test_only_trait_fields_differ_from_the_reference_apart_from_barrel_length():
