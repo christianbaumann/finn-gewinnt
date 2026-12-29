@@ -43,3 +43,23 @@ Danach in vier Runden verbessert: alle Kameras auswerten; Darts neben der Wertun
 | 347 gesamt | 315 (90,8 %) | 336 (96,8 %) |
 
 Alle diese Würfe dienten zum Nachbessern, die Gegenprobe mit neuen steht aus. `evaluate` zeigt für die erste Messung 183, weil diese Aufnahmen nur die damals ausgewerteten Kameras nennen.
+
+## Künstliche Würfe im Vergleich
+
+Alle 347 Würfe von oben mit dem Referenzdart nachgebaut, Lage je Dart an die Änderung im Bild angepasst (nicht an die Erkennung), beide mit `evaluate` und denselben Kameras ausgewertet. Echt sind es damit 333 richtige statt 336, weil ältere Aufnahmen nur die damals ausgewerteten Kameras nennen.
+
+| | echt | nachgebaut | Grenze der Abweichung |
+|---|---|---|---|
+| 3 Kameras mit Dartachse | 273 (78,7 %) | 276 (79,5 %) | 10 Punkte |
+| Richtig | 333 (96,0 %) | 325 (93,7 %) | 3 Punkte |
+
+Von 14 echt falschen scheitern 10 auch nachgebaut, dazu 12, die echt richtig sind.
+
+- Bei 32 korrigierten oder ergänzten Würfen ist der Einstich nur als Klick ins Feld bekannt. Er wird mit angepasst, ohne das Feld zu verlassen. Bleibt er am Klick, sind 329 richtig (94,8 %) und 280 haben 3 Dartachsen.
+- Die Quote hält die Grenze nur knapp: Ein Wurf mehr sind 0,3 Punkte.
+- Mit allen Kameras: echt 336 (96,8 %), nachgebaut 332 (95,7 %).
+- Einen zweiten Dart (glatte schwarze Flights) in einigen Aufnahmen baut der Referenzdart nicht nach.
+
+```sh
+uv run --group synth python -m tools.synth.rebuild data/turns data/turns-check data/turns-check2 --out <Ordner>
+```
