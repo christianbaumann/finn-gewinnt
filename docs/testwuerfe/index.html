@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>finn-gewinnt: Testwürfe aufnehmen</title>
+<style>
+body{font:18px/1.45 system-ui,sans-serif;max-width:70rem;margin:0 auto;padding:1rem;color:#1c1c1c;background:#fff}
+nav{position:sticky;top:0;display:flex;gap:.5rem;flex-wrap:wrap;background:#fff;padding:.6rem 0;border-bottom:1px solid #ddd}
+nav a{padding:.3rem .8rem;border:1px solid #bbb;border-radius:2rem;text-decoration:none;color:inherit}
+section{margin:2rem 0;scroll-margin-top:4rem}
+small{color:#666;font-weight:normal}
+pre,kbd{background:#f1f1f1;border-radius:6px}
+pre{padding:1rem;overflow-x:auto}
+kbd{padding:.1rem .5rem;border:1px solid #bbb}
+.before{background:#fff6c2;border-left:6px solid #ffd400;padding:.7rem 1rem}
+.turn{display:flex;gap:2rem;flex-wrap:wrap;align-items:flex-start}
+.turn>a{flex:0 1 32rem}
+.turn img{width:100%}
+.turn>div{flex:1 1 18rem}
+ol{list-style:none;padding:0}
+li{display:flex;gap:1rem;align-items:center;margin:0 0 1.2rem}
+.badge{flex:none;width:2.6rem;height:2.6rem;border-radius:50%;background:#ffd400;border:2px solid #000;display:grid;place-items:center;font-weight:bold}
+.source{font-size:.8rem;color:#666}
+</style>
+</head>
+<body>
+<h1>Testwürfe aufnehmen</h1>
+<p>12 Darts, etwa 10 Minuten. Das Terminal sagt an, was dran ist; hier siehst du, wohin der Dart kommt.</p>
+<ol>
+<li><span class="badge">A</span><div>Einmal <a href="http://127.0.0.1:8000">kalibriert und gespeichert</a>. Danach Kameras und Scheibe nicht mehr bewegen.</div></li>
+<li><span class="badge">B</span><div>Im Projektordner starten: <pre>uv run python tools/record.py</pre></div></li>
+<li><span class="badge">C</span><div>Je Wurf: Dart von Hand stecken, Hand weg, <kbd>Enter</kbd>.</div></li>
+</ol>
+<p><kbd>Feld</kbd> + <kbd>Enter</kbd> (z. B. <kbd>D16</kbd>): anderes Feld getroffen.
+<kbd>z</kbd>: letzten Wurf wiederholen. <kbd>q</kbd>: aufhören, später geht es dort weiter.</p>
+<p><b>Ansicht:</b> von vorn, 20 oben. Liegt oder dreht sich deine Scheibe anders, orientiere dich an den Zahlen.</p>
+<nav><a href="#a1">1. Double-Ring</a><a href="#a2">2. Mitte</a><a href="#a3">3. Eng steckend</a><a href="#a4">4. Anderes Licht</a></nav>
+<section id="a1">
+<h2>Aufnahme 1: Double-Ring <small>Wurf 1 bis 3</small></h2>
+<p class="before"><b>Vorher:</b> Scheibe leer, Hand weg. Licht wie gewohnt.</p>
+<div class="turn">
+<a href="aufnahme-1.png"><img src="aufnahme-1.png" alt="Scheibe mit den Zielen der Würfe 1 bis 3"></a>
+<div><ol><li><span class="badge">1</span><div><strong>D20</strong><br>äußerer schmaler Ring, Segment 20</div></li><li><span class="badge">2</span><div><strong>D6</strong><br>äußerer schmaler Ring, Segment 6</div></li><li><span class="badge">3</span><div><strong>D3</strong><br>äußerer schmaler Ring, Segment 3</div></li></ol><a class="source" href="aufnahme-1.drawio">draw.io-Quelle</a></div>
+</div>
+</section>
+<section id="a2">
+<h2>Aufnahme 2: Mitte <small>Wurf 4 bis 6</small></h2>
+<p class="before"><b>Vorher:</b> Alle Darts ziehen, Hand weg.</p>
+<div class="turn">
+<a href="aufnahme-2.png"><img src="aufnahme-2.png" alt="Scheibe mit den Zielen der Würfe 4 bis 6"></a>
+<div><ol><li><span class="badge">4</span><div><strong>Bull</strong><br>roter Punkt in der Mitte</div></li><li><span class="badge">5</span><div><strong>25</strong><br>grüner Ring um das Bull</div></li><li><span class="badge">6</span><div><strong>D11</strong><br>äußerer schmaler Ring, Segment 11</div></li></ol><a class="source" href="aufnahme-2.drawio">draw.io-Quelle</a></div>
+</div>
+</section>
+<section id="a3">
+<h2>Aufnahme 3: Eng steckend <small>Wurf 7 bis 9</small></h2>
+<p class="before"><b>Vorher:</b> Alle Darts ziehen, Hand weg. Die 3 Darts so dicht wie möglich nebeneinander.</p>
+<div class="turn">
+<a href="aufnahme-3.png"><img src="aufnahme-3.png" alt="Scheibe mit den Zielen der Würfe 7 bis 9"></a>
+<div><ol><li><span class="badge">7</span><div><strong>T20</strong><br>innerer schmaler Ring, Segment 20</div></li><li><span class="badge">8</span><div><strong>T20</strong><br>innerer schmaler Ring, Segment 20</div></li><li><span class="badge">9</span><div><strong>T20</strong><br>innerer schmaler Ring, Segment 20</div></li></ol><a class="source" href="aufnahme-3.drawio">draw.io-Quelle</a></div>
+</div>
+</section>
+<section id="a4">
+<h2>Aufnahme 4: Anderes Licht <small>Wurf 10 bis 12</small></h2>
+<p class="before"><b>Vorher:</b> Alle Darts ziehen, Hand weg. Dann das Licht ändern (Lampe an oder aus, Rollladen).</p>
+<div class="turn">
+<a href="aufnahme-4.png"><img src="aufnahme-4.png" alt="Scheibe mit den Zielen der Würfe 10 bis 12"></a>
+<div><ol><li><span class="badge">10</span><div><strong>14</strong><br>breites Feld der 14, zwischen den beiden schmalen Ringen</div></li><li><span class="badge">11</span><div><strong>T11</strong><br>innerer schmaler Ring, Segment 11</div></li><li><span class="badge">12</span><div><strong>D15</strong><br>äußerer schmaler Ring, Segment 15</div></li></ol><a class="source" href="aufnahme-4.drawio">draw.io-Quelle</a></div>
+</div>
+</section>
+<p>Fertig, wenn das Terminal die Zahl richtig erkannter Würfe nennt. Ein "FALSCH" ist kein Fehler von dir: so stecken lassen und weitermachen.</p>
+</body>
+</html>

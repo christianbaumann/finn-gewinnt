@@ -48,6 +48,16 @@ Ohne Kameras: `uv run finn-gewinnt web --replay tests/fixtures/throw-01`.
 
 Die Ringradien in `domain/board.py` sind an einer Winmau Blade 6 gemessen (Drahtmitte). Andere Scheiben vorher prüfen.
 
+## Testwürfe aufnehmen
+
+Nach dem Kalibrieren:
+
+```sh
+uv run python tools/record.py
+```
+
+Führt durch 12 Würfe, meldet je Wurf das erkannte Feld und legt die Bildpaare unter `tests/fixtures/dart-NN/` ab. Wohin die Darts gehören, zeigt [docs/testwuerfe/index.html](docs/testwuerfe/index.html), das Skript öffnet die Seite selbst.
+
 ## Entwicklung
 
 ```sh
