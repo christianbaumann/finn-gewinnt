@@ -1,5 +1,6 @@
 """HTTP-Schnittstelle für Kameraauswahl und Kalibrierung."""
 
+from collections.abc import Callable
 from pathlib import Path
 
 import cv2
@@ -7,7 +8,7 @@ import numpy as np
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, FiniteFloat
 
@@ -45,7 +46,18 @@ def jpeg(image: np.ndarray) -> Response:
     return Response(encoded, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
 
 
-def create_app(catalog: CameraCatalog, data_dir: Path) -> FastAPI:
+def start_page(name: str) -> FileResponse:
+    """Alle Startseiten liegen unter /, eine zwischengespeicherte wäre die falsche."""
+    return FileResponse(STATIC_DIR / name, headers={"Cache-Control": "no-store"})
+
+
+def create_app(
+    catalog: CameraCatalog,
+    data_dir: Path,
+    required: int = CAMERA_COUNT,
+    on_save: Callable[[], None] | None = None,
+) -> FastAPI:
+    """`required`: so viele Kameras werden zusammen aufgenommen und gespeichert."""
     app = FastAPI(title="finn-gewinnt")
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=ALLOWED_HOSTS)
     images: dict[str, np.ndarray] = {}
@@ -77,6 +89,10 @@ def create_app(catalog: CameraCatalog, data_dir: Path) -> FastAPI:
             if unique_id in saved
         }
 
+    @app.get("/")
+    def page() -> FileResponse:
+        return start_page("index.html")
+
     @app.get("/api/cameras")
     def list_cameras() -> list[dict]:
         return [{"id": c.unique_id, "name": c.name, "usb": c.is_usb} for c in catalog.cameras()]
@@ -87,8 +103,8 @@ def create_app(catalog: CameraCatalog, data_dir: Path) -> FastAPI:
 
     @app.post("/api/capture")
     def capture(selection: Selection) -> dict:
-        if len(set(selection.ids)) != CAMERA_COUNT:
-            raise CameraMissingError(f"Es braucht {CAMERA_COUNT} verschiedene Kameras.")
+        if len(set(selection.ids)) != required:
+            raise CameraMissingError(f"Es braucht {required} verschiedene Kameras.")
         frames = catalog.capture(selection.ids)
         images.clear()
         camera_ids.clear()
@@ -122,9 +138,11 @@ def create_app(catalog: CameraCatalog, data_dir: Path) -> FastAPI:
     @app.post("/api/save")
     def save(body: dict) -> dict:
         # Der JSON-Body verhindert, dass fremde Seiten ohne Preflight speichern
-        if len(calibrations) != CAMERA_COUNT:
+        if len(calibrations) != required:
             raise HTTPException(400, "Erst alle Kameras kalibrieren.")
         storage.save_calibration(data_dir, images, camera_ids, calibrations)
+        if on_save:
+            on_save()
         return {"folder": str(data_dir)}
 
     app.mount("/", StaticFiles(directory=STATIC_DIR, html=True))

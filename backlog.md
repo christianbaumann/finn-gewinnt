@@ -35,3 +35,13 @@ Soll: Die vorige Aufnahme bleibt bis zum nächsten Treffer änderbar.
 Ist: Bewegt sich hinter der Scheibe etwas Längliches exakt in der Achse des Darts, setzt die Kamera das Spitzenende weit neben die Scheibe und kann das Ergebnis verfälschen.
 
 Soll: Die Achse endet am Dart. Eine reine Grenze für den Spitzenabstand taugt nicht: echte Achsen reichen bis 366 mm, falsche lagen bei 540 mm.
+
+## Neustart und verrutschte Kamera an der echten Scheibe prüfen
+
+Ist: Nur mit gespeicherten und simulierten Bildern geprüft.
+
+Soll: Mit leerer Scheibe `uv run finn-gewinnt live` starten und von Hand prüfen:
+
+1. Programm beenden, zwei USB-Kameras an den Anschlüssen tauschen, neu starten: keine neuen Klicks, keine Warnung, Treffer stimmen.
+2. 3 Darts werfen und ziehen, Hand kurz vor die Scheibe halten, Licht ändern: keine Warnung.
+3. Eine Kamera leicht verdrehen: Warnung für genau diese, der Link führt zur Neukalibrierung.

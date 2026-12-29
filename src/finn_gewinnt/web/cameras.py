@@ -7,7 +7,8 @@ from typing import Protocol
 
 from finn_gewinnt.cameras import live
 from finn_gewinnt.cameras.replay import ReplaySource
-from finn_gewinnt.cameras.source import CameraMissingError, Frame
+from finn_gewinnt.cameras.source import CameraMissingError, CameraReadError, Frame
+from finn_gewinnt.web.session import LiveSession
 
 
 class CameraCatalog(Protocol):
@@ -51,3 +52,26 @@ class ReplayCatalog:
         return [
             Frame(f"cam{n}", self._frames[i].image, 0.0) for n, i in enumerate(unique_ids, start=1)
         ]
+
+
+class SessionCatalog:
+    """Die Kameras der laufenden Live-Anzeige, zum Neukalibrieren. Namen wie dort."""
+
+    def __init__(self, session: LiveSession):
+        self._session = session
+
+    def cameras(self) -> list[live.CameraInfo]:
+        return [
+            live.CameraInfo(n, name, unique_id, True)
+            for n, (name, unique_id, _) in enumerate(self._session.frames())
+        ]
+
+    def capture(self, unique_ids: Sequence[str]) -> list[Frame]:
+        found = {unique_id: (name, image) for name, unique_id, image in self._session.frames()}
+        frames = []
+        for unique_id in unique_ids:
+            name, image = found.get(unique_id, (None, None))
+            if image is None:
+                raise CameraReadError(f"Noch kein Bild der Kamera mit der ID {unique_id}.")
+            frames.append(Frame(name, image, 0.0))
+        return frames

@@ -1,4 +1,5 @@
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
 from typing import Protocol
 
 import numpy as np
@@ -20,6 +21,21 @@ class FrameSet:
 
 class FrameSource(Protocol):
     def read(self) -> FrameSet: ...
+
+
+class Renamed:
+    """FrameSource mit neuen Kameranamen, etwa nach der Zuordnung beim Start."""
+
+    def __init__(self, source: FrameSource, names: Mapping[str, str]):
+        self._source, self._names = source, dict(names)
+
+    def read(self) -> FrameSet:
+        return FrameSet(
+            tuple(
+                replace(frame, camera=self._names[frame.camera])
+                for frame in self._source.read().frames
+            )
+        )
 
 
 class CameraError(Exception):

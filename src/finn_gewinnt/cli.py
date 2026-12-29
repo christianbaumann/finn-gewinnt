@@ -8,10 +8,16 @@ import cv2
 from finn_gewinnt import storage
 from finn_gewinnt.cameras import live
 from finn_gewinnt.cameras.replay import ReplaySource
-from finn_gewinnt.cameras.source import CameraError, RecordingError
+from finn_gewinnt.cameras.source import (
+    CameraError,
+    CameraMissingError,
+    RecordingError,
+    Renamed,
+)
 from finn_gewinnt.domain.board import score_at
 from finn_gewinnt.domain.turn import Confidence
 from finn_gewinnt.measure import CameraStats, summarize
+from finn_gewinnt.vision.calibration import match_cameras
 from finn_gewinnt.vision.dart_axis import find_dart_axis
 from finn_gewinnt.vision.locate import Hit, locate
 
@@ -115,15 +121,33 @@ def _web(args: argparse.Namespace) -> int:
     return 0
 
 
+def _live_cameras(saved_ids: list[str]) -> list[live.CameraInfo]:
+    """Die Kameras der Kalibrierung, nach dem Umstecken die USB-Kameras."""
+    found = live.list_cameras()
+    try:
+        return live.select_cameras(found, saved_ids)
+    except CameraMissingError:
+        return live.select_cameras(found)
+
+
 def _live(args: argparse.Namespace) -> int:
-    from finn_gewinnt.web.server import serve_live
+    from finn_gewinnt.web.server import choose_cameras, serve_live
 
     saved = storage.load_calibrations(args.data)
-    selected = live.select_cameras(live.list_cameras(), [saved[name][0] for name in sorted(saved)])
+    calibrations = {name: c for name, (_, c) in saved.items()}
+    references = storage.load_references(args.data)
+    selected = _live_cameras([saved[name][0] for name in sorted(saved)])
     with _open(selected) as cameras:
-        calibrations = {name: c for name, (_, c) in saved.items()}
-        ids = {name: unique_id for name, (unique_id, _) in saved.items()}
-        serve_live(args.port, cameras, calibrations, args.turns, ids)
+        # Die Quelle zählt cam1 ff. nach `selected`, die Zuordnung folgt aus den Bildern
+        ids = {f"cam{n}": c.unique_id for n, c in enumerate(selected, start=1)}
+        images = {f.camera: f.image for f in cameras.read().frames}
+        assignment = match_cameras(references, calibrations, images) or choose_cameras(
+            args.port, references, images
+        )
+        camera_ids = {name: ids[key] for name, key in assignment.items()}
+        storage.save_camera_ids(args.data, camera_ids)
+        source = Renamed(cameras, {key: name for name, key in assignment.items()})
+        serve_live(args.port, source, calibrations, references, args.data, args.turns, camera_ids)
     return 0
 
 

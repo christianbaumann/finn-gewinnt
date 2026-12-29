@@ -102,10 +102,27 @@ function connection(problem) {
   $("connection").textContent = problem ?? "";
 }
 
+let movedShown = "";
+
+function showMoved(names) {
+  if (names.join() === movedShown) return;
+  movedShown = names.join();
+  const warnings = names.map((name) => {
+    const warning = document.createElement("p");
+    const link = document.createElement("a");
+    link.href = `kalibrierung/?camera=${name}`;
+    link.textContent = `${name} neu kalibrieren`;
+    warning.append(`${name} ist verrutscht und zählt nicht. Darts ziehen, dann `, link, ".");
+    return warning;
+  });
+  $("moved").replaceChildren(...warnings);
+}
+
 function show(state) {
   if (current && current.turn !== state.turn) selected = null;
   current = state;
   connection(state.error);
+  showMoved(state.moved);
   $("turn").textContent = `Aufnahme ${state.turn}`;
   $("total").textContent = `Summe: ${state.total}`;
   const count = `${state.darts.length}/${state.max_darts} Darts`;

@@ -1,19 +1,25 @@
 """Bedienung der Kalibrierseite im echten Browser mit gespeicherten Bildern."""
 
+import contextlib
 import re
 import socket
 import threading
 import time
 from contextlib import contextmanager
 
+import cv2
+import numpy as np
 import pytest
 import uvicorn
 from conftest import FIXTURE
 from sequence import Clock, calibrations, throw
 
+from finn_gewinnt import storage
+from finn_gewinnt.vision.calibration import click_points
 from finn_gewinnt.web.app import create_app
 from finn_gewinnt.web.cameras import ReplayCatalog
 from finn_gewinnt.web.live_app import create_live_app
+from finn_gewinnt.web.server import choose_cameras, create_session_app
 from finn_gewinnt.web.session import LiveSession
 
 sync_api = pytest.importorskip("playwright.sync_api")
@@ -143,3 +149,66 @@ def test_live_page_shows_darts_and_lost_connection(page, tmp_path):
         session.stop()
 
     expect(page.locator("#connection")).to_contain_text("Keine Verbindung")
+
+
+def test_moved_camera_warning_leads_to_recalibration(page, tmp_path):
+    images = throw(1, "before")
+    references = dict(images)
+    shift = np.float32([[1, 0, 10], [0, 1, 0]])
+    references["cam2"] = cv2.warpAffine(images["cam2"], shift, (1280, 720))
+    ids = {name: name for name in images}
+    data = tmp_path / "calibration"
+    storage.save_calibration(data, references, ids, calibrations())
+
+    class Still:
+        def read(self):
+            time.sleep(0.01)
+            self.clock = getattr(self, "clock", Clock())
+            return next(self.clock.frames(images))
+
+    session = LiveSession(Still(), calibrations(), tmp_path / "turns", ids, references)
+    with serve(create_session_app(session, data)) as server_url:
+        session.start()
+        expect = sync_api.expect
+        page.goto(server_url)
+        expect(page.locator("#moved")).to_contain_text("cam2 ist verrutscht")
+
+        page.get_by_role("link", name="cam2 neu kalibrieren").click()
+        expect(page.locator("h1")).to_have_text("Neukalibrierung cam2")
+        expect(page.locator("#slots img")).to_have_count(1)
+        expect(page.locator("#help")).not_to_contain_text("cam3")
+        page.click("#capture")
+        page.wait_for_selector("#calibration:not([hidden])")
+        for point in click_points(calibrations()["cam2"]):
+            click_image(page, point)
+        page.click("#save")
+
+        expect(page.locator("#status")).to_contain_text("0/3 Darts")
+        expect(page.locator("#moved")).to_be_empty()
+        session.stop()
+
+
+def test_choosing_cameras_by_hand_ends_the_selection_server(page):
+    images = throw(1, "before")
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    chosen = []
+    thread = threading.Thread(
+        target=lambda: chosen.append(choose_cameras(port, images, images)), daemon=True
+    )
+    thread.start()
+    url = f"http://127.0.0.1:{port}"
+    for _ in range(100):
+        with contextlib.suppress(sync_api.Error):
+            page.goto(url)
+            break
+        time.sleep(0.1)
+
+    selects = page.locator("select")
+    selects.nth(0).select_option("cam2")
+    selects.nth(1).select_option("cam1")
+    page.click("#assign")
+    thread.join(10)
+
+    assert chosen == [{"cam1": "cam2", "cam2": "cam1", "cam3": "cam3"}]

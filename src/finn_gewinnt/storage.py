@@ -8,7 +8,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from finn_gewinnt.cameras.replay import META_FILE
+from finn_gewinnt.cameras.replay import META_FILE, ReplaySource
 from finn_gewinnt.cameras.source import Frame, FrameSet, RecordingError
 from finn_gewinnt.domain import board
 from finn_gewinnt.domain.board import score_at
@@ -156,6 +156,23 @@ def save_turn(
         draft.rename(folder)
     except OSError as error:
         raise RecordingError(f"Speichern nach {folder} fehlgeschlagen: {error}") from error
+
+
+def load_references(folder: Path) -> dict[str, np.ndarray]:
+    """Je Kameraname das Bild, an dem kalibriert wurde."""
+    return {f.camera: f.image for f in ReplaySource(folder, CALIBRATION_LABEL).read().frames}
+
+
+def save_camera_ids(folder: Path, camera_ids: Mapping[str, str]) -> None:
+    """Nach dem Umstecken gehört zu einer Kalibrierung eine andere unique ID."""
+    path = folder / META_FILE
+    try:
+        meta = json.loads(path.read_text(encoding="utf-8"))
+        for name, unique_id in camera_ids.items():
+            meta["cameras"][name]["unique_id"] = unique_id
+        path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    except (OSError, ValueError, KeyError) as error:
+        raise RecordingError(f"Speichern nach {path} fehlgeschlagen: {error}") from error
 
 
 def load_calibrations(folder: Path) -> dict[str, tuple[str, Calibration]]:

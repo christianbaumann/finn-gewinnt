@@ -1,6 +1,6 @@
 # finn-gewinnt
 
-Darterkennung für eine Steeldart-Scheibe mit 3 USB-Kameras, ohne KI. Stand: Kalibrierung, Live-Anzeige, Korrektur und Speichern der Aufnahmen im Browser.
+Darterkennung für eine Steeldart-Scheibe mit 3 USB-Kameras, ohne KI. Stand: Kalibrierung, Live-Anzeige, Korrektur und Speichern der Aufnahmen im Browser, Kamerazuordnung beim Start, Warnung bei verrutschter Kamera.
 
 Konzept: [docs/brainstorm/index.html](docs/brainstorm/index.html)
 
@@ -30,7 +30,7 @@ uv run finn-gewinnt detect <Ordner>            # neuen Dart im Bildpaar erkennen
 
 `measure` endet mit Fehlercode, wenn eine Kamera unter 25 fps liefert oder länger als 1 s ausfällt.
 
-Kameras werden nur über die unique ID angesprochen, da der Index wechseln kann. `cam1` bis `cam3` folgen den sortierten IDs oder der Reihenfolge von `--cameras`. Unter macOS hängt die ID der USB-Kameras am Anschluss: nach Umstecken an einen anderen Port neu kalibrieren.
+Kameras werden nur über die unique ID angesprochen, da der Index wechseln kann. `cam1` bis `cam3` folgen den sortierten IDs oder der Reihenfolge von `--cameras`. Unter macOS hängt die ID der USB-Kameras am Anschluss, `live` erkennt die Kameras daher am Bild (siehe unten).
 
 `data/` enthält Bilder, Kalibrierung und gespeicherte Aufnahmen und ist nicht in Git.
 
@@ -58,6 +58,14 @@ Die Ringradien in `domain/board.py` sind an einer Winmau Blade 6 gemessen (Draht
 5. Darts ziehen: die nächste Aufnahme beginnt von selbst. Klappt das nicht, "Nächste Aufnahme" drücken.
 
 "unklar" heißt, die Position ließ sich nicht bestimmen, der Dart zählt 0.
+
+### Neustart und verrutschte Kamera
+
+- Beim Start ordnet `live` die Kameras anhand der Kalibrierbilder zu, auch nach dem Umstecken. Die Scheibe muss leer sein. Die neuen IDs landen in `data/calibration/meta.json`.
+- Ist die Zuordnung nicht eindeutig, zeigt der Browser Kalibrierbilder und aktuelle Bilder zur Auswahl.
+- Bei ruhiger Szene prüft `live` die Lage der Drähte und Zahlen. Ab 3 px Verschiebung erscheint eine Warnung, die Kamera zählt nicht mit (Treffer höchstens "knapp").
+- Verdeckt etwas die Scheibe, wartet die Auswertung. Bleibt das 5 s so, gilt die Kamera als verrutscht. Mit weniger als 2 Kameras wird nichts erkannt.
+- Der Link in der Warnung kalibriert nur diese Kamera neu: Darts ziehen, "Bilder aufnehmen", 4 Klicks, "Speichern". Danach beginnt eine neue Aufnahme.
 
 ### Korrigieren
 

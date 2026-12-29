@@ -3,38 +3,73 @@
 from collections.abc import Mapping
 from pathlib import Path
 
+import numpy as np
 import uvicorn
 
+from finn_gewinnt import storage
 from finn_gewinnt.cameras.source import FrameSource
 from finn_gewinnt.vision.calibration import Calibration
 from finn_gewinnt.web.app import create_app
-from finn_gewinnt.web.cameras import LiveCatalog, ReplayCatalog
+from finn_gewinnt.web.assign_app import create_assign_app
+from finn_gewinnt.web.cameras import LiveCatalog, ReplayCatalog, SessionCatalog
 from finn_gewinnt.web.live_app import create_live_app
 from finn_gewinnt.web.session import LiveSession
 
 HOST = "127.0.0.1"
 
 
-def _run(app, port: int) -> None:
+def _server(app, port: int) -> uvicorn.Server:
     print(f"http://{HOST}:{port}  (Ende mit Strg+C)")
-    uvicorn.run(app, host=HOST, port=port, log_level="warning")
+    return uvicorn.Server(uvicorn.Config(app, host=HOST, port=port, log_level="warning"))
 
 
 def serve(port: int, data_dir: Path, replay: Path | None) -> None:
     catalog = ReplayCatalog(replay) if replay else LiveCatalog()
-    _run(create_app(catalog, data_dir), port)
+    _server(create_app(catalog, data_dir), port).run()
+
+
+def choose_cameras(
+    port: int, references: Mapping[str, np.ndarray], images: Mapping[str, np.ndarray]
+) -> dict[str, str]:
+    """Zuordnung von Hand im Browser: je kalibrierter Kamera der Schlüssel ihres Bilds."""
+    chosen: dict[str, str] = {}
+
+    def done(assignment: dict[str, str]) -> None:
+        chosen.update(assignment)
+        server.should_exit = True
+
+    print("Kameras nicht eindeutig erkannt, bitte im Browser zuordnen.")
+    server = _server(create_assign_app(references, images, done), port)
+    server.run()
+    if not chosen:
+        raise KeyboardInterrupt
+    return chosen
+
+
+def create_session_app(session: LiveSession, data_dir: Path):
+    """Live-Anzeige samt Neukalibrierung einzelner Kameras."""
+
+    def reload() -> None:
+        saved = storage.load_calibrations(data_dir)
+        calibrations = {name: calibration for name, (_, calibration) in saved.items()}
+        session.recalibrate(calibrations, storage.load_references(data_dir))
+
+    calibration_app = create_app(SessionCatalog(session), data_dir, required=1, on_save=reload)
+    return create_live_app(session, calibration_app)
 
 
 def serve_live(
     port: int,
     source: FrameSource,
     calibrations: Mapping[str, Calibration],
+    references: Mapping[str, np.ndarray],
+    data_dir: Path,
     turns: Path,
     camera_ids: Mapping[str, str],
 ) -> None:
-    session = LiveSession(source, calibrations, turns, camera_ids)
+    session = LiveSession(source, calibrations, turns, camera_ids, references)
     session.start()
     try:
-        _run(create_live_app(session), port)
+        _server(create_session_app(session, data_dir), port).run()
     finally:
         session.stop()

@@ -1,6 +1,9 @@
 const CAMERA_COUNT = 3;
 const WIRES = ["20 und 1", "6 und 10", "3 und 19", "11 und 14"];
 
+// Gesetzt beim Neukalibrieren einer Kamera aus der Live-Anzeige
+const ONLY = new URLSearchParams(location.search).get("camera");
+
 const $ = (id) => document.getElementById(id);
 const canvas = $("view");
 const context = canvas.getContext("2d");
@@ -26,23 +29,29 @@ async function api(path, body) {
 }
 
 async function listCameras() {
-  const found = await api("/api/cameras");
+  let found = await api("api/cameras");
+  if (ONLY) {
+    found = found.filter((c) => c.name === ONLY);
+    document.querySelector("h1").textContent = `Neukalibrierung ${ONLY}`;
+    for (const step of document.querySelectorAll("[data-all]")) step.remove();
+  }
   const usb = found.filter((c) => c.usb);
-  for (let slot = 0; slot < CAMERA_COUNT; slot++) {
+  const names = ONLY ? [ONLY] : Array.from({ length: CAMERA_COUNT }, (_, i) => `cam${i + 1}`);
+  for (const [slot, name] of names.entries()) {
     const label = document.createElement("label");
-    label.textContent = `cam${slot + 1}`;
+    label.textContent = name;
     const select = document.createElement("select");
     for (const camera of found) {
       select.add(new Option(`${camera.name} [${camera.id}]`, camera.id));
     }
     if (usb[slot]) select.value = usb[slot].id;
     const preview = document.createElement("img");
-    preview.alt = `Vorschau cam${slot + 1}`;
-    const show = () => (preview.src = `/api/preview.jpg?id=${encodeURIComponent(select.value)}`);
+    preview.alt = `Vorschau ${name}`;
+    const show = () => (preview.src = `api/preview.jpg?id=${encodeURIComponent(select.value)}`);
     select.addEventListener("change", show);
     preview.addEventListener("error", async () => {
       const data = await fetch(preview.src).then((r) => r.json()).catch(() => ({}));
-      say(`Keine Vorschau für cam${slot + 1}. ${data.detail ?? ""}`, true);
+      say(`Keine Vorschau für ${name}. ${data.detail ?? ""}`, true);
     });
     label.append(select, preview);
     $("slots").append(label);
@@ -145,12 +154,12 @@ function setBusy(busy) {
 async function capture() {
   say("Nehme auf ...");
   const ids = [...document.querySelectorAll("#slots select")].map((s) => s.value);
-  const { cameras: names, hints } = await api("/api/capture", { ids });
+  const { cameras: names, hints } = await api("api/capture", { ids });
   cameras = {};
   $("tabs").replaceChildren();
   for (const name of names) {
     const image = new Image();
-    image.src = `/api/frames/${name}.jpg?t=${Date.now()}`;
+    image.src = `api/frames/${name}.jpg?t=${Date.now()}`;
     await image.decode();
     cameras[name] = { image, hints: hints[name] ?? [], clicks: [], outlines: null, probe: null };
     const button = document.createElement("button");
@@ -171,7 +180,7 @@ async function click(event) {
   const name = current;
   const camera = cameras[name];
   if (camera.outlines) {
-    const score = await api(`/api/score/${name}`, { point });
+    const score = await api(`api/score/${name}`, { point });
     camera.probe = { point, text: score.label };
     draw();
     say(`${score.label}: ${score.points} Punkte`);
@@ -187,7 +196,7 @@ async function click(event) {
   say("Passe an die Drähte an ...");
   setBusy(true);
   try {
-    camera.outlines = await api(`/api/calibrate/${name}`, { points: camera.clicks });
+    camera.outlines = await api(`api/calibrate/${name}`, { points: camera.clicks });
   } catch (error) {
     camera.clicks = [];
     if (name === current) draw();
@@ -200,8 +209,9 @@ async function click(event) {
 }
 
 async function save() {
-  const { folder } = await api("/api/save", {});
-  say(`Gespeichert in ${folder}.`);
+  const { folder } = await api("api/save", {});
+  if (ONLY) location.assign("../");
+  else say(`Gespeichert in ${folder}.`);
 }
 
 const guard = (action) => (event) => action(event).catch((e) => say(e.message, true));

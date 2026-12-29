@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>finn-gewinnt: Kameras zuordnen</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 1rem auto; max-width: 70rem; padding: 0 1rem; }
+    .row { display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem; }
+    figure { flex: 1 1 20rem; margin: 0; }
+    img { width: 100%; }
+    button { padding: 0.8rem 2rem; font-size: 1.1rem; }
+    #message { color: #b00020; }
+  </style>
+</head>
+<body>
+  <h1>Kameras zuordnen</h1>
+  <p>
+    Die Kameras ließen sich nicht sicher erkennen. Je Kalibrierbild (links) das aktuelle Bild
+    derselben Kamera wählen (rechts). Die Scheibe muss leer sein.
+  </p>
+  <div id="rows"></div>
+  <button id="assign">Zuordnen und starten</button>
+  <p id="message" role="alert"></p>
+  <script src="assign.js"></script>
+</body>
+</html>

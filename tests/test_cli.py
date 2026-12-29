@@ -117,6 +117,10 @@ def test_live_opens_cameras_of_the_calibration(monkeypatch, tmp_path):
     (tmp_path / "meta.json").write_text(json.dumps({"cameras": cameras}), encoding="utf-8")
     served = []
     monkeypatch.setattr(server, "serve_live", lambda *args: served.append(args))
+    # Die Bildzuordnung prüft test_live_start.py
+    monkeypatch.setattr(storage, "load_references", lambda folder: {})
+    same = {name: name for name in cameras}
+    monkeypatch.setattr(cli, "match_cameras", lambda *args: same)
 
     assert cli.main(["live", "--data", str(tmp_path), "--port", "1234"]) == 0
 

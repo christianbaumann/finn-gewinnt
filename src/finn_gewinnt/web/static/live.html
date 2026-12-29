@@ -8,7 +8,8 @@
     body { font-family: system-ui, sans-serif; margin: 1rem auto; max-width: 70rem; padding: 0 1rem; }
     header { display: flex; justify-content: space-between; background: #dae8fc; padding: 1rem;
              font-size: 1.5rem; }
-    #connection { background: #b00020; color: #fff; padding: 0.5rem 1rem; }
+    #moved p, #connection { background: #b00020; color: #fff; padding: 0.5rem 1rem; }
+    #moved a { color: #fff; font-weight: bold; }
     main { display: flex; flex-wrap: wrap; gap: 2rem; margin: 1rem 0; }
     #board { width: 22rem; }
     #board text { text-anchor: middle; dominant-baseline: central; }
@@ -34,6 +35,7 @@
 </head>
 <body>
   <p id="connection" role="alert" hidden></p>
+  <div id="moved" role="alert"></div>
   <header>
     <span id="turn">Aufnahme</span>
     <strong id="total">Summe: 0</strong>

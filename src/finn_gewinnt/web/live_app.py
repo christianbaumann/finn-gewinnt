@@ -10,7 +10,7 @@ from finn_gewinnt.cameras.source import RecordingError
 from finn_gewinnt.domain import board
 from finn_gewinnt.domain.board import BoardPoint
 from finn_gewinnt.domain.turn import TurnFullError, UnknownDartError
-from finn_gewinnt.web.app import ALLOWED_HOSTS, STATIC_DIR, jpeg
+from finn_gewinnt.web.app import ALLOWED_HOSTS, STATIC_DIR, jpeg, start_page
 from finn_gewinnt.web.session import LiveSession, TurnEndedError
 
 ERROR_STATUS = {
@@ -37,7 +37,7 @@ def _failed(request: Request, error: Exception) -> JSONResponse:
     return JSONResponse({"detail": str(error)}, ERROR_STATUS[type(error)])
 
 
-def create_live_app(session: LiveSession) -> FastAPI:
+def create_live_app(session: LiveSession, calibration_app: FastAPI | None = None) -> FastAPI:
     app = FastAPI(title="finn-gewinnt")
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=ALLOWED_HOSTS)
 
@@ -46,7 +46,7 @@ def create_live_app(session: LiveSession) -> FastAPI:
 
     @app.get("/")
     def page() -> FileResponse:
-        return FileResponse(STATIC_DIR / "live.html")
+        return start_page("live.html")
 
     @app.get("/api/board")
     def geometry() -> dict:
@@ -100,5 +100,7 @@ def create_live_app(session: LiveSession) -> FastAPI:
         session.confirm(body.turn)
         return session.snapshot()
 
+    if calibration_app:
+        app.mount("/kalibrierung", calibration_app)
     app.mount("/", StaticFiles(directory=STATIC_DIR))
     return app

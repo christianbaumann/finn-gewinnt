@@ -12,7 +12,7 @@ import numpy as np
 
 from finn_gewinnt.cameras.source import FrameSet
 from finn_gewinnt.domain import board
-from finn_gewinnt.vision.calibration import Calibration, ImageLine
+from finn_gewinnt.vision.calibration import Calibration, ImageLine, align
 from finn_gewinnt.vision.dart_axis import Box, change_mask, disc_mask, find_dart
 from finn_gewinnt.vision.locate import Hit, locate
 
@@ -30,6 +30,10 @@ HAND_SHARE = 0.08
 ADOPT_S = 5.0
 # Anteil der Änderung, der wieder der leeren Scheibe gleicht: neu unter 0,3, gezogen über 0,7
 REMOVAL_SHARE = 0.5
+# So oft wird in Ruhe geprüft, ob eine Kamera verrutscht ist, nach Bewegung sofort
+CHECK_S = 1.0
+# Mit weniger Kameras gibt es keinen Treffer, das Vergleichsbild bleibt dann unberührt
+MIN_CAMERAS = 2
 # Jeder wievielte Pixel für die Helligkeit zählt
 GAIN_STEP = 8
 
@@ -99,10 +103,19 @@ Event = NewDart | Unrecognized | DartsPulled
 
 
 class Scene:
-    """Die Scheibe muss beim ersten Bild leer sein."""
+    """Die Scheibe muss beim ersten Bild leer sein.
 
-    def __init__(self, calibrations: Mapping[str, Calibration]):
+    Mit den Kalibrierbildern `references` werden verrutschte Kameras erkannt und nicht ausgewertet.
+    """
+
+    def __init__(self, calibrations: Mapping[str, Calibration], references: Images | None = None):
         self._calibrations = dict(calibrations)
+        self._references = dict(references or {})
+        self.moved: frozenset[str] = frozenset()
+        self._next_check = 0.0
+        # Seit wann eine Kamera die Scheibe nicht wiedererkennt
+        self._lost_since: dict[str, float] = {}
+        self._obstructed = False
         self._discs, self._areas = {}, {}
         for name, calibration in self._calibrations.items():
             mask = disc_mask(calibration, board.BOARD_RADIUS)
@@ -119,12 +132,36 @@ class Scene:
         self._occupied = False
         self._rebase_pending = False
 
-    def _changes(self, before: Images, after: Images) -> dict[str, np.ndarray]:
+    def _changes(
+        self, before: Images, after: Images, skip: frozenset[str] | None = None
+    ) -> dict[str, np.ndarray]:
+        skip = self.moved if skip is None else skip
         return {
             name: change_mask(before[name][area], after[name][area]).astype(bool)
             & self._discs[name]
             for name, area in self._areas.items()
+            if name not in skip
         }
+
+    def _check_cameras(self, images: Images, now: float) -> None:
+        """Verschoben gilt sofort. Nicht wiedererkannt kann eine Hand sein und gilt erst,
+        wenn es bleibt.
+        """
+        if now < self._next_check:
+            return
+        self._next_check = now + CHECK_S
+        moved, self._obstructed = set(), False
+        for name, reference in self._references.items():
+            found = align(reference, images[name], self._calibrations[name])
+            if found.matches:
+                self._lost_since.pop(name, None)
+                if found.moved:
+                    moved.add(name)
+            elif name in self.moved or now - self._lost_since.setdefault(name, now) >= ADOPT_S:
+                moved.add(name)
+            else:
+                self._obstructed = True
+        self.moved = frozenset(moved)
 
     def _differs(self, before: Images, after: Images, limit: int) -> bool:
         return any(mask.sum() >= limit for mask in self._changes(before, after).values())
@@ -146,11 +183,24 @@ class Scene:
         images = {frame.camera: frame.image for frame in frames.frames}
         now = max(frame.timestamp for frame in frames.frames)
         previous, self._previous = self._previous, images
-        if previous is None or self._differs(previous, images, MOTION_PX):
+        # Auch verrutschte Kameras zählen: sie können gerade angestoßen werden
+        if previous is None or any(
+            mask.sum() >= MOTION_PX
+            for mask in self._changes(previous, images, frozenset()).values()
+        ):
             self._still_since = now
+            self._next_check = now
+            self._lost_since.clear()
             self.phase = Phase.MOTION
             return None
         if now - self._still_since < QUIET_S:
+            return None
+        self._check_cameras(images, now)
+        if self._obstructed:
+            self.phase = Phase.HAND
+            return None
+        if self.moved and len(self._areas) - len(self.moved) < MIN_CAMERAS:
+            self.phase = Phase.QUIET
             return None
         if self._reference is None:
             self._reference, self._empties = images, [images]

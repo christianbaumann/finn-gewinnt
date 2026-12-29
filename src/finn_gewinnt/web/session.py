@@ -75,12 +75,13 @@ class LiveSession:
         calibrations: Mapping[str, Calibration],
         turns: Path,
         camera_ids: Mapping[str, str],
+        references: Mapping[str, np.ndarray] | None = None,
     ):
         self._source = source
         self._calibrations = dict(calibrations)
         self._camera_ids = dict(camera_ids)
         self._turns = turns
-        self._scene = Scene(calibrations)
+        self._scene = Scene(calibrations, references)
         self.cameras = sorted(calibrations)
         self._turn = Turn()
         self._record = _Record()
@@ -106,6 +107,22 @@ class LiveSession:
                 self._record.unrecognized = event.shot
             elif isinstance(event, DartsPulled):
                 self._finish_turn()
+
+    def recalibrate(
+        self,
+        calibrations: Mapping[str, Calibration],
+        references: Mapping[str, np.ndarray],
+    ) -> None:
+        """Neue Kalibrierung: beginnt mit leerer Scheibe eine neue Aufnahme."""
+        with self._lock:
+            self._calibrations = dict(calibrations)
+            self._scene = Scene(calibrations, references)
+            self._finish_turn()
+
+    def frames(self) -> list[tuple[str, str, np.ndarray | None]]:
+        """Je Kamera Name, unique ID und letztes Bild."""
+        with self._lock:
+            return [(n, self._camera_ids[n], self._images.get(n)) for n in self.cameras]
 
     def next_turn(self) -> None:
         with self._lock:
@@ -196,6 +213,7 @@ class LiveSession:
                 "verified": self._record.verified,
                 "phase": self._scene.phase.value,
                 "error": self._error,
+                "moved": sorted(self._scene.moved),
             }
 
     def image(self, name: str) -> np.ndarray | None:

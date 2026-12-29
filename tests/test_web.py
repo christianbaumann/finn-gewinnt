@@ -7,7 +7,10 @@ from finn_gewinnt.domain import board
 from finn_gewinnt.domain.board import polar
 from finn_gewinnt.web import app as web_app
 from finn_gewinnt.web.app import create_app
+from finn_gewinnt.web.assign_app import create_assign_app
 from finn_gewinnt.web.cameras import ReplayCatalog
+from finn_gewinnt.web.live_app import create_live_app
+from finn_gewinnt.web.session import LiveSession
 
 IDS = ["replay-cam1", "replay-cam2", "replay-cam3"]
 
@@ -106,3 +109,16 @@ def test_capture_hints_click_points_of_saved_calibration(client, truth):
     # Die Hinweise folgen der Kamera, nicht ihrem Platz in der Auswahl
     for name, source in (("cam1", "cam3"), ("cam2", "cam2"), ("cam3", "cam1")):
         np.testing.assert_allclose(hints[name], truth[source]["clicks"], atol=20)
+
+
+@pytest.mark.parametrize("app", ["web", "live", "assign"])
+def test_start_pages_are_not_cached(app, tmp_path):
+    # Alle drei liegen unter derselben Adresse
+    apps = {
+        "web": lambda: create_app(ReplayCatalog(FIXTURE), tmp_path),
+        "live": lambda: create_live_app(LiveSession(None, {}, tmp_path, {})),
+        "assign": lambda: create_assign_app({}, {}, None),
+    }
+    client = TestClient(apps[app](), base_url="http://localhost")
+
+    assert client.get("/").headers["cache-control"] == "no-store"

@@ -1,6 +1,9 @@
-"""Umrechnung zwischen Kamerabild und Scheibe aus 4 Klicks, verfeinert an den Drähten."""
+"""Umrechnung zwischen Kamerabild und Scheibe aus 4 Klicks, verfeinert an den Drähten.
 
-from collections.abc import Sequence
+Dazu der Abgleich mit dem Kalibrierbild: Welche Kamera ist welche, hat sie sich bewegt?
+"""
+
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from functools import cache
 
@@ -48,6 +51,19 @@ GOOD_EDGE_SHARE = 0.94
 MIN_FIT_POINTS = 100
 # Mittlerer Unterschied Rot/Grün der Ringfelder, negativ bei falschem Draht
 MIN_COLOR_MATCH = 60.0
+
+# Abgleich mit dem Kalibrierbild: Ausschnitt um jede Marke und Suchweite je Richtung
+PATCH_HALF_PX = 15
+SEARCH_PX = 40
+MIN_PATCH_CORRELATION = 0.6
+RANSAC_PX = 3.0
+MIN_MARKS = 8
+# Anteil wiedergefundener Marken: richtige Kamera über 0,65 (auch mit Hand davor), fremde unter 0,15
+MIN_MARK_SHARE = 0.4
+# Unbewegt bleibt es unter 0,5 px, 1 px sind etwa 0,5 mm
+MAX_SHIFT_PX = 3.0
+# Mitte des Zahlenrings, in mm
+NUMBER_RADIUS = 185.0
 
 
 class CalibrationError(CameraError):
@@ -290,3 +306,93 @@ def _check_result(image: np.ndarray, calibration: Calibration) -> None:
             "Die Ringfarben passen nicht. Wurde beim richtigen Draht begonnen? "
             f"Reihenfolge: {', '.join(CLICK_NAMES)}."
         )
+
+
+@cache
+def _marks() -> np.ndarray:
+    """Feste Merkmale der Scheibe: Drahtkreuzungen und Zahlen."""
+    radii = (
+        board.OUTER_BULL_RADIUS,
+        board.TRIPLE_INNER_RADIUS,
+        board.TRIPLE_OUTER_RADIUS,
+        board.DOUBLE_INNER_RADIUS,
+        board.DOUBLE_OUTER_RADIUS,
+    )
+    wires = np.arange(board.SECTOR_DEGREES / 2, 360, board.SECTOR_DEGREES)
+    numbers = np.arange(0, 360, board.SECTOR_DEGREES)
+    points = [board.polar(r, d) for r in radii for d in wires]
+    return _xy(points + [board.polar(NUMBER_RADIUS, d) for d in numbers])
+
+
+@dataclass(frozen=True)
+class Alignment:
+    """Wie gut ein Bild zum Kalibrierbild passt."""
+
+    share: float  # Anteil der Marken, die gemeinsam wiedergefunden wurden
+    shift_px: float  # typische Verschiebung der Marken
+
+    @property
+    def matches(self) -> bool:
+        """Dieselbe Kamera, womöglich leicht verschoben."""
+        return self.share >= MIN_MARK_SHARE
+
+    @property
+    def moved(self) -> bool:
+        return not self.matches or self.shift_px > MAX_SHIFT_PX
+
+
+NO_ALIGNMENT = Alignment(0.0, float("inf"))
+
+
+def align(reference: np.ndarray, image: np.ndarray, calibration: Calibration) -> Alignment:
+    """Sucht die Marken des Kalibrierbilds im Bild. Verdeckte fallen als Ausreißer heraus."""
+    reference, image = (cv2.cvtColor(i, cv2.COLOR_BGR2GRAY) for i in (reference, image))
+    height, width = reference.shape
+    marks = calibration.project(_marks())
+    half, reach = PATCH_HALF_PX, PATCH_HALF_PX + SEARCH_PX
+    usable, before, after = 0, [], []
+    for x, y in marks.round().astype(int):
+        if not (half <= x < width - half and half <= y < height - half):
+            continue
+        patch = reference[y - half : y + half + 1, x - half : x + half + 1]
+        # Schwarz liegt außerhalb des gespeicherten Zuschnitts
+        if not patch.all():
+            continue
+        usable += 1
+        x0, y0 = max(x - reach, 0), max(y - reach, 0)
+        window = image[y0 : y + reach + 1, x0 : x + reach + 1]
+        found = cv2.matchTemplate(window, patch, cv2.TM_CCOEFF_NORMED)
+        _, correlation, _, (fx, fy) = cv2.minMaxLoc(found)
+        if correlation >= MIN_PATCH_CORRELATION:
+            before.append((x, y))
+            after.append((x0 + fx + half, y0 + fy + half))
+    if len(before) < MIN_MARKS:
+        return NO_ALIGNMENT
+    transform, inliers = cv2.estimateAffinePartial2D(
+        np.float32(before),
+        np.float32(after),
+        method=cv2.RANSAC,
+        ransacReprojThreshold=RANSAC_PX,
+    )
+    if transform is None:
+        return NO_ALIGNMENT
+    moved = marks @ transform[:, :2].T + transform[:, 2]
+    shift = np.median(np.linalg.norm(moved - marks, axis=1))
+    return Alignment(float(inliers.sum()) / usable, float(shift))
+
+
+def match_cameras(
+    references: Mapping[str, np.ndarray],
+    calibrations: Mapping[str, Calibration],
+    images: Mapping[str, np.ndarray],
+) -> dict[str, str] | None:
+    """Je kalibrierter Kamera der Schlüssel ihres Bilds, None wenn nicht eindeutig."""
+    pairs = [
+        (name, key)
+        for name, reference in references.items()
+        for key, image in images.items()
+        if align(reference, image, calibrations[name]).matches
+    ]
+    matched = dict(pairs)
+    unique = len(pairs) == len(matched) == len(set(matched.values())) == len(references)
+    return matched if unique else None
