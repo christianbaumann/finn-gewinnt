@@ -61,7 +61,7 @@ Die Ringradien in `domain/board.py` sind an einer Winmau Blade 6 gemessen (Draht
 
 ### Korrigieren
 
-- Falscher Treffer: in der Liste anklicken, dann die richtige Stelle auf der Scheibe. Außerhalb des Double-Rings zählt 0.
+- Falscher Treffer: in der Liste oder seinen Punkt auf der Scheibe anklicken, dann die richtige Stelle auf der Scheibe. Außerhalb des Double-Rings zählt 0.
 - Fehlender Treffer: ohne Auswahl auf die Scheibe klicken.
 - "Abpraller (0)" ergänzt einen Dart mit 0 oder setzt den ausgewählten auf 0.
 - "Treffer löschen" entfernt den ausgewählten.

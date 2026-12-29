@@ -14,6 +14,7 @@
     #board text { text-anchor: middle; dominant-baseline: central; }
     .number { fill: #fff; font-size: 24px; }
     .marker { fill: #0050ef; stroke: #fff; stroke-width: 2; }
+    .marker.selected { r: 10px; stroke: #ffd000; stroke-width: 4; }
     .tag { fill: #0050ef; stroke: #fff; stroke-width: 4; paint-order: stroke; font: bold 22px system-ui; }
     .hits { flex: 1 1 25rem; }
     table { width: 100%; border-collapse: collapse; text-align: center; }
@@ -47,8 +48,7 @@
         </thead>
         <tbody id="darts"></tbody>
       </table>
-      <p>Korrigieren: Treffer anklicken, dann die richtige Stelle auf der Scheibe.
-         Ohne Auswahl ergänzt ein Klick auf die Scheibe einen Dart.</p>
+      <p id="hint"></p>
       <button id="bounce">Abpraller (0)</button>
       <button id="remove">Treffer löschen</button>
       <button id="confirm">Aufnahme bestätigen</button>

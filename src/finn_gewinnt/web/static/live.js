@@ -88,8 +88,10 @@ function showDarts(darts, maxDarts) {
     rows.push(row);
     if (dart?.position) {
       const [x, y] = [dart.position[0], -dart.position[1]];
-      shape(markers, "circle", { cx: x, cy: y, r: 6, class: "marker" });
-      shape(markers, "text", { x: x + 18, y: y - 16, class: "tag" }, `#${i + 1}`);
+      const name = i === selected ? "marker selected" : "marker";
+      const point = shape(markers, "circle", { cx: x, cy: y, r: 6, class: name });
+      const tag = shape(markers, "text", { x: x + 18, y: y - 16, class: "tag" }, `#${i + 1}`);
+      for (const mark of [point, tag]) mark.addEventListener("click", (event) => pick(event, i));
     }
   }
   $("darts").replaceChildren(...rows);
@@ -113,6 +115,7 @@ function show(state) {
   if (content !== shown) showDarts(state.darts, state.max_darts);
   shown = content;
   const full = state.darts.length >= state.max_darts;
+  $("hint").textContent = hint(full);
   $("remove").disabled = selected === null;
   $("bounce").disabled = selected === null && full;
   $("confirm").disabled = !state.confirmable || state.verified;
@@ -125,6 +128,21 @@ function select(index) {
 }
 
 // Ein Doppelklick darf nicht zweimal ändern, der Index gilt sonst für den nächsten Dart
+// Mit Auswahl setzt ein Klick neben einen anderen Treffer die Korrektur dorthin
+function pick(event, index) {
+  if (selected !== null && selected !== index) return;
+  event.stopPropagation();
+  select(index);
+}
+
+function hint(full) {
+  if (selected !== null) {
+    return `#${selected + 1} gewählt: richtige Stelle auf der Scheibe anklicken oder löschen.`;
+  }
+  const choose = "Zum Korrigieren oder Löschen den Treffer wählen (Liste oder Punkt auf der Scheibe).";
+  return full ? choose : `${choose} Ein Klick daneben ergänzt einen Dart.`;
+}
+
 async function change(path, body, method) {
   if (busy) return;
   busy = true;

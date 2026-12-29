@@ -120,6 +120,12 @@ def test_live_page_shows_darts_and_lost_connection(page, tmp_path):
         expect(page.locator("#darts tr").first).to_contain_text("korrigiert")
         expect(page.locator("#total")).to_have_text("Summe: 50")
 
+        # Auch der Punkt auf der Scheibe wählt den Treffer und hebt die Wahl wieder auf
+        for enabled in (True, False):
+            page.locator("#board .marker").click()
+            expect(page.locator("#remove")).to_be_enabled(enabled=enabled)
+        expect(page.locator("#hint")).to_contain_text("Punkt auf der Scheibe")
+
         page.click("#bounce")
         expect(page.locator("#darts tr").nth(1)).to_contain_text("von Hand")
         page.locator("#darts tr").nth(1).click()
