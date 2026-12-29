@@ -9,7 +9,9 @@ import numpy as np
 
 from finn_gewinnt.vision.calibration import Calibration
 
-# Die Homografie lässt Brennweite und vertikalen Hauptpunkt offen, alle Kameras sind baugleich
+# Die Homografie lässt Brennweite und vertikalen Hauptpunkt offen, alle Kameras sind baugleich.
+# An den Dartachsen echter Würfe liegt das Minimum bei 725 px, es ist aber flach:
+# 600 bis 800 px passen fast gleich gut.
 FOCAL_PX = 725.0
 
 
