@@ -25,8 +25,14 @@ def serve(port: int, data_dir: Path, replay: Path | None) -> None:
     _run(create_app(catalog, data_dir), port)
 
 
-def serve_live(port: int, source: FrameSource, calibrations: Mapping[str, Calibration]) -> None:
-    session = LiveSession(source, calibrations)
+def serve_live(
+    port: int,
+    source: FrameSource,
+    calibrations: Mapping[str, Calibration],
+    turns: Path,
+    camera_ids: Mapping[str, str],
+) -> None:
+    session = LiveSession(source, calibrations, turns, camera_ids)
     session.start()
     try:
         _run(create_live_app(session), port)

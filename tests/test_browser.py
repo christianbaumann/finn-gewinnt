@@ -101,8 +101,9 @@ def test_calibrate_all_cameras_and_save(url, page, truth, tmp_path):
     assert (tmp_path / "meta.json").exists()
 
 
-def test_live_page_shows_darts_and_lost_connection(page):
-    session = LiveSession(Player(), calibrations())
+def test_live_page_shows_darts_and_lost_connection(page, tmp_path):
+    ids = {name: name for name in calibrations()}
+    session = LiveSession(Player(), calibrations(), tmp_path / "turns", ids)
     with serve(create_live_app(session)) as server_url:
         session.start()
         page.goto(server_url)
@@ -112,6 +113,23 @@ def test_live_page_shows_darts_and_lost_connection(page):
         expect(page.locator("#total")).to_have_text("Summe: 40")
         expect(page.locator("#board .marker")).to_have_count(1)
         expect(page.locator("#cameras img")).to_have_count(3)
+
+        # Treffer anklicken, dann ins Bull
+        page.locator("#darts tr").first.click()
+        page.locator("#board").click()
+        expect(page.locator("#darts tr").first).to_contain_text("korrigiert")
+        expect(page.locator("#total")).to_have_text("Summe: 50")
+
+        page.click("#bounce")
+        expect(page.locator("#darts tr").nth(1)).to_contain_text("von Hand")
+        page.locator("#darts tr").nth(1).click()
+        page.locator("#remove").dblclick()
+        expect(page.locator("#darts tr").first).to_contain_text("korrigiert")
+        expect(page.locator("#darts tr").nth(1)).not_to_contain_text("von Hand")
+
+        page.click("#confirm")
+        expect(page.locator("#confirm")).to_have_text("Gespeichert")
+        assert len(list((tmp_path / "turns").iterdir())) == 1
 
         page.click("#next")
         expect(page.locator("#turn")).to_have_text("Aufnahme 2")

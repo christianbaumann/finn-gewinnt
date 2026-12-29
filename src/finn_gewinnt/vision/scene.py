@@ -3,7 +3,7 @@
 Verglichen wird nur innerhalb der Scheibe. Ausgewertet wird erst, wenn sie ruhig ist.
 """
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from enum import Enum
 
@@ -13,7 +13,7 @@ import numpy as np
 from finn_gewinnt.cameras.source import FrameSet
 from finn_gewinnt.domain import board
 from finn_gewinnt.vision.calibration import Calibration, ImageLine
-from finn_gewinnt.vision.dart_axis import change_mask, disc_mask, find_dart_axis
+from finn_gewinnt.vision.dart_axis import Box, change_mask, disc_mask, find_dart
 from finn_gewinnt.vision.locate import Hit, locate
 
 # So lange ohne Bewegung, bis ausgewertet wird
@@ -43,14 +43,59 @@ class Phase(Enum):
 
 
 @dataclass(frozen=True)
+class Shot:
+    """Bilder vor und nach einem Einstich."""
+
+    before: Images
+    after: Images
+    changed: tuple[str, ...]  # Kameras mit Änderung, nur sie werden ausgewertet
+    boxes: Mapping[str, Box]  # erkannte Dartpixel
+
+
+@dataclass(frozen=True)
+class Recognition:
+    hit: Hit | None
+    axes: Mapping[str, ImageLine]
+    boxes: Mapping[str, Box]
+
+
+def recognize(
+    before: Images,
+    after: Images,
+    calibrations: Mapping[str, Calibration],
+    changed: Iterable[str],
+) -> Recognition:
+    """Gleich für laufende und gespeicherte Bilder."""
+    axes, boxes, lines = {}, {}, []
+    for name in changed:
+        calibration = calibrations[name]
+        found = find_dart(before[name], after[name], calibration)
+        if found:
+            axes[name], boxes[name] = found
+            lines.append(calibration.to_board(axes[name]))
+    return Recognition(locate(lines), axes, boxes)
+
+
+@dataclass(frozen=True)
 class NewDart:
     hit: Hit | None
     axes: Mapping[str, ImageLine]
+    shot: Shot
+
+
+@dataclass(frozen=True)
+class Unrecognized:
+    """Etwas Neues ohne Dartachse, etwa ein übersehener Dart."""
+
+    shot: Shot
 
 
 @dataclass(frozen=True)
 class DartsPulled:
     pass
+
+
+Event = NewDart | Unrecognized | DartsPulled
 
 
 class Scene:
@@ -97,7 +142,7 @@ class Scene:
     def _looks_like(self, empty: Images, images: Images) -> bool:
         return not self._differs(self._relit(empty, images), images, MAX_EMPTY_CHANGE_PX)
 
-    def update(self, frames: FrameSet) -> NewDart | DartsPulled | None:
+    def update(self, frames: FrameSet) -> Event | None:
         images = {frame.camera: frame.image for frame in frames.frames}
         now = max(frame.timestamp for frame in frames.frames)
         previous, self._previous = self._previous, images
@@ -111,7 +156,7 @@ class Scene:
             self._reference, self._empties = images, [images]
         return self._evaluate(images, now)
 
-    def _evaluate(self, images: Images, now: float) -> NewDart | DartsPulled | None:
+    def _evaluate(self, images: Images, now: float) -> Event | None:
         changes = self._changes(self._reference, images)
         counts = {name: int(mask.sum()) for name, mask in changes.items()}
         self.phase = Phase.QUIET
@@ -179,18 +224,19 @@ class Scene:
                 return True
         return False
 
-    def _new_dart(self, before: Images, after: Images, changed: list[str]) -> NewDart | None:
-        axes, lines = {}, []
-        for name in changed:
-            calibration = self._calibrations[name]
-            axis = find_dart_axis(before[name], after[name], calibration)
-            if axis:
-                axes[name] = axis
-                lines.append(calibration.to_board(axis))
-        if not axes:
-            return None
+    def _new_dart(
+        self, before: Images, after: Images, changed: list[str]
+    ) -> NewDart | Unrecognized:
+        found = recognize(before, after, self._calibrations, changed)
+        shot = Shot(before, after, tuple(changed), found.boxes)
+        if not found.axes:
+            return Unrecognized(shot)
         self._occupied = True
-        return NewDart(locate(lines), axes)
+        return NewDart(found.hit, found.axes, shot)
+
+    def occupy(self) -> None:
+        """Ein übersehener Dart steckt, auch sein Ziehen beendet die Aufnahme."""
+        self._occupied = True
 
     def next_turn(self) -> None:
         """Von Hand: das aktuelle Bild gilt als Ausgangsstand.

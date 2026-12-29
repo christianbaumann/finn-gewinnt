@@ -1,7 +1,8 @@
 """Bildsätze und Kalibrierung auf der Platte, lesbar mit ReplaySource."""
 
 import json
-from collections.abc import Mapping
+import shutil
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 import cv2
@@ -10,16 +11,22 @@ import numpy as np
 from finn_gewinnt.cameras.replay import META_FILE
 from finn_gewinnt.cameras.source import Frame, FrameSet, RecordingError
 from finn_gewinnt.domain import board
+from finn_gewinnt.domain.board import score_at
+from finn_gewinnt.domain.turn import Dart
 from finn_gewinnt.vision.calibration import Calibration
+from finn_gewinnt.vision.dart_axis import Box
+from finn_gewinnt.vision.scene import Shot
 
 CALIBRATION_LABEL = "empty"
 CROP_MARGIN_PX = 20
 
 
-def _crop_box(calibration: Calibration) -> tuple[int, int, int, int]:
-    """Umschließendes Rechteck der Scheibe samt Rand im Bild."""
+def _crop_box(calibration: Calibration, include: Sequence[Box] = ()) -> Box:
+    """Umschließendes Rechteck der Scheibe und der Ausschnitte in `include`, samt Rand."""
     circle = [board.polar(board.BOARD_RADIUS, d) for d in range(0, 360, 5)]
     pixels = calibration.project(np.array([(p.x, p.y) for p in circle]))
+    corners = [corner for box in include for corner in (box[:2], box[2:])]
+    pixels = np.vstack([pixels, *corners])
     x0, y0 = np.maximum(pixels.min(0).astype(int) - CROP_MARGIN_PX, 0)
     x1, y1 = np.minimum(pixels.max(0).astype(int) + CROP_MARGIN_PX, calibration.size)
     return int(x0), int(y0), int(x1), int(y1)
@@ -41,8 +48,12 @@ def save_frames(
     label: str,
     camera_ids: Mapping[str, str],
     calibrations: Mapping[str, Calibration] | None = None,
+    include: Mapping[str, Sequence[Box]] | None = None,
 ) -> None:
-    """Speichert je Kamera ein Bild, mit Kalibrierung auf die Scheibe zugeschnitten."""
+    """Speichert je Kamera ein Bild, mit Kalibrierung auf die Scheibe zugeschnitten.
+
+    `include` nennt je Kamera Ausschnitte, die der Zuschnitt zusätzlich enthalten muss.
+    """
     try:
         folder.mkdir(parents=True, exist_ok=True)
         meta_path = folder / META_FILE
@@ -58,7 +69,7 @@ def save_frames(
             image = frame.image
             if calibrations:
                 calibration = calibrations[frame.camera]
-                x0, y0, x1, y1 = _crop_box(calibration)
+                x0, y0, x1, y1 = _crop_box(calibration, (include or {}).get(frame.camera, ()))
                 image = image[y0:y1, x0:x1]
                 entry["crop_offset"] = [x0, y0]
                 entry["board_to_image"] = calibration.board_to_image.tolist()
@@ -80,6 +91,71 @@ def save_calibration(
 ) -> None:
     frames = FrameSet(tuple(Frame(name, image, 0.0) for name, image in images.items()))
     save_frames(frames, folder, CALIBRATION_LABEL, camera_ids, calibrations)
+
+
+def _result(point: board.BoardPoint | None, score: board.Score | None) -> dict:
+    return {
+        "field": score.label if score else None,
+        "points": score.points if score else None,
+        "position": [point.x, point.y] if point else None,
+    }
+
+
+def _recognized(dart: Dart) -> dict | None:
+    if dart.by_hand:
+        return None
+    score = score_at(dart.point) if dart.point else None
+    return {
+        **_result(dart.point, score),
+        "cameras": dart.cameras,
+        "confidence": dart.confidence.value,
+    }
+
+
+def save_turn(
+    folder: Path,
+    darts: Sequence[tuple[Dart, Shot | None, bool]],
+    camera_ids: Mapping[str, str],
+    calibrations: Mapping[str, Calibration],
+    verified: bool,
+) -> None:
+    """Ersetzt den Ordner einer Aufnahme.
+
+    Je Dart: Treffer, Bilder (fehlen bei ergänzten ohne Änderung im Bild) und ob er gelöscht ist.
+    Nach `verified` zählen nur ausdrücklich bestätigte Aufnahmen als geprüft.
+    """
+    include: dict[str, list[Box]] = {}
+    for _, shot, _ in darts:
+        for name, box in (shot.boxes if shot else {}).items():
+            include.setdefault(name, []).append(box)
+    draft = folder.with_name(f"{folder.name}.tmp")
+    try:
+        shutil.rmtree(draft, ignore_errors=True)
+        draft.mkdir(parents=True)
+        entries = []
+        for number, (dart, shot, removed) in enumerate(darts, start=1):
+            entry = {
+                "before": None,
+                "after": None,
+                "changed": [],
+                "recognized": _recognized(dart),
+                "confirmed": None if removed else _result(dart.position, dart.score),
+            }
+            if shot:
+                for key, images in (("before", shot.before), ("after", shot.after)):
+                    entry[key] = f"dart{number}-{key}"
+                    frames = FrameSet(tuple(Frame(n, i, 0.0) for n, i in images.items()))
+                    save_frames(frames, draft, entry[key], camera_ids, calibrations, include)
+                entry["changed"] = list(shot.changed)
+            entries.append(entry)
+        meta_path = draft / META_FILE
+        meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
+        meta |= {"verified": verified, "darts": entries}
+        meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+        shutil.rmtree(folder, ignore_errors=True)
+        draft.rename(folder)
+    except OSError as error:
+        raise RecordingError(f"Speichern nach {folder} fehlgeschlagen: {error}") from error
 
 
 def load_calibrations(folder: Path) -> dict[str, tuple[str, Calibration]]:

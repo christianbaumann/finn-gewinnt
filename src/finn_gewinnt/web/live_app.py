@@ -1,18 +1,48 @@
 """HTTP-Schnittstelle der Live-Anzeige."""
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, FiniteFloat
 
+from finn_gewinnt.cameras.source import RecordingError
 from finn_gewinnt.domain import board
+from finn_gewinnt.domain.board import BoardPoint
+from finn_gewinnt.domain.turn import TurnFullError, UnknownDartError
 from finn_gewinnt.web.app import ALLOWED_HOSTS, STATIC_DIR, jpeg
-from finn_gewinnt.web.session import LiveSession
+from finn_gewinnt.web.session import LiveSession, TurnEndedError
+
+ERROR_STATUS = {
+    TurnEndedError: 409,
+    TurnFullError: 409,
+    UnknownDartError: 404,
+    RecordingError: 500,
+}
+
+
+class TurnBody(BaseModel):
+    turn: int
+
+
+class DartBody(TurnBody):
+    position: tuple[FiniteFloat, FiniteFloat] | None  # mm, None: Abpraller
+
+    @property
+    def point(self) -> BoardPoint | None:
+        return BoardPoint(*self.position) if self.position else None
+
+
+def _failed(request: Request, error: Exception) -> JSONResponse:
+    return JSONResponse({"detail": str(error)}, ERROR_STATUS[type(error)])
 
 
 def create_live_app(session: LiveSession) -> FastAPI:
     app = FastAPI(title="finn-gewinnt")
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=ALLOWED_HOSTS)
+
+    for error in ERROR_STATUS:
+        app.add_exception_handler(error, _failed)
 
     @app.get("/")
     def page() -> FileResponse:
@@ -47,6 +77,27 @@ def create_live_app(session: LiveSession) -> FastAPI:
     def next_turn(body: dict) -> dict:
         # Der JSON-Body verhindert, dass fremde Seiten ohne Preflight auslösen
         session.next_turn()
+        return session.snapshot()
+
+    # DELETE und JSON-Body lösen bei fremden Seiten einen Preflight aus
+    @app.post("/api/darts")
+    def add_dart(body: DartBody) -> dict:
+        session.add(body.turn, body.point)
+        return session.snapshot()
+
+    @app.post("/api/darts/{index}")
+    def correct_dart(index: int, body: DartBody) -> dict:
+        session.correct(body.turn, index, body.point)
+        return session.snapshot()
+
+    @app.delete("/api/darts/{index}")
+    def remove_dart(index: int, turn: int) -> dict:
+        session.remove(turn, index)
+        return session.snapshot()
+
+    @app.post("/api/confirm")
+    def confirm(body: TurnBody) -> dict:
+        session.confirm(body.turn)
         return session.snapshot()
 
     app.mount("/", StaticFiles(directory=STATIC_DIR))

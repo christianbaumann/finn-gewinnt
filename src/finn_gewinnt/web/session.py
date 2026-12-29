@@ -3,14 +3,25 @@
 import logging
 import threading
 from collections.abc import Mapping
+from dataclasses import dataclass, field
+from datetime import datetime
+from pathlib import Path
 
 import cv2
 import numpy as np
 
+from finn_gewinnt import storage
 from finn_gewinnt.cameras.source import CameraError, FrameSource
-from finn_gewinnt.domain.turn import MAX_DARTS, Dart, Turn
+from finn_gewinnt.domain.board import BoardPoint
+from finn_gewinnt.domain.turn import (
+    MAX_DARTS,
+    Correction,
+    Dart,
+    Turn,
+    TurnFullError,
+)
 from finn_gewinnt.vision.calibration import Calibration, ImageLine
-from finn_gewinnt.vision.scene import DartsPulled, NewDart, Scene
+from finn_gewinnt.vision.scene import DartsPulled, NewDart, Scene, Shot, Unrecognized
 
 RETRY_S = 1.0
 AXIS_COLOR = (0, 255, 0)
@@ -19,24 +30,60 @@ FAILURE = "Die Auswertung ist fehlgeschlagen, Details im Terminal."
 log = logging.getLogger(__name__)
 
 
+class TurnEndedError(Exception):
+    pass
+
+
+def _label(dart: Dart) -> str:
+    if dart.by_hand:
+        return "von Hand"
+    return "korrigiert" if dart.correction else dart.confidence.value
+
+
 def _dart_state(dart: Dart) -> dict:
-    score = dart.score
+    score, point = dart.score, dart.position
     return {
         "field": score.label if score else None,
         "points": score.points if score else None,
-        "position": [dart.point.x, dart.point.y] if dart.point else None,
+        "position": [point.x, point.y] if point else None,
         "cameras": dart.cameras,
-        "confidence": dart.confidence.value,
+        "confidence": _label(dart),
     }
 
 
+@dataclass
+class _Capture:
+    shot: Shot | None = None
+    axes: Mapping[str, ImageLine] = field(default_factory=dict)
+
+
+@dataclass
+class _Record:
+    """Was zur laufenden Aufnahme neben den Darts gespeichert wird."""
+
+    captures: list[_Capture] = field(default_factory=list)  # je Dart der Aufnahme
+    removed: list[tuple[Dart, _Capture]] = field(default_factory=list)
+    unrecognized: Shot | None = None  # gehört zum nächsten von Hand ergänzten Treffer
+    folder: Path | None = None
+    verified: bool = False
+
+
 class LiveSession:
-    def __init__(self, source: FrameSource, calibrations: Mapping[str, Calibration]):
+    def __init__(
+        self,
+        source: FrameSource,
+        calibrations: Mapping[str, Calibration],
+        turns: Path,
+        camera_ids: Mapping[str, str],
+    ):
         self._source = source
+        self._calibrations = dict(calibrations)
+        self._camera_ids = dict(camera_ids)
+        self._turns = turns
         self._scene = Scene(calibrations)
         self.cameras = sorted(calibrations)
         self._turn = Turn()
-        self._axes: list[Mapping[str, ImageLine]] = []
+        self._record = _Record()
         self._images: dict[str, np.ndarray] = {}
         self._error: str | None = None
         self._lock = threading.Lock()
@@ -53,8 +100,10 @@ class LiveSession:
             if isinstance(event, NewDart) and not self._turn.full:
                 hit = event.hit
                 dart = Dart(hit.point, hit.cameras, hit.confidence) if hit else Dart()
-                self._turn = self._turn.add(dart)
-                self._axes.append(event.axes)
+                self._add(dart, _Capture(event.shot, event.axes))
+                self._unverify()
+            elif isinstance(event, Unrecognized):
+                self._record.unrecognized = event.shot
             elif isinstance(event, DartsPulled):
                 self._finish_turn()
 
@@ -63,9 +112,78 @@ class LiveSession:
             self._scene.next_turn()
             self._finish_turn()
 
+    def add(self, turn: int, point: BoardPoint | None) -> None:
+        """Treffer von Hand ergänzen, ohne Punkt ein Abpraller."""
+        with self._lock:
+            self._check(turn)
+            if self._turn.full:
+                raise TurnFullError(f"Mehr als {MAX_DARTS} Darts gibt es nicht.")
+            capture = _Capture()
+            # Ein Abpraller hinterlässt nichts im Bild
+            if point:
+                capture.shot, self._record.unrecognized = self._record.unrecognized, None
+                if capture.shot:
+                    self._scene.occupy()
+            self._add(Dart(correction=Correction(point), by_hand=True), capture)
+            self._unverify()
+
+    def correct(self, turn: int, index: int, point: BoardPoint | None) -> None:
+        with self._lock:
+            self._check(turn)
+            self._turn = self._turn.correct(index, Correction(point))
+            self._unverify()
+
+    def remove(self, turn: int, index: int) -> None:
+        with self._lock:
+            self._check(turn)
+            remaining = self._turn.remove(index)
+            dart, capture = self._turn.darts[index], self._record.captures.pop(index)
+            # Ein versehentlich ergänzter Treffer ist kein Fehler der Erkennung
+            if not dart.by_hand:
+                self._record.removed.append((dart, capture))
+            elif capture.shot:
+                self._record.unrecognized = capture.shot
+            self._turn = remaining
+            self._unverify()
+
+    def confirm(self, turn: int) -> None:
+        """Speichert die Aufnahme als geprüft."""
+        with self._lock:
+            self._check(turn)
+            if self._record.folder is None:
+                name = f"{datetime.now():%Y%m%d-%H%M%S}-{turn:03}"
+                self._record.folder = self._turns / name
+            self._save(verified=True)
+
+    def _check(self, turn: int) -> None:
+        if turn != self._turn.number:
+            raise TurnEndedError(f"Aufnahme {turn} ist bereits beendet.")
+
+    def _add(self, dart: Dart, capture: _Capture) -> None:
+        self._turn = self._turn.add(dart)
+        self._record.captures.append(capture)
+
+    def _unverify(self) -> None:
+        """Nach einer Änderung gilt die gespeicherte Aufnahme nicht mehr als geprüft."""
+        if self._record.verified:
+            # Auch wenn das Speichern scheitert: erneutes Bestätigen bleibt möglich
+            self._record.verified = False
+            self._save(verified=False)
+
+    def _save(self, verified: bool) -> None:
+        darts = [
+            (dart, capture.shot, False)
+            for dart, capture in zip(self._turn.darts, self._record.captures, strict=True)
+        ]
+        darts += [(dart, capture.shot, True) for dart, capture in self._record.removed]
+        storage.save_turn(
+            self._record.folder, darts, self._camera_ids, self._calibrations, verified
+        )
+        self._record.verified = verified
+
     def _finish_turn(self) -> None:
         self._turn = self._turn.following()
-        self._axes = []
+        self._record = _Record()
 
     def snapshot(self) -> dict:
         with self._lock:
@@ -74,6 +192,8 @@ class LiveSession:
                 "total": self._turn.total,
                 "max_darts": MAX_DARTS,
                 "darts": [_dart_state(d) for d in self._turn.darts],
+                "confirmable": bool(self._turn.darts or self._record.removed),
+                "verified": self._record.verified,
                 "phase": self._scene.phase.value,
                 "error": self._error,
             }
@@ -84,9 +204,9 @@ class LiveSession:
             if name not in self._images:
                 return None
             image = self._images[name].copy()
-            for axes in self._axes:
-                if name in axes:
-                    tail, tip = (tuple(map(round, point)) for point in axes[name])
+            for capture in self._record.captures:
+                if name in capture.axes:
+                    tail, tip = (tuple(map(round, point)) for point in capture.axes[name])
                     cv2.line(image, tail, tip, AXIS_COLOR, 2)
             return image
 

@@ -1,6 +1,6 @@
 # finn-gewinnt
 
-Darterkennung für eine Steeldart-Scheibe mit 3 USB-Kameras, ohne KI. Stand: Kalibrierung und Live-Anzeige der Aufnahme im Browser, noch ohne Korrektur von Hand.
+Darterkennung für eine Steeldart-Scheibe mit 3 USB-Kameras, ohne KI. Stand: Kalibrierung, Live-Anzeige, Korrektur und Speichern der Aufnahmen im Browser.
 
 Konzept: [docs/brainstorm/index.html](docs/brainstorm/index.html)
 
@@ -32,7 +32,7 @@ uv run finn-gewinnt detect <Ordner>            # neuen Dart im Bildpaar erkennen
 
 Kameras werden nur über die unique ID angesprochen, da der Index wechseln kann. `cam1` bis `cam3` folgen den sortierten IDs oder der Reihenfolge von `--cameras`. Unter macOS hängt die ID der USB-Kameras am Anschluss: nach Umstecken an einen anderen Port neu kalibrieren.
 
-`data/` enthält Bilder und Kalibrierung und ist nicht in Git.
+`data/` enthält Bilder, Kalibrierung und gespeicherte Aufnahmen und ist nicht in Git.
 
 `detect` vergleicht `<Kamera>-empty.png` mit `<Kamera>-darts.png` (`--before`, `--after`), nennt Feld, Punkte und Sicherheit und legt die Achsen als Kontrollbilder in `data/detect/` ab. Die Kalibrierung kommt aus der `meta.json` des Ordners, sonst `--calibration data/calibration`; `snapshot` speichert sie nicht mit.
 
@@ -54,9 +54,21 @@ Die Ringradien in `domain/board.py` sind an einer Winmau Blade 6 gemessen (Draht
 1. Kalibrieren, `web` beenden (beide brauchen die Kameras).
 2. Scheibe leeren, `uv run finn-gewinnt live` starten, Seite öffnen.
 3. Darts werfen. Die Seite zeigt Feld, Punkte, Summe und je Kamera die Dartachse.
-4. Darts ziehen: die nächste Aufnahme beginnt von selbst. Klappt das nicht, "Nächste Aufnahme" drücken.
+4. Ergebnis prüfen, korrigieren und "Aufnahme bestätigen". Beides geht nur vor dem Ziehen der Darts.
+5. Darts ziehen: die nächste Aufnahme beginnt von selbst. Klappt das nicht, "Nächste Aufnahme" drücken.
 
 "unklar" heißt, die Position ließ sich nicht bestimmen, der Dart zählt 0.
+
+### Korrigieren
+
+- Falscher Treffer: in der Liste anklicken, dann die richtige Stelle auf der Scheibe. Außerhalb des Double-Rings zählt 0.
+- Fehlender Treffer: ohne Auswahl auf die Scheibe klicken.
+- "Abpraller (0)" ergänzt einen Dart mit 0 oder setzt den ausgewählten auf 0.
+- "Treffer löschen" entfernt den ausgewählten.
+
+### Gespeicherte Aufnahmen
+
+Nur bestätigte Aufnahmen landen in `data/turns/<Zeit>-<Aufnahme>/` (anderer Ort: `--turns`): je Dart die Bilder davor (`dartN-before`) und danach (`dartN-after`), in `meta.json` das erkannte (`recognized`) und bestätigte (`confirmed`) Ergebnis samt Kalibrierung. Der Zuschnitt umfasst die Scheibe und die erkannten Dartpixel. Eine spätere Änderung setzt `verified` auf `false`, bis erneut bestätigt wird.
 
 ## Testwürfe aufnehmen
 

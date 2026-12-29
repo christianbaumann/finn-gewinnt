@@ -121,7 +121,9 @@ def _live(args: argparse.Namespace) -> int:
     saved = storage.load_calibrations(args.data)
     selected = live.select_cameras(live.list_cameras(), [saved[name][0] for name in sorted(saved)])
     with _open(selected) as cameras:
-        serve_live(args.port, cameras, {name: c for name, (_, c) in saved.items()})
+        calibrations = {name: c for name, (_, c) in saved.items()}
+        ids = {name: unique_id for name, (unique_id, _) in saved.items()}
+        serve_live(args.port, cameras, calibrations, args.turns, ids)
     return 0
 
 
@@ -170,6 +172,7 @@ def build_parser() -> argparse.ArgumentParser:
     viewer = commands.add_parser("live", help="Aufnahme live im Browser anzeigen")
     viewer.add_argument("--port", type=int, default=DEFAULT_PORT)
     viewer.add_argument("--data", type=Path, default=DATA_DIR / "calibration", help="Kalibrierung")
+    viewer.add_argument("--turns", type=Path, default=DATA_DIR / "turns", help="Aufnahmen")
     viewer.set_defaults(run=_live)
     return parser
 

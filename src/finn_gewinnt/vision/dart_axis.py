@@ -8,6 +8,9 @@ import numpy as np
 from finn_gewinnt.domain import board
 from finn_gewinnt.vision.calibration import Calibration, ImageLine
 
+# x0, y0, x1, y1 im Bild, x1 und y1 ausschließlich
+Box = tuple[int, int, int, int]
+
 # Grauwerte, stärkster Unterschied der 3 Farbkanäle
 DIFF_THRESHOLD = 28
 # Schatten: alle Kanäle um einen ähnlichen Faktor dunkler
@@ -150,6 +153,14 @@ def find_dart_axis(
     before: np.ndarray, after: np.ndarray, calibration: Calibration
 ) -> ImageLine | None:
     """Linie entlang der Dartachse, der zweite Punkt ist das sichtbare Spitzenende."""
+    found = find_dart(before, after, calibration)
+    return found[0] if found else None
+
+
+def find_dart(
+    before: np.ndarray, after: np.ndarray, calibration: Calibration
+) -> tuple[ImageLine, Box] | None:
+    """Dartachse und das Rechteck um die Pixel, aus denen sie stammt."""
     changed = change_mask(before, after)
     if changed[disc_mask(calibration, board.BOARD_RADIUS)].mean() > MAX_CHANGED_SHARE:
         return None
@@ -180,4 +191,7 @@ def find_dart_axis(
         direction = fitted if fitted @ direction > 0 else -fitted
     tip = center + ((pixels - center) @ direction).max() * direction
     tail = tip - LINE_LENGTH_PX * direction
-    return (float(tail[0]), float(tail[1])), (float(tip[0]), float(tip[1]))
+    x0, y0 = pixels.min(axis=0).astype(int)
+    x1, y1 = pixels.max(axis=0).astype(int) + 1
+    line = (float(tail[0]), float(tail[1])), (float(tip[0]), float(tip[1]))
+    return line, (int(x0), int(y0), int(x1), int(y1))

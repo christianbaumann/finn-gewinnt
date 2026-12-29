@@ -1,8 +1,14 @@
+import json
+
 import pytest
 from fastapi.testclient import TestClient
 from sequence import Clock, calibrations, throw
 
-from finn_gewinnt.cameras.source import CameraReadError
+from finn_gewinnt import storage
+from finn_gewinnt.cameras.replay import ReplaySource
+from finn_gewinnt.cameras.source import CameraReadError, RecordingError
+from finn_gewinnt.domain.board import score_at
+from finn_gewinnt.vision.scene import recognize
 from finn_gewinnt.web import session as session_module
 from finn_gewinnt.web.live_app import create_live_app
 from finn_gewinnt.web.session import LiveSession
@@ -22,8 +28,18 @@ def source():
 
 
 @pytest.fixture
-def session(source):
-    return LiveSession(source, calibrations())
+def session(source, turns):
+    return make_session(source, turns)
+
+
+@pytest.fixture
+def turns(tmp_path):
+    return tmp_path / "turns"
+
+
+def make_session(source, turns):
+    ids = {name: f"id-{name}" for name in calibrations()}
+    return LiveSession(source, calibrations(), turns, ids)
 
 
 @pytest.fixture
@@ -79,3 +95,154 @@ def test_camera_failure_is_shown(session, monkeypatch):
 def test_serves_live_page(client):
     assert "Nächste Aufnahme" in client.get("/").text
     assert client.get("/api/board").json()["cameras"] == ["cam1", "cam2", "cam3"]
+
+
+D20 = [0, 165]
+BULL = [0, 0]
+
+
+def put(client, path, position, turn=1):
+    return client.post(path, json={"turn": turn, "position": position})
+
+
+def confirm(client):
+    assert client.post("/api/confirm", json={"turn": 1}).status_code == 200
+
+
+def saved(turns):
+    (folder,) = turns.iterdir()
+    return folder, json.loads((folder / "meta.json").read_text(encoding="utf-8"))
+
+
+def test_correction_and_bounce_update_the_turn(client, session, source):
+    play(session, source, throw(1, "before"), throw(1, "after"))
+
+    state = put(client, "/api/darts/0", BULL).json()
+    assert (state["darts"][0]["field"], state["darts"][0]["confidence"], state["total"]) == (
+        "BULL",
+        "korrigiert",
+        50,
+    )
+
+    state = put(client, "/api/darts", None).json()
+    assert [(d["field"], d["points"]) for d in state["darts"]] == [("BULL", 50), ("0", 0)]
+    assert state["total"] == 50
+
+    state = client.delete("/api/darts/1?turn=1").json()
+    assert len(state["darts"]) == 1
+
+
+def test_no_more_than_three_darts(client, session, source):
+    play(session, source, throw(1, "before"))
+    for _ in range(3):
+        assert put(client, "/api/darts", D20).status_code == 200
+
+    response = put(client, "/api/darts", D20)
+    assert response.status_code == 409
+    assert "Mehr als 3" in response.json()["detail"]
+    play(session, source, throw(1, "after"))
+    assert client.get("/api/state").json()["total"] == 120
+
+
+def test_rejects_unknown_dart_ended_turn_and_invalid_position(client):
+    assert put(client, "/api/darts/0", D20).status_code == 404
+    assert put(client, "/api/darts", D20, turn=2).status_code == 409
+    assert client.delete("/api/darts/0?turn=2").status_code == 409
+    assert put(client, "/api/darts", [1]).status_code == 422
+
+
+def test_saved_turn_replays_to_the_recognized_result(client, session, source, turns):
+    play(session, source, *(throw(n, "before") for n in (1, 2, 3)), throw(3, "after"))
+    put(client, "/api/darts/0", BULL)
+    assert not turns.exists()
+
+    confirm(client)
+
+    folder, meta = saved(turns)
+    assert meta["verified"]
+    assert meta["darts"][0]["recognized"]["field"] == "D20"
+    assert meta["darts"][0]["confirmed"]["field"] == "BULL"
+    assert all(any(camera["crop_offset"]) for camera in meta["cameras"].values())
+    matrices = {n: c for n, (_, c) in storage.load_calibrations(folder).items()}
+    for entry in meta["darts"]:
+        before, after = (
+            {f.camera: f.image for f in ReplaySource(folder, entry[key]).read().frames}
+            for key in ("before", "after")
+        )
+        hit = recognize(before, after, matrices, entry["changed"]).hit
+        assert score_at(hit.point).label == entry["recognized"]["field"]
+        assert [hit.point.x, hit.point.y] == pytest.approx(
+            entry["recognized"]["position"], abs=0.01
+        )
+
+
+def test_change_after_confirm_revokes_it_and_keeps_removed_dart(client, session, source, turns):
+    play(session, source, throw(1, "before"), throw(1, "after"))
+    confirm(client)
+
+    state = client.delete("/api/darts/0?turn=1").json()
+
+    meta = saved(turns)[1]
+    assert not state["verified"]
+    assert state["confirmable"]
+    assert not meta["verified"]
+    assert meta["darts"][0]["recognized"]["field"] == "D20"
+    assert meta["darts"][0]["confirmed"] is None
+
+    confirm(client)
+    assert saved(turns)[1]["verified"]
+
+
+def test_hand_added_dart_gets_images_of_the_unrecognized_change(
+    client, session, source, turns, monkeypatch
+):
+    play(session, source, throw(1, "before"))
+    monkeypatch.setattr("finn_gewinnt.vision.scene.find_dart", lambda *args: None)
+    play(session, source, throw(1, "after"))
+    assert client.get("/api/state").json()["darts"] == []
+
+    put(client, "/api/darts", D20)
+    confirm(client)
+
+    folder, meta = saved(turns)
+    assert meta["darts"][0]["recognized"] is None
+    assert ReplaySource(folder, meta["darts"][0]["after"]).read().frames
+
+
+@pytest.fixture
+def blind(monkeypatch):
+    """Die Erkennung findet keine Dartachse."""
+    monkeypatch.setattr("finn_gewinnt.vision.scene.find_dart", lambda *args: None)
+
+
+def test_pull_ends_turn_with_only_hand_added_darts(client, session, source, blind):
+    play(session, source, throw(1, "before"), throw(1, "after"))
+    put(client, "/api/darts", D20)
+
+    play(session, source, throw(1, "before"))
+
+    assert client.get("/api/state").json()["turn"] == 2
+
+
+def test_deleted_hand_dart_returns_its_images(client, session, source, turns, blind):
+    play(session, source, throw(1, "before"), throw(1, "after"))
+    put(client, "/api/darts", BULL)
+    client.delete("/api/darts/0?turn=1")
+
+    put(client, "/api/darts", D20)
+    confirm(client)
+
+    assert saved(turns)[1]["darts"][0]["after"]
+
+
+def test_failed_revocation_allows_confirming_again(client, session, source, turns, monkeypatch):
+    play(session, source, throw(1, "before"), throw(1, "after"))
+    confirm(client)
+
+    def fail(*args):
+        raise RecordingError("Platte voll.")
+
+    monkeypatch.setattr(storage, "save_turn", fail)
+
+    assert put(client, "/api/darts/0", BULL).status_code == 500
+    assert not client.get("/api/state").json()["verified"]

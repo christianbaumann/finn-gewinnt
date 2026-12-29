@@ -5,18 +5,26 @@ const TIMEOUT_MS = 2000;
 const $ = (id) => document.getElementById(id);
 const svg = $("board");
 let markers = null;
+let current = null;
+let selected = null;
+let shown = "";
+let busy = false;
 
-async function api(path, body) {
-  const options = { signal: AbortSignal.timeout(TIMEOUT_MS) };
+async function api(path, body, method = body ? "POST" : "GET") {
+  const options = { method, signal: AbortSignal.timeout(TIMEOUT_MS) };
   if (body) {
     Object.assign(options, {
-      method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
   }
   const response = await fetch(path, options);
-  if (!response.ok) throw new Error(`Anfrage ${path} fehlgeschlagen.`);
+  if (!response.ok) {
+    const detail = (await response.json().catch(() => ({}))).detail;
+    const error = new Error(typeof detail === "string" ? detail : `Anfrage ${path} fehlgeschlagen.`);
+    error.refused = true;
+    throw error;
+  }
   return response.json();
 }
 
@@ -72,7 +80,11 @@ function showDarts(darts, maxDarts) {
       ? [`#${i + 1}`, dart.field ?? "-", dart.points ?? "-", dart.cameras || "-", dart.confidence]
       : [`#${i + 1}`, "", "", "", ""];
     for (const text of cells) row.insertCell().textContent = text;
-    if (dart) row.lastChild.className = dart.confidence;
+    if (dart) {
+      row.lastChild.className = dart.confidence.replace(" ", "-");
+      row.addEventListener("click", () => select(i));
+      row.classList.toggle("selected", i === selected);
+    }
     rows.push(row);
     if (dart?.position) {
       const [x, y] = [dart.position[0], -dart.position[1]];
@@ -89,12 +101,51 @@ function connection(problem) {
 }
 
 function show(state) {
+  if (current && current.turn !== state.turn) selected = null;
+  current = state;
   connection(state.error);
   $("turn").textContent = `Aufnahme ${state.turn}`;
   $("total").textContent = `Summe: ${state.total}`;
   const count = `${state.darts.length}/${state.max_darts} Darts`;
   $("status").textContent = state.phase === "ruhig" ? count : `${count}, ${state.phase}`;
-  showDarts(state.darts, state.max_darts);
+  // Nur bei Änderungen neu aufbauen, sonst gehen Klicks auf die Zeilen verloren
+  const content = JSON.stringify([state.darts, selected]);
+  if (content !== shown) showDarts(state.darts, state.max_darts);
+  shown = content;
+  const full = state.darts.length >= state.max_darts;
+  $("remove").disabled = selected === null;
+  $("bounce").disabled = selected === null && full;
+  $("confirm").disabled = !state.confirmable || state.verified;
+  $("confirm").textContent = state.verified ? "Gespeichert" : "Aufnahme bestätigen";
+}
+
+function select(index) {
+  selected = selected === index ? null : index;
+  show(current);
+}
+
+// Ein Doppelklick darf nicht zweimal ändern, der Index gilt sonst für den nächsten Dart
+async function change(path, body, method) {
+  if (busy) return;
+  busy = true;
+  try {
+    const state = await api(path, body, method);
+    selected = null;
+    $("notice").textContent = "";
+    show(state);
+  } catch (error) {
+    if (error.refused) $("notice").textContent = error.message;
+    else lost();
+  } finally {
+    busy = false;
+  }
+}
+
+// Ausgewählten Treffer ändern, sonst einen ergänzen
+function place(position) {
+  if (!current || (selected === null && current.darts.length >= current.max_darts)) return;
+  const path = selected === null ? "/api/darts" : `/api/darts/${selected}`;
+  change(path, { turn: current.turn, position });
 }
 
 function lost() {
@@ -141,5 +192,16 @@ async function start() {
   poll();
 }
 
-$("next").addEventListener("click", () => api("/api/next", {}).then(show).catch(lost));
+svg.addEventListener("click", (event) => {
+  const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(
+    svg.getScreenCTM().inverse(),
+  );
+  place([point.x, -point.y]);
+});
+$("bounce").addEventListener("click", () => place(null));
+$("remove").addEventListener("click", () =>
+  change(`/api/darts/${selected}?turn=${current.turn}`, null, "DELETE"),
+);
+$("confirm").addEventListener("click", () => change("/api/confirm", { turn: current.turn }));
+$("next").addEventListener("click", () => change("/api/next", {}));
 start();

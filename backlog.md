@@ -24,8 +24,8 @@ Ist: Fällt der erste Dart der Aufnahme wieder heraus, gilt die Scheibe als leer
 
 Soll: Die Aufnahme läuft weiter.
 
-## Zugeschnittene Bilder ergeben andere Ergebnisse als live
+## Beendete Aufnahme korrigieren
 
-Ist: Auf die Scheibe zugeschnittene Bilder schneiden Flights ab. In 2 von 21 mitgeschnittenen Würfen ergab die Wiedergabe ein anderes Feld als die Live-Auswertung.
+Ist: Mit dem Ziehen der Darts ist die Aufnahme weg. Korrigieren und Bestätigen gehen nur davor.
 
-Soll: Gespeicherte Würfe ergeben dasselbe Feld wie live. Vor Task 05 klären (Rand vergrößern oder ungeschnitten speichern).
+Soll: Die vorige Aufnahme bleibt bis zum nächsten Treffer änderbar.

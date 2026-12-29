@@ -21,7 +21,11 @@
     td.sicher { background: #d5e8d4; }
     td.knapp { background: #fff2cc; }
     td.unklar { background: #f8cecc; }
-    button { margin-top: 1rem; padding: 0.8rem 2rem; font-size: 1.1rem; }
+    td.korrigiert, td.von-Hand { background: #e1d5e7; }
+    tbody tr { cursor: pointer; }
+    tr.selected { outline: 3px solid #0050ef; outline-offset: -3px; }
+    #board { cursor: crosshair; }
+    button { margin: 1rem 0.5rem 0 0; padding: 0.8rem 2rem; font-size: 1.1rem; }
     #cameras { display: flex; flex-wrap: wrap; gap: 1rem; }
     #cameras figure { flex: 1 1 20rem; margin: 0; }
     #cameras img { width: 100%; }
@@ -43,7 +47,13 @@
         </thead>
         <tbody id="darts"></tbody>
       </table>
+      <p>Korrigieren: Treffer anklicken, dann die richtige Stelle auf der Scheibe.
+         Ohne Auswahl ergänzt ein Klick auf die Scheibe einen Dart.</p>
+      <button id="bounce">Abpraller (0)</button>
+      <button id="remove">Treffer löschen</button>
+      <button id="confirm">Aufnahme bestätigen</button>
       <button id="next">Nächste Aufnahme</button>
+      <p id="notice" role="alert"></p>
     </div>
   </main>
   <section id="cameras"></section>
