@@ -1,0 +1,214 @@
+from dataclasses import replace
+
+import numpy as np
+import pytest
+from sequence import calibrations, throw
+
+from finn_gewinnt.domain import board
+from finn_gewinnt.domain.board import BoardPoint, score_at
+from finn_gewinnt.vision.scene import recognize
+from tools.synth import compose
+from tools.synth.camera import camera_from
+from tools.synth.compose import render_throw, shadow
+from tools.synth.model import REFERENCE_DART, Placement
+
+CALIBRATIONS = calibrations()
+# Die leere Scheibe vor dem ersten Wurf
+EMPTY = throw(1, "before")
+
+
+def dart(radius, degrees, tilt=10, lean=340, spec=REFERENCE_DART):
+    return spec, Placement(board.polar(radius, degrees), tilt, lean, 20)
+
+
+def changes(first, second):
+    """Größter Farbunterschied je Pixel."""
+    return np.abs(first.astype(int) - second).max(axis=2)
+
+
+@pytest.fixture
+def mi():
+    mitsuba = pytest.importorskip("mitsuba", reason="Gruppe synth fehlt")
+    if mitsuba.variant() is None:
+        mitsuba.set_variant(*compose.VARIANTS)
+    return mitsuba
+
+
+def test_without_darts_only_noise_is_added():
+    before = render_throw(EMPTY, CALIBRATIONS, [], seed=1)
+    after = render_throw(EMPTY, CALIBRATIONS, [], seed=2)
+
+    for name, photo in EMPTY.items():
+        inside = (photo > 20).all(axis=2) & (photo < 235).all(axis=2)
+        noise = before[name][inside].astype(int) - photo[inside]
+        assert noise.std() == pytest.approx(compose.NOISE_STD, abs=0.3)
+        assert abs(noise.mean()) < 0.2
+        assert changes(before[name], after[name])[inside].mean() > 2
+    found = recognize(before, after, before, CALIBRATIONS, list(CALIBRATIONS))
+    assert found.hit is None
+    assert not found.axes
+
+
+def test_noise_follows_the_seed_and_differs_between_cameras():
+    photos = dict.fromkeys(CALIBRATIONS, np.full((720, 1280, 3), 128, np.uint8))
+
+    first = render_throw(photos, CALIBRATIONS, [], seed=1)
+    again = render_throw(photos, CALIBRATIONS, [], seed=1)
+    other = render_throw(photos, CALIBRATIONS, [])
+
+    assert all((first[n] == again[n]).all() for n in photos)
+    assert (first["cam1"] != other["cam1"]).any()
+    assert (first["cam1"] != first["cam2"]).any()
+
+
+def shadow_on_board(darts, name="cam1"):
+    """Schatten auf die Scheibe zurückgerechnet: Punkte in mm mit ihrem Anteil."""
+    calibration = CALIBRATIONS[name]
+    mask = shadow(calibration, darts)
+    rows, cols = np.nonzero(mask)
+    return calibration.unproject(np.c_[cols, rows].astype(float)), mask[rows, cols]
+
+
+@pytest.mark.parametrize("name", CALIBRATIONS)
+def test_shadow_falls_from_the_tip_away_from_the_light(name):
+    points, weights = shadow_on_board([dart(0, 0, tilt=0)], name)
+    center = (points * weights[:, None]).sum(0) / weights.sum()
+
+    # Ein senkrechter Dart wirft ihn gegen LIGHT_SLOPE, hier nach unten
+    direction = np.array(compose.LIGHT_SLOPE) / np.linalg.norm(compose.LIGHT_SLOPE)
+    assert center @ direction > 40
+    assert abs(center @ (-direction[1], direction[0])) < 4
+    assert (points[weights > 0.5] @ direction).min() > -2
+
+
+def test_two_darts_shade_more_than_one_and_nothing_leaves_the_board():
+    one, two = (shadow(CALIBRATIONS["cam1"], [dart(100, d) for d in ds]) for ds in ((0,), (0, 90)))
+    rim, _ = shadow_on_board([dart(215, 180)])
+
+    assert two.sum() > 1.8 * one.sum()
+    assert np.linalg.norm(rim, axis=1).max() < board.BOARD_RADIUS + 2
+
+
+def render(mi, shapes, name="cam1"):
+    camera = camera_from(CALIBRATIONS[name])
+    return compose._render(mi, camera, shapes, (0, 0, *camera.size))
+
+
+@pytest.mark.parametrize("name", CALIBRATIONS)
+def test_rendered_points_of_the_board_land_where_the_calibration_says(mi, name):
+    camera, calibration = camera_from(CALIBRATIONS[name]), CALIBRATIONS[name]
+    for point in ((0.0, 0.0), (120.0, 90.0), (-60.0, -70.0)):
+        x, y = calibration.project(np.array([point]))[0]
+        box = (int(x) - 20, int(y) - 20, int(x) + 20, int(y) + 20)
+        dot = {"dot": {"type": "sphere", "center": [*point, 0.0], "radius": 2.0}}
+
+        _, alpha = compose._render(mi, camera, dot, box)
+
+        rows, cols = np.indices(alpha.shape[:2])
+        weight = alpha[..., 0] / alpha.sum()
+        found = ((cols * weight).sum() + box[0], (rows * weight).sum() + box[1])
+        assert found == pytest.approx((x, y), abs=0.5)
+
+
+def test_nearer_dart_hides_the_farther_one(mi):
+    red = replace(REFERENCE_DART, flight_pattern="plain", flight_color="#e01010")
+    green = replace(red, flight_color="#10e010")
+    toward = camera_from(CALIBRATIONS["cam1"]).position[:2]
+    step = 8 * toward / np.linalg.norm(toward)
+    far = red, Placement(BoardPoint(0, 0), 0, 0, 45)
+    near = green, Placement(BoardPoint(*step), 0, 0, 45)
+
+    def cover(darts):
+        shapes = {}
+        for number, (spec, placement) in enumerate(darts):
+            shapes |= compose.mitsuba_shapes(spec, placement, f"dart{number}")
+        color, alpha = render(mi, shapes)
+        return color.astype(int), alpha[..., 0] > 0.99
+
+    (_, far_solid), (near_color, near_solid), (both, _) = (
+        cover(d) for d in ([far], [near], [far, near])
+    )
+    overlap = far_solid & near_solid & (near_color[..., 1] > near_color[..., 2] + 40)
+
+    assert overlap.sum() > 100
+    assert (both[overlap][:, 1] > both[overlap][:, 2]).mean() > 0.95
+
+
+@pytest.mark.parametrize(
+    "radius, degrees, field",
+    [(103, 0, "T20"), (60, 90, "6"), (134, 200, "19"), (165, 288, "D14"), (12, 45, "25")],
+)
+def test_single_dart_is_recognized_in_its_field(mi, radius, degrees, field):
+    target = dart(radius, degrees)
+    before = render_throw(EMPTY, CALIBRATIONS, [], seed=1)
+    after = render_throw(EMPTY, CALIBRATIONS, [target], seed=2)
+
+    found = recognize(before, after, before, CALIBRATIONS, list(CALIBRATIONS))
+
+    assert score_at(target[1].point).label == field
+    assert score_at(found.hit.point).label == field
+    assert found.hit.cameras == len(CALIBRATIONS)
+    offset = np.subtract(
+        (found.hit.point.x, found.hit.point.y), (target[1].point.x, target[1].point.y)
+    )
+    assert np.linalg.norm(offset) < 2
+
+
+def test_photo_stays_outside_of_darts_and_shadows(mi):
+    darts = [dart(100, 0), dart(100, 180)]
+    empty = render_throw(EMPTY, CALIBRATIONS, [], seed=1)
+    result = render_throw(EMPTY, CALIBRATIONS, darts, seed=1)
+
+    for name, calibration in CALIBRATIONS.items():
+        changed = changes(empty[name], result[name]) > 0
+        assert changed.mean() < 0.1
+        # Beide Darts sind im Bild, über dem Einstich und nicht nur als Schatten
+        for _, placement in darts:
+            tip = placement.to_board(np.array([(0.0, 0.0, 30.0)]))
+            x, y = camera_from(calibration).project(tip)[0].astype(int)
+            assert changes(empty[name], result[name])[y - 4 : y + 5, x - 4 : x + 5].max() > 30
+
+
+def test_same_seed_gives_same_images(mi):
+    first, again = (render_throw(EMPTY, CALIBRATIONS, [dart(50, 10)], seed=3) for _ in range(2))
+
+    assert all((first[n] == again[n]).all() for n in EMPTY)
+
+
+def aside(line, other):
+    """Winkel in Grad zwischen zwei Bildlinien und größter Abstand der zweiten von der ersten."""
+    (start, end), (first, second) = np.array(line), np.array(other)
+    along = (end - start) / np.linalg.norm(end - start)
+    across = np.array((-along[1], along[0]))
+    direction = (second - first) / np.linalg.norm(second - first)
+    angle = np.degrees(np.arccos(min(along @ direction, 1)))
+    return angle, max(abs((first - start) @ across), abs((second - start) @ across))
+
+
+# Echte Würfe mit Einstich, Neigung, Richtung und Drehung, aus ihren Bildern geschätzt
+@pytest.mark.parametrize(
+    "number, point, tilt, lean, spin",
+    [
+        (2, (161.7, -1.8), 5.5, 356.8, 60),
+        (6, (-163.8, -5.6), 30.0, 87.9, 0),
+        (7, (3.9, 103.2), 2.4, 27.0, 0),
+        (11, (-104.4, -4.9), 4.5, 83.3, 60),
+        (13, (-38.0, -101.5), 9.7, 228.4, 30),
+    ],
+)
+def test_rebuilt_dart_lies_on_the_axis_of_the_real_one(mi, number, point, tilt, lean, spin):
+    before, after = throw(number, "before"), throw(number, "after")
+    empty = throw(number - (number - 1) % 3, "before")
+    placement = Placement(BoardPoint(*point), tilt, lean, spin)
+    rebuilt = render_throw(before, CALIBRATIONS, [(REFERENCE_DART, placement)], seed=1)
+
+    real, synthetic = (
+        recognize(before, image, empty, CALIBRATIONS, list(CALIBRATIONS))
+        for image in (after, rebuilt)
+    )
+
+    assert len(synthetic.axes) == len(real.axes) == len(CALIBRATIONS)
+    for name, axis in real.axes.items():
+        angle, offset = aside(axis, synthetic.axes[name])
+        assert angle < 3, name
+        assert offset < 4, name
