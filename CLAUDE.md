@@ -1,7 +1,28 @@
 # CLAUDE.md
 
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
 Einrichtung, Befehle, Tests: siehe [README.md](README.md).
 
+Einzelne Tests (die ganze Suite läuft etwa 3 Minuten):
+
+```sh
+uv run pytest tests/test_scene.py
+uv run pytest -k <Teil des Testnamens>
+```
+
+## Aufbau (`src/finn_gewinnt/`)
+
+- Ablauf live: `FrameSource` (`cameras/`) → `vision.scene.Scene.update` → Ereignis `NewDart` / `Unrecognized` / `DartsPulled` → `web.session.LiveSession` (eigener Thread, hält `domain.turn.Turn`) → `web.live_app`
+- Erkennung je Dart: `dart_axis` (Achse je Kamerabild) → `Calibration.to_board` → `locate` (Schnittpunkt in Scheiben-mm) → `domain.board.score_at`
+- `domain/`: Scheibe und Wertung, ohne Kamera und Web
+- `storage.py` speichert Kalibrierung und Aufnahmen so, dass `ReplaySource` sie liest; `accuracy.py` wertet sie erneut aus
+- `web/app.py` (Kalibrierung) läuft allein (`web`) und in `live` zur Neukalibrierung einzelner Kameras; `web/server.py` verdrahtet
+
+## Hinweise
+
+- `tests/test_recorded.py` wertet die Würfe über `tools/record.py` aus, nicht über `scene.recognize`
+- `resources/`: fremde Projekte als Referenz, nicht Teil dieses Codes
 - Sprache in Code-Kommentaren, Meldungen, Doku und Commits: Deutsch, Bezeichner Englisch
 - Design und Tasks: `.agents/changes/`
 - Tests laufen ohne Kameras: `ReplaySource` mit `tests/fixtures/`, Fake-Capture für `LiveCameras`
