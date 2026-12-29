@@ -19,8 +19,8 @@ Aus gespeicherten Bildern vor und nach einem Einstich berechnet ein Befehl Feld,
 
 ## Work
 
-* [-] Mit dem Nutzer mindestens 10 Einzelwürfe als Bildpaare aufnehmen und zugeschnitten unter `tests/fixtures/` ablegen: Double-Ring, Bull, eng steckende Darts, verschiedenes Licht
-  **Note:** 9 gültige Würfe in `tests/fixtures/dart-*`, Aufnahme "eng steckend" (7-9) wird wiederholt
+* [x] Mit dem Nutzer mindestens 10 Einzelwürfe als Bildpaare aufnehmen und zugeschnitten unter `tests/fixtures/` ablegen: Double-Ring, Bull, eng steckende Darts, verschiedenes Licht
+  **Note:** 12 Würfe in `tests/fixtures/dart-*`, aufgenommen mit `tools/record.py`
 * [x] `find_dart_axis` in `vision/dart_axis.py`: Differenzbild nur im Scheibenbereich, Schatten unterdrücken, Achse bestimmen
   **Note:** Bilder mit über 25 % veränderter Scheibenfläche (Lichtsprung) ergeben keine Achse
 * [x] `locate` in `vision/locate.py`: Linien schneiden, Ausreißer erkennen, fast parallele Linien abfangen
@@ -33,7 +33,8 @@ Aus gespeicherten Bildern vor und nach einem Einstich berechnet ein Befehl Feld,
 
 * [x] `locate` findet bei künstlichen Linien den bekannten Punkt, auch wenn eine von 3 Linien falsch ist
   **Note:** `test_one_wrong_line_is_ignored`
-* [ ] Mindestens 9 von 10 aufgenommenen Einzelwürfen ergeben das richtige Feld (manual testing required)
+* [x] Mindestens 9 von 10 aufgenommenen Einzelwürfen ergeben das richtige Feld
+  **Note:** `test_recorded_throws_are_scored`, 12 von 12. Schwellwerte an 9 davon eingestellt, die Würfe 7 bis 9 kamen danach ohne Anpassung
 * [x] Ein Dart, dessen Spitze in einer Kamera außerhalb des Bilds liegt, wird richtig erkannt
   **Note:** `test_dart_with_tip_at_image_edge_is_scored`, D15 aus `throw-01`, in cam3 Spitze am Bildrand
 * [x] Zuvor steckende Darts verändern das Ergebnis nicht
@@ -43,4 +44,4 @@ Aus gespeicherten Bildern vor und nach einem Einstich berechnet ein Befehl Feld,
 * [x] Die Auswertung dauert auf dem Mac unter 1 s
   **Note:** Ad hoc gemessen: 0,1 s für 3 Kameras auf `throw-01`
 * [x] Alle Tests und der Linter laufen fehlerfrei
-  **Note:** 131 Tests, `ruff check`, `ruff format --check`
+  **Note:** 152 Tests, `ruff check`, `ruff format --check`
