@@ -67,6 +67,17 @@ def test_noise_follows_the_seed_and_differs_between_cameras():
     assert (first["cam1"] != first["cam2"]).any()
 
 
+def test_noise_is_shared_between_channels_and_neighbours():
+    photos = dict.fromkeys(CALIBRATIONS, np.full((720, 1280, 3), 128, np.uint8))
+
+    noise = render_throw(photos, CALIBRATIONS, [], seed=1)["cam1"].astype(float) - 128
+
+    blue, green, red = noise.reshape(-1, 3).T
+    for first, second in ((blue, green), (blue, red), (green, red)):
+        assert 0.5 < np.corrcoef(first, second)[0, 1] < 0.7
+    assert 0.6 < np.corrcoef(noise[:, :-1, 0].ravel(), noise[:, 1:, 0].ravel())[0, 1] < 0.8
+
+
 def shadow_on_board(darts, name="cam1"):
     """Schatten auf die Scheibe zurückgerechnet: Punkte in mm mit ihrem Anteil."""
     calibration = CALIBRATIONS[name]
@@ -87,6 +98,24 @@ def test_shadow_falls_from_the_tip_away_from_the_light(name):
     assert (points[weights > 0.5] @ direction).min() > -2
 
 
+def test_shadow_of_an_upright_dart_falls_towards_the_3():
+    points, weights = shadow_on_board([dart(0, 0, tilt=0)])
+    x, y = (points * weights[:, None]).sum(0) / weights.sum()
+
+    # Die 3 liegt unten
+    assert y < -40
+    assert abs(x) < 15
+    assert points[weights > 0.5][:, 1].max() < 2
+
+
+def test_below_the_board_the_shadow_is_cut_off():
+    # Ganz unter der Scheibe: ohne Kappen fiele der Schatten vom Licht weg nach oben
+    points, _ = shadow_on_board([dart(0, 0, tilt=180)])
+
+    assert len(points)
+    assert np.linalg.norm(points, axis=1).max() < 30
+
+
 def test_two_darts_shade_more_than_one_and_nothing_leaves_the_board():
     one, two = (shadow(CALIBRATIONS["cam1"], [dart(100, d) for d in ds]) for ds in ((0,), (0, 90)))
     rim, _ = shadow_on_board([dart(215, 180)])
@@ -98,6 +127,45 @@ def test_two_darts_shade_more_than_one_and_nothing_leaves_the_board():
 def render(mi, shapes, name="cam1"):
     camera = camera_from(CALIBRATIONS[name])
     return compose._render(mi, camera, shapes, (0, 0, *camera.size))
+
+
+@pytest.mark.parametrize("name", CALIBRATIONS)
+def test_dart_is_lit_from_the_side_of_the_20(mi, monkeypatch, name):
+    monkeypatch.setattr(compose, "AMBIENT_RADIANCE", (0.0, 0.0, 0.0))
+    camera = camera_from(CALIBRATIONS[name])
+    center = np.array((0.0, 0.0, 30.0))
+    ball = {"ball": {"type": "sphere", "center": center.tolist(), "radius": 20.0}}
+
+    color, alpha = compose._render(mi, camera, ball, (0, 0, *camera.size))
+
+    rows, cols = np.indices(alpha.shape[:2])
+    light, cover = color.sum(axis=2), alpha[..., 0]
+    shift = [
+        (v * light).sum() / light.sum() - (v * cover).sum() / cover.sum() for v in (cols, rows)
+    ]
+    # Licht von der 20 und von vorn, davon was quer zur Blickrichtung liegt
+    toward = camera.position - center
+    toward /= np.linalg.norm(toward)
+    lit = np.array((0.0, 1.0, 1.0)) / np.sqrt(2)
+    across = lit - (lit @ toward) * toward
+    start, end = camera.project(np.array([center, center + 20 * across]))
+    expected = end - start
+    assert shift @ expected / np.linalg.norm(shift) / np.linalg.norm(expected) > 0.7
+
+
+def test_edges_of_the_dart_are_blurred(mi, monkeypatch):
+    photos = dict.fromkeys(CALIBRATIONS, np.full((720, 1280, 3), 200, np.uint8))
+    monkeypatch.setattr(compose, "NOISE_STD", 0.0)
+    monkeypatch.setattr(compose, "SHADOW_STRENGTH", 0.0)
+
+    def steepest():
+        image = render_throw(photos, CALIBRATIONS, [dart(50, 10)], seed=1)["cam1"]
+        return np.percentile(np.abs(np.diff(image[..., 1].astype(int), axis=1)), 99.99)
+
+    blurred = steepest()
+    monkeypatch.setattr(compose, "DART_BLUR_PX", 0.001)
+
+    assert blurred < 0.8 * steepest()
 
 
 @pytest.mark.parametrize("name", CALIBRATIONS)
