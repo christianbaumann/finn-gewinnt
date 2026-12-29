@@ -77,7 +77,7 @@ Die Ringradien in `domain/board.py` sind an einer Winmau Blade 6 gemessen (Draht
 
 ### Gespeicherte Aufnahmen
 
-Nur bestätigte Aufnahmen landen in `data/turns/<Zeit>-<Aufnahme>/` (anderer Ort: `--turns`): je Dart die Bilder davor (`dartN-before`) und danach (`dartN-after`), in `meta.json` das erkannte (`recognized`) und bestätigte (`confirmed`) Ergebnis samt Kalibrierung. Der Zuschnitt umfasst die Scheibe und die erkannten Dartpixel. Eine spätere Änderung setzt `verified` auf `false`, bis erneut bestätigt wird.
+Nur bestätigte Aufnahmen landen in `data/turns/<Zeit>-<Aufnahme>/` (anderer Ort: `--turns`): je Dart die Bilder davor (`dartN-before`) und danach (`dartN-after`), in `meta.json` das erkannte (`recognized`) und bestätigte (`confirmed`) Ergebnis samt Kalibrierung. Die Bilder sind vollständig (1280x720), der Hintergrund samt Personen ist darauf. Eine spätere Änderung setzt `verified` auf `false`, bis erneut bestätigt wird.
 
 ## Genauigkeit messen
 

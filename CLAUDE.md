@@ -11,5 +11,5 @@ Einrichtung, Befehle, Tests: siehe [README.md](README.md).
 - Kameras immer über die unique ID ansprechen, nie den Index vorgeben oder speichern
 - Welche Kamera welche Kalibrierung hat, entscheidet der Bildabgleich (`match_cameras`), nicht die gespeicherte ID; dessen Schwellwerte sind an `tests/fixtures/dart-*` gemessen
 - Scheibenmaße meinen die Drahtmitte (gemessen), nicht die Normmaße; Änderungen gegen `tests/fixtures/throw-01/calibration.json` prüfen
-- Live und Wiedergabe erkennen über `vision.scene.recognize`; der Zuschnitt muss die erkannten Dartpixel enthalten, sonst weicht die Wiedergabe ab
+- Live und Wiedergabe erkennen über `vision.scene.recognize` mit den Kameras aus `Shot.changed`; Aufnahmen speichern das volle Bild, sonst weicht die Wiedergabe ab
 - `ImageLine` und `BoardLine`: der zweite Punkt ist das sichtbare Spitzenende, `locate` entscheidet damit bei widersprüchlichen Linien

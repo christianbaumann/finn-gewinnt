@@ -1,5 +1,6 @@
 import json
 
+import cv2
 import numpy as np
 import pytest
 
@@ -42,29 +43,28 @@ def test_snapshot_into_calibration_folder_keeps_calibration(tmp_path, images, ca
     storage.save_calibration(tmp_path, images, ids, calibrations)
 
 
-def test_turn_crop_covers_dart_pixels_beyond_the_board(tmp_path, images, calibrations):
+def test_turn_keeps_full_images(tmp_path, images, only_d15, calibrations):
     ids = {name: name for name in images}
-    shot = Shot(images, images, ("cam1",), {"cam1": (0, 0, 30, 30)})
+    shot = Shot(images, only_d15, ("cam1",))
 
     storage.save_turn(tmp_path / "turn", [(Dart(), shot, False)], ids, calibrations, True)
 
-    cameras = json.loads((tmp_path / "turn" / "meta.json").read_text(encoding="utf-8"))["cameras"]
-    assert cameras["cam1"]["crop_offset"] == [0, 0]
-    assert all(cameras["cam2"]["crop_offset"])
-    saved = ReplaySource(tmp_path / "turn", "dart1-after").read().frames[0]
-    assert np.array_equal(saved.image[:30, :30], images["cam1"][:30, :30])
+    for label, expected in (("dart1-before", images), ("dart1-after", only_d15)):
+        for name, image in expected.items():
+            saved = cv2.imread(str(tmp_path / "turn" / f"{name}-{label}.png"))
+            assert np.array_equal(saved, image)
+    loaded = storage.load_calibrations(tmp_path / "turn")
+    assert np.allclose(loaded["cam2"][1].board_to_image, calibrations["cam2"].board_to_image)
 
 
-def test_cropped_turn_is_recognized_like_the_full_images(tmp_path, images, only_d15, calibrations):
+def test_saved_turn_is_recognized_like_the_live_images(tmp_path, images, only_d15, calibrations):
     live = recognize(images, only_d15, calibrations, list(calibrations))
-    shot = Shot(images, only_d15, tuple(calibrations), live.boxes)
+    shot = Shot(images, only_d15, tuple(calibrations))
     ids = {name: name for name in images}
 
     storage.save_turn(tmp_path / "turn", [(Dart(), shot, False)], ids, calibrations, True)
 
     before, after = (
-        {f.camera: f.image for f in ReplaySource(tmp_path / "turn", label).read().frames}
-        for label in ("dart1-before", "dart1-after")
+        storage.load_images(tmp_path / "turn", label) for label in ("dart1-before", "dart1-after")
     )
-    replayed = recognize(before, after, calibrations, list(calibrations))
-    assert (replayed.axes, replayed.hit) == (live.axes, live.hit)
+    assert recognize(before, after, calibrations, list(calibrations)) == live

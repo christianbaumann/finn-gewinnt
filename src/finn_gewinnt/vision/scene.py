@@ -13,7 +13,7 @@ import numpy as np
 from finn_gewinnt.cameras.source import FrameSet
 from finn_gewinnt.domain import board
 from finn_gewinnt.vision.calibration import Calibration, ImageLine, align
-from finn_gewinnt.vision.dart_axis import Box, change_mask, disc_mask, find_dart
+from finn_gewinnt.vision.dart_axis import change_mask, disc_mask, find_dart_axis
 from finn_gewinnt.vision.locate import Hit, locate
 
 # So lange ohne Bewegung, bis ausgewertet wird
@@ -53,14 +53,12 @@ class Shot:
     before: Images
     after: Images
     changed: tuple[str, ...]  # ausgewertete, also alle nicht verrutschten Kameras
-    boxes: Mapping[str, Box]  # erkannte Dartpixel
 
 
 @dataclass(frozen=True)
 class Recognition:
     hit: Hit | None
     axes: Mapping[str, ImageLine]
-    boxes: Mapping[str, Box]
 
 
 def recognize(
@@ -70,14 +68,14 @@ def recognize(
     changed: Iterable[str],
 ) -> Recognition:
     """Gleich für laufende und gespeicherte Bilder."""
-    axes, boxes, lines = {}, {}, []
+    axes, lines = {}, []
     for name in changed:
         calibration = calibrations[name]
-        found = find_dart(before[name], after[name], calibration)
-        if found:
-            axes[name], boxes[name] = found
+        axis = find_dart_axis(before[name], after[name], calibration)
+        if axis:
+            axes[name] = axis
             lines.append(calibration.to_board(axes[name]))
-    return Recognition(locate(lines), axes, boxes)
+    return Recognition(locate(lines), axes)
 
 
 @dataclass(frozen=True)
@@ -278,7 +276,7 @@ class Scene:
         self, before: Images, after: Images, changed: list[str]
     ) -> NewDart | Unrecognized:
         found = recognize(before, after, self._calibrations, changed)
-        shot = Shot(before, after, tuple(changed), found.boxes)
+        shot = Shot(before, after, tuple(changed))
         if not found.axes:
             return Unrecognized(shot)
         self._occupied = True

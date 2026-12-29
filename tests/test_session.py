@@ -162,7 +162,7 @@ def test_saved_turn_replays_to_the_recognized_result(client, session, source, tu
     assert meta["verified"]
     assert meta["darts"][0]["recognized"]["field"] == "D20"
     assert meta["darts"][0]["confirmed"]["field"] == "BULL"
-    assert all(any(camera["crop_offset"]) for camera in meta["cameras"].values())
+    assert not any(any(camera["crop_offset"]) for camera in meta["cameras"].values())
     matrices = {n: c for n, (_, c) in storage.load_calibrations(folder).items()}
     for entry in meta["darts"]:
         before, after = (
@@ -197,7 +197,7 @@ def test_hand_added_dart_gets_images_of_the_unrecognized_change(
     client, session, source, turns, monkeypatch
 ):
     play(session, source, throw(1, "before"))
-    monkeypatch.setattr("finn_gewinnt.vision.scene.find_dart", lambda *args: None)
+    monkeypatch.setattr("finn_gewinnt.vision.scene.find_dart_axis", lambda *args: None)
     play(session, source, throw(1, "after"))
     assert client.get("/api/state").json()["darts"] == []
 
@@ -212,7 +212,7 @@ def test_hand_added_dart_gets_images_of_the_unrecognized_change(
 @pytest.fixture
 def blind(monkeypatch):
     """Die Erkennung findet keine Dartachse."""
-    monkeypatch.setattr("finn_gewinnt.vision.scene.find_dart", lambda *args: None)
+    monkeypatch.setattr("finn_gewinnt.vision.scene.find_dart_axis", lambda *args: None)
 
 
 def test_pull_ends_turn_with_only_hand_added_darts(client, session, source, blind):

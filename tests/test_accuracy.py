@@ -11,8 +11,7 @@ from finn_gewinnt.vision.scene import Shot, recognize
 
 def _shot(number: int) -> Shot:
     before, after = throw(number, "before"), throw(number, "after")
-    found = recognize(before, after, calibrations(), sorted(before))
-    return Shot(before, after, tuple(sorted(before)), found.boxes)
+    return Shot(before, after, tuple(sorted(before)))
 
 
 def _detected(shot: Shot) -> Dart:
