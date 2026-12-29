@@ -1,4 +1,9 @@
+import hashlib
+import os
+import subprocess
+import sys
 from dataclasses import replace
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -29,8 +34,7 @@ def changes(first, second):
 @pytest.fixture
 def mi():
     mitsuba = pytest.importorskip("mitsuba", reason="Gruppe synth fehlt")
-    if mitsuba.variant() is None:
-        mitsuba.set_variant(*compose.VARIANTS)
+    mitsuba.set_variant(compose.VARIANT)
     return mitsuba
 
 
@@ -169,10 +173,22 @@ def test_photo_stays_outside_of_darts_and_shadows(mi):
             assert changes(empty[name], result[name])[y - 4 : y + 5, x - 4 : x + 5].max() > 30
 
 
-def test_same_seed_gives_same_images(mi):
-    first, again = (render_throw(EMPTY, CALIBRATIONS, [dart(50, 10)], seed=3) for _ in range(2))
+def digest(seed):
+    images = render_throw(EMPTY, CALIBRATIONS, [dart(50, 10)], seed=seed)
+    return hashlib.sha256(b"".join(images[name].tobytes() for name in sorted(images))).hexdigest()
 
-    assert all((first[n] == again[n]).all() for n in EMPTY)
+
+def test_same_seed_gives_same_images_in_every_process(mi):
+    tests = Path(__file__).parent
+    environment = os.environ | {"PYTHONPATH": os.pathsep.join([str(tests.parent), str(tests)])}
+    command = [sys.executable, "-c", "import test_synth_compose as t; print(t.digest(3))"]
+    others = [
+        subprocess.run(command, env=environment, capture_output=True, text=True, check=True)
+        for _ in range(2)
+    ]
+
+    assert {digest(3), digest(3), *(o.stdout.strip() for o in others)} == {digest(3)}
+    assert digest(4) != digest(3)
 
 
 def aside(line, other):

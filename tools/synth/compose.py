@@ -20,8 +20,8 @@ from tools.synth.model import Darts
 Images = dict[str, np.ndarray]
 Box = tuple[int, int, int, int]  # x0, y0, x1, y1
 
-# Mitsuba-Varianten, die erste verfügbare gilt
-VARIANTS = ("metal_ad_rgb", "scalar_rgb")
+# Nur diese Variante liefert bei gleichem Startwert immer gleiche Bilder, metal_ad_rgb nicht
+VARIANT = "scalar_rgb"
 SAMPLES = 64
 
 # Licht, gemessen an den Schatten echter Würfe, auf die Scheibe zurückgerechnet:
@@ -178,6 +178,8 @@ def render_throw(
 ) -> Images:
     """Fotos der Kameras mit den Darts darin, jedes mit eigenem Rauschen.
 
+    Setzt die Mitsuba-Variante auf `VARIANT`.
+
     Für Vorher und Nachher je ein Aufruf mit anderem `seed`, ohne Angabe ist er zufällig.
     Gleicher `seed` ergibt gleiche Bilder.
     """
@@ -187,8 +189,8 @@ def render_throw(
     if darts:
         import mitsuba as mi
 
-        if mi.variant() is None:
-            mi.set_variant(*VARIANTS)
+        if mi.variant() != VARIANT:
+            mi.set_variant(VARIANT)
         for number, (spec, placement) in enumerate(darts):
             shapes |= mitsuba_shapes(spec, placement, f"dart{number}")
     result = {}
