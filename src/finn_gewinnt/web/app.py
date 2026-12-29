@@ -20,7 +20,12 @@ from finn_gewinnt.cameras.source import (
     RecordingError,
 )
 from finn_gewinnt.domain.board import score_at
-from finn_gewinnt.vision.calibration import Calibration, calibrate, click_points
+from finn_gewinnt.vision.calibration import (
+    Calibration,
+    calibrate,
+    click_points,
+    match_cameras,
+)
 from finn_gewinnt.web.cameras import CameraCatalog
 from finn_gewinnt.web.overlay import outlines
 
@@ -78,16 +83,19 @@ def create_app(
         return images[name]
 
     def click_hints() -> dict[str, list]:
-        """Klickpunkte aus der zuletzt gespeicherten Kalibrierung derselben Kameras."""
+        """Klickpunkte aus der gespeicherten Kalibrierung, zugeordnet am Bild."""
         try:
-            saved = dict(storage.load_calibrations(data_dir).values())
+            saved = storage.load_calibrations(data_dir)
+            references = storage.load_references(data_dir)
         except RecordingError:
             return {}
-        return {
-            name: click_points(saved[unique_id])
-            for name, unique_id in camera_ids.items()
-            if unique_id in saved
-        }
+        hints = {}
+        for name, (_, calibration) in saved.items():
+            # einzeln, damit auch beim Neukalibrieren einer Kamera Hinweise erscheinen
+            found = match_cameras({name: references[name]}, {name: calibration}, images)
+            if found:
+                hints[found[name]] = click_points(calibration)
+        return hints
 
     @app.get("/")
     def page() -> FileResponse:

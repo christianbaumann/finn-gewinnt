@@ -3,6 +3,7 @@ import pytest
 from conftest import FIXTURE
 from fastapi.testclient import TestClient
 
+from finn_gewinnt import storage
 from finn_gewinnt.domain import board
 from finn_gewinnt.domain.board import polar
 from finn_gewinnt.web import app as web_app
@@ -109,6 +110,35 @@ def test_capture_hints_click_points_of_saved_calibration(client, truth):
     # Die Hinweise folgen der Kamera, nicht ihrem Platz in der Auswahl
     for name, source in (("cam1", "cam3"), ("cam2", "cam2"), ("cam3", "cam1")):
         np.testing.assert_allclose(hints[name], truth[source]["clicks"], atol=20)
+
+
+def test_capture_hints_survive_changed_camera_ids(client, tmp_path, truth):
+    client.post("/api/capture", json={"ids": IDS})
+    for name in ("cam1", "cam2", "cam3"):
+        client.post(f"/api/calibrate/{name}", json={"points": truth[name]["clicks"]})
+    client.post("/api/save", json={})
+    # Nach dem Umstecken an andere Anschlüsse passt keine gespeicherte ID mehr
+    storage.save_camera_ids(tmp_path, {name: f"alt-{name}" for name in truth if "cam" in name})
+
+    hints = client.post("/api/capture", json={"ids": IDS}).json()["hints"]
+
+    for name in ("cam1", "cam2", "cam3"):
+        np.testing.assert_allclose(hints[name], truth[name]["clicks"], atol=20)
+
+
+def test_single_camera_recalibration_gets_its_hints(client, tmp_path, truth):
+    client.post("/api/capture", json={"ids": IDS})
+    for name in ("cam1", "cam2", "cam3"):
+        client.post(f"/api/calibrate/{name}", json={"points": truth[name]["clicks"]})
+    client.post("/api/save", json={})
+    app = create_app(ReplayCatalog(FIXTURE), tmp_path, required=1)
+    single = TestClient(app, base_url="http://localhost")
+
+    hints = single.post("/api/capture", json={"ids": ["replay-cam2"]}).json()["hints"]
+
+    # Die Wiedergabe nennt die einzeln aufgenommene Kamera cam1, es ist das Bild von cam2
+    assert list(hints) == ["cam1"]
+    np.testing.assert_allclose(hints["cam1"], truth["cam2"]["clicks"], atol=20)
 
 
 @pytest.mark.parametrize("app", ["web", "live", "assign"])
