@@ -1,0 +1,217 @@
+"""3D-Körper eines Darts als Dreiecksnetze, Koordinaten siehe `model`.
+
+Nur `mitsuba_shapes` braucht Mitsuba (Gruppe `synth`).
+"""
+
+from dataclasses import dataclass
+
+import numpy as np
+
+from tools.synth.model import FLIGHT_PATTERNS, DartSpec, Placement
+
+SEGMENTS = 32  # Ecken je Querschnitt der runden Teile
+FINS = 4
+
+# Barrel: Übergänge zu Spitze und Schaft, Tiefe der Griffrillen
+NOSE_LENGTH = 6.0
+TAIL_LENGTH = 6.0
+GROOVE_DEPTH = 0.35
+# Schaft: zum Barrel hin verdickt
+SHAFT_FLARE = 1.4
+SHAFT_FLARE_LENGTH = 9.0
+
+# Umriss eines Flügels: (Anteil der Länge ab vorn, Anteil der halben Breite)
+FLIGHT_OUTLINES = {
+    "standard": (
+        (0.0, 0.1),
+        (0.2, 0.5),
+        (0.38, 0.9),
+        (0.52, 1.0),
+        (0.82, 0.97),
+        (0.94, 0.78),
+        (1.0, 0.45),
+    ),
+    "kite": ((0.0, 0.1), (0.68, 1.0), (1.0, 0.25)),
+}
+
+TEXTURE_PX_PER_MM = 8
+VEIN_CELL_MM = 9.5
+VEIN_WIDTH_MM = 0.6
+COLORFUL = ("#d8262c", "#f2c314", "#1e9e4a", "#1f62c9", "#e86aa6", "#f4f4f4")
+
+
+@dataclass(frozen=True)
+class Part:
+    name: str
+    vertices: np.ndarray  # (N, 3) in mm
+    faces: np.ndarray  # (M, 3)
+    material: str  # "metal", "plastic" oder "flight"
+    color: str
+    uv: np.ndarray | None = None  # (N, 2)
+    texture: np.ndarray | None = None  # (H, W, 3) sRGB, ersetzt `color`
+
+
+def _revolve(profile: list[tuple[float, float]]) -> tuple[np.ndarray, np.ndarray]:
+    """Drehkörper um die z-Achse aus Paaren (z, Radius)."""
+    angles = np.arange(SEGMENTS) * 2 * np.pi / SEGMENTS
+    circle = np.column_stack([np.cos(angles), np.sin(angles)])
+    vertices = np.concatenate(
+        [np.column_stack([circle * r, np.full(SEGMENTS, z)]) for z, r in profile]
+    )
+    faces = []
+    for ring in range(len(profile) - 1):
+        for i in range(SEGMENTS):
+            a, b = ring * SEGMENTS + i, ring * SEGMENTS + (i + 1) % SEGMENTS
+            faces += [(a, b, b + SEGMENTS), (a, b + SEGMENTS, a + SEGMENTS)]
+    return vertices, np.array(faces)
+
+
+def _solid(name: str, profile: list, material: str, color: str) -> Part:
+    return Part(name, *_revolve(profile), material, color)
+
+
+def _barrel(spec: DartSpec) -> list[Part]:
+    """Abwechselnd glatte Abschnitte und tiefer liegende Rillen."""
+    start, radius = spec.tip_length, spec.barrel_diameter / 2
+    nose, tail = start + NOSE_LENGTH, start + spec.barrel_length - TAIL_LENGTH
+    parts = [
+        _solid(
+            "barrel_nose",
+            [(start, spec.tip_diameter / 2), (nose, radius)],
+            "metal",
+            spec.barrel_color,
+        )
+    ]
+    edges = np.linspace(nose, tail, 2 * spec.barrel_rings + 2)
+    for i, (z0, z1) in enumerate(zip(edges, edges[1:], strict=False)):
+        groove = i % 2 == 1
+        r = radius - GROOVE_DEPTH if groove else radius
+        profile = [(z0, radius), (z0, r), (z1, r), (z1, radius)]
+        color = spec.barrel_ring_color if groove else spec.barrel_color
+        parts.append(_solid(f"barrel_{i}", profile, "metal", color))
+    end = start + spec.barrel_length
+    profile = [(tail, radius), (end, spec.shaft_diameter / 2 * SHAFT_FLARE)]
+    parts.append(_solid("barrel_tail", profile, "metal", spec.barrel_color))
+    return parts
+
+
+def _rgb(color: str) -> np.ndarray:
+    return np.array([int(color[i : i + 2], 16) for i in (1, 3, 5)], np.uint8)
+
+
+def _flight_texture(spec: DartSpec, seed: int) -> np.ndarray | None:
+    """Muster eines Flügels: Spalten längs der Achse, Zeilen von der Achse nach außen."""
+    if spec.flight_pattern not in FLIGHT_PATTERNS:
+        raise ValueError(f"Unbekanntes Muster: {spec.flight_pattern}")
+    if spec.flight_pattern == "plain":
+        return None
+    size = np.array([spec.flight_length, spec.flight_width / 2])
+    width, height = (size * TEXTURE_PX_PER_MM).astype(int)
+    y, x = np.mgrid[0:height, 0:width] / TEXTURE_PX_PER_MM
+    rng = np.random.default_rng(seed)
+    # Zellen um zufällig versetzte Gitterpunkte
+    gx, gy = (np.arange(-1, s / VEIN_CELL_MM + 2) * VEIN_CELL_MM for s in size)
+    seeds = np.stack(np.meshgrid(gx, gy), axis=-1).reshape(-1, 2)
+    seeds = seeds + rng.uniform(-0.45, 0.45, seeds.shape) * VEIN_CELL_MM
+    # Verzerrung, damit die Adern nicht gerade verlaufen
+    x = x + 0.7 * np.sin(y * 1.1 + seed) + 0.15 * np.sin(y * 3.1)
+    y = y + 0.7 * np.sin(x * 0.9 + seed) + 0.15 * np.sin(x * 2.7)
+    distance = np.hypot(x[..., None] - seeds[:, 0], y[..., None] - seeds[:, 1])
+    if spec.flight_pattern == "colorful":
+        colors = np.array([_rgb(c) for c in COLORFUL])
+        return colors[rng.integers(len(colors), size=len(seeds))[distance.argmin(-1)]]
+    nearest = np.partition(distance, 1, axis=-1)
+    vein = nearest[..., 1] - nearest[..., 0] < VEIN_WIDTH_MM
+    return np.where(vein[..., None], _rgb(spec.flight_pattern_color), _rgb(spec.flight_color))
+
+
+def _flights(spec: DartSpec) -> list[Part]:
+    start = spec.tip_length + spec.barrel_length + spec.shaft_length
+    outline = np.array(FLIGHT_OUTLINES[spec.flight_shape])
+    u = outline[:, 0]
+    z = start + u * spec.flight_length
+    # Je Umrisspunkt ein Eckpunkt außen und einer auf der Achse
+    radius = np.concatenate([outline[:, 1] * spec.flight_width / 2, np.zeros(len(u))])
+    uv = np.column_stack([np.tile(u, 2), radius / (spec.flight_width / 2)])
+    n = len(u)
+    faces = np.array(
+        [f for i in range(n - 1) for f in ((i, i + 1, n + i + 1), (i, n + i + 1, n + i))]
+    )
+    parts = []
+    for fin in range(FINS):
+        angle = fin * 2 * np.pi / FINS
+        vertices = np.column_stack([radius * np.cos(angle), radius * np.sin(angle), np.tile(z, 2)])
+        texture = _flight_texture(spec, fin)
+        parts.append(
+            Part(f"flight_{fin}", vertices, faces, "flight", spec.flight_color, uv, texture)
+        )
+    return parts
+
+
+def build_parts(spec: DartSpec) -> list[Part]:
+    """Körper aus Spitze, Barrel, Schaft und 4 Flights, Einstich im Ursprung."""
+    tip_end = spec.tip_length
+    shaft_start = tip_end + spec.barrel_length
+    flight_start = shaft_start + spec.shaft_length
+    tip_radius, shaft_radius = spec.tip_diameter / 2, spec.shaft_diameter / 2
+    tip = [(0.0, 0.1), (2.0, tip_radius), (tip_end, tip_radius)]
+    # Der Schaft reicht in die Flights hinein
+    shaft = [
+        (shaft_start, shaft_radius * SHAFT_FLARE),
+        (shaft_start + SHAFT_FLARE_LENGTH, shaft_radius),
+        (flight_start + spec.flight_length / 3, shaft_radius),
+        (flight_start + spec.flight_length / 3, 0.0),
+    ]
+    return [
+        _solid("tip", tip, "metal", spec.tip_color),
+        *_barrel(spec),
+        _solid("shaft", shaft, "plastic", spec.shaft_color),
+        *_flights(spec),
+    ]
+
+
+def _linear(color: str) -> list[float]:
+    srgb = _rgb(color) / 255
+    return np.where(srgb <= 0.04045, srgb / 12.92, ((srgb + 0.055) / 1.055) ** 2.4).tolist()
+
+
+def _bsdf(mi, part: Part) -> dict:
+    if part.texture is None:
+        base = {"type": "rgb", "value": _linear(part.color)}
+    else:
+        base = {"type": "bitmap", "bitmap": mi.Bitmap(part.texture)}
+    metallic, roughness = {"metal": (0.8, 0.35), "plastic": (0.0, 0.3), "flight": (0.0, 0.45)}[
+        part.material
+    ]
+    bsdf = {
+        "type": "principled",
+        "base_color": base,
+        "metallic": metallic,
+        "roughness": roughness,
+        "specular": 0.2,
+    }
+    # Flügel sind Flächen ohne Dicke und von beiden Seiten zu sehen
+    return {"type": "twosided", "material": bsdf} if part.material == "flight" else bsdf
+
+
+def mitsuba_shapes(spec: DartSpec, placement: Placement, name: str = "dart") -> dict:
+    """Formen für `mi.load_dict`, in Scheiben-mm. `name` trennt mehrere Darts einer Szene.
+
+    Vorher muss die Mitsuba-Variante gesetzt sein (`mi.set_variant`).
+    """
+    import mitsuba as mi
+
+    shapes = {}
+    for part in build_parts(spec):
+        key = f"{name}_{part.name}"
+        mesh = mi.Mesh(key, face_normals=True)
+        uv = np.zeros((0, 2)) if part.uv is None else part.uv
+        mesh.from_fields(
+            mi.TensorXu(part.faces.astype(np.uint32)),
+            mi.TensorXf(placement.to_board(part.vertices).astype(np.float32)),
+            mi.TensorXf(np.zeros((0, 3), np.float32)),
+            mi.TensorXf(uv.astype(np.float32)),
+        )
+        mesh.set_bsdf(mi.load_dict(_bsdf(mi, part)))
+        shapes[key] = mesh
+    return shapes
