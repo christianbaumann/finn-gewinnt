@@ -16,6 +16,7 @@ from finn_gewinnt.cameras.source import (
 )
 from finn_gewinnt.domain.board import score_at
 from finn_gewinnt.domain.turn import Confidence
+from finn_gewinnt.image_file import write_image
 from finn_gewinnt.measure import CameraStats, summarize
 from finn_gewinnt.vision.calibration import match_cameras
 from finn_gewinnt.vision.dart_axis import find_dart_axis
@@ -106,9 +107,7 @@ def _detect(args: argparse.Namespace) -> int:
             cv2.line(image, tail, tip, AXIS_COLOR, 2)
         else:
             print(f"{frame.camera}: keine Dartachse")
-        path = args.out / f"{frame.camera}-axis.png"
-        if not cv2.imwrite(str(path), image):
-            raise RecordingError(f"{path} lässt sich nicht schreiben.")
+        write_image(args.out / f"{frame.camera}-axis.png", image)
     print(_format_hit(locate(lines)))
     print(f"Kontrollbilder: {args.out}")
     return 0

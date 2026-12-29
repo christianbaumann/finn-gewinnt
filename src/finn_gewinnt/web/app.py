@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, FiniteFloat
 
 from finn_gewinnt import storage
+from finn_gewinnt.cameras.live import suggest_cameras
 from finn_gewinnt.cameras.source import (
     CAMERA_COUNT,
     CameraError,
@@ -103,7 +104,9 @@ def create_app(
 
     @app.get("/api/cameras")
     def list_cameras() -> list[dict]:
-        return [{"id": c.unique_id, "name": c.name, "usb": c.is_usb} for c in catalog.cameras()]
+        found = catalog.cameras()
+        suggested = suggest_cameras(found)
+        return [{"id": c.unique_id, "name": c.name, "suggested": c in suggested} for c in found]
 
     @app.get("/api/preview.jpg")
     def preview(id: str) -> Response:

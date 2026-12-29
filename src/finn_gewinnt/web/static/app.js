@@ -35,7 +35,7 @@ async function listCameras() {
     document.querySelector("h1").textContent = `Neukalibrierung ${ONLY}`;
     for (const step of document.querySelectorAll("[data-all]")) step.remove();
   }
-  const usb = found.filter((c) => c.usb);
+  const suggested = found.filter((c) => c.suggested);
   const names = ONLY ? [ONLY] : Array.from({ length: CAMERA_COUNT }, (_, i) => `cam${i + 1}`);
   for (const [slot, name] of names.entries()) {
     const label = document.createElement("label");
@@ -44,7 +44,7 @@ async function listCameras() {
     for (const camera of found) {
       select.add(new Option(`${camera.name} [${camera.id}]`, camera.id));
     }
-    if (usb[slot]) select.value = usb[slot].id;
+    if (suggested[slot]) select.value = suggested[slot].id;
     const preview = document.createElement("img");
     preview.alt = `Vorschau ${name}`;
     const show = () => (preview.src = `api/preview.jpg?id=${encodeURIComponent(select.value)}`);
