@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>finn-gewinnt: Brainstorming</title>
+<style>
+body{font:16px/1.5 system-ui,sans-serif;max-width:1100px;margin:2rem auto;padding:0 1rem;color:#222;background:#fff}
+section{margin:2.5rem 0}img{display:block;max-width:100%;max-height:720px;margin:1rem 0}a{color:#0b57d0}
+table{border-collapse:collapse}th,td{text-align:left;vertical-align:top;padding:.4rem .8rem;border-bottom:1px solid #ddd}
+</style></head><body>
+<h1>Dart-Erkennung ohne KI</h1>
+<p>Entwurf aus dem Brainstorming, noch nicht umgesetzt.</p>
+<section><h2>1. Ablauf der Erkennung</h2><p>Es wird immer nur der neu hinzugekommene Dart gesucht. Die Kalibrierung rechnet Pixel in mm um.</p>
+<img src="erkennungsablauf.png" alt="Ablauf von Kalibrierung und Erkennung pro Dart"><a href="erkennungsablauf.drawio">draw.io-Quelle</a></section>
+<section><h2>2. Schnittpunkt der Dartachsen</h2><p>Jede Kamera liefert eine Linie auf der Scheibe. Der Schnittpunkt ist der Einstich, auch wenn eine Kamera die Spitze nicht sieht.</p>
+<img src="achsen-schnittpunkt.png" alt="Drei Kameralinien schneiden sich in D15"><a href="achsen-schnittpunkt.drawio">draw.io-Quelle</a></section>
+<section><h2>3. Live-Anzeige im Browser</h2><p>Beispielwerte aus dem Testwurf: Bull, 25, D15.</p>
+<img src="live-anzeige.png" alt="Entwurf der Live-Anzeige mit Scheibe, Trefferliste und drei Kamerabildern"><a href="live-anzeige.drawio">draw.io-Quelle</a></section>
+<section><h2>4. Struktur</h2><p>Pfeile zeigen den Datenfluss. Gespeicherte Bilder ersetzen im Test die Kameras.</p>
+<img src="struktur.png" alt="Datenfluss von cameras über vision und domain zu web"><a href="struktur.drawio">draw.io-Quelle</a></section>
+<section><h2>5. Entscheidungen</h2><table>
+<tr><th>Umfang Version 1</th><td>Erkennung und Live-Anzeige im Browser: Feld, Punkte, Summe, Kamerabilder</td></tr>
+<tr><th>Nicht geplant</th><td>Spielregeln, Spielerverwaltung, Schnittstelle zu anderer Software</td></tr>
+<tr><th>Technologie</th><td>Python, OpenCV, FastAPI, schlichtes HTML/JS; keine trainierten Modelle</td></tr>
+<tr><th>Kalibrierung</th><td>Pro Kamera 4 Klicks am äußeren Rand des Triple-Rings (Drähte 20/1, 6/10, 3/19, 11/14), dann automatische Feinanpassung</td></tr>
+<tr><th>Kamera-Zuordnung</th><td>Einmal per Vorschaubild wählen, beim Start mit Referenzbildern abgleichen</td></tr>
+<tr><th>Kamera verrutscht</th><td>Erkennen, warnen, neu kalibrieren lassen</td></tr>
+<tr><th>Ende einer Aufnahme</th><td>Automatisch, wenn alle Darts gezogen sind, plus Knopf</td></tr>
+<tr><th>Abpraller, Fehler</th><td>Von Hand ergänzen oder korrigieren; Dart außerhalb der Wertung = 0</td></tr>
+<tr><th>Speicherung</th><td>Bilder und bestätigtes Ergebnis lokal, als Testdaten</td></tr>
+<tr><th>Abnahme</th><td>Mindestens 95 % richtige Felder bei 100 Testwürfen, Ergebnis unter 1 s</td></tr>
+<tr><th>Auslieferung</th><td>Start per Befehl auf Mac und Windows, .exe später</td></tr>
+<tr><th>Windows-Test</th><td>Rechner erst später verfügbar; Kamerazugriff dort bis dahin ungeprüft</td></tr>
+<tr><th>Licht</th><td>Raum- und Tageslicht, später evtl. LED-Ring; Testwürfe bei verschiedenem Licht</td></tr>
+</table></section>
+</body></html>
