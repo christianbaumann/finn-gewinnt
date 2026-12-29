@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from finn_gewinnt.domain.board import BoardPoint
-from tools.synth.dart_mesh import FLIGHT_OUTLINES, build_parts, mitsuba_shapes
+from tools.synth.dart_mesh import FLIGHT_OUTLINES, SEGMENTS, build_parts, mitsuba_shapes
 from tools.synth.model import (
     FLIGHT_PATTERNS,
     FLIGHT_SHAPES,
@@ -55,6 +55,24 @@ def test_four_flights_and_colors_of_the_spec():
     assert parts["barrel_0"].color == OTHER.barrel_color
     assert parts["flight_0"].color == OTHER.flight_color
     assert parts["flight_0"].texture is None
+
+
+@pytest.mark.parametrize("spec", [REFERENCE_DART, replace(OTHER, tip_length=20, barrel_length=52)])
+def test_tip_barrel_and_shaft_join_at_the_spec_lengths(spec):
+    tip, barrel, shaft = (vertices(spec, name)[:, 2] for name in ("tip", "barrel", "shaft"))
+    barrel_end = spec.tip_length + spec.barrel_length
+
+    assert (tip.min(), tip.max()) == pytest.approx((0, spec.tip_length))
+    assert (barrel.min(), barrel.max()) == pytest.approx((spec.tip_length, barrel_end))
+    assert shaft.min() == pytest.approx(barrel_end)
+
+
+def test_barrel_grooves_take_the_ring_color():
+    parts = [p for p in build_parts(REFERENCE_DART) if p.name.startswith("barrel")]
+    grooves = [p for p in parts if p.color == REFERENCE_DART.barrel_ring_color]
+
+    assert len(grooves) == REFERENCE_DART.barrel_rings
+    assert all(radius(p.vertices[SEGMENTS:-SEGMENTS]) < radius(p.vertices) for p in grooves)
 
 
 def test_every_shape_and_pattern_builds():
@@ -132,6 +150,35 @@ def test_mitsuba_renders_specs_differently(mi):
 
     assert (reference[..., 3] > 0.5).sum() > 200
     assert np.abs(reference - other).max() > 0.2
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"shaft_color": "#c8202a"},
+        {"barrel_ring_color": "#1f62c9"},
+        {"flight_pattern": "plain"},
+        {"flight_pattern_color": "#f4f4f4"},
+    ],
+    ids=lambda change: next(iter(change)),
+)
+def test_colors_and_pattern_alone_show_in_the_render(mi, change):
+    changed = replace(REFERENCE_DART, **change)
+
+    assert np.abs(render(mi, REFERENCE_DART) - render(mi, changed)).max() > 0.1
+
+
+def test_placement_reaches_the_meshes(mi):
+    placement = place(tilt=30, lean=90)
+    shapes = mitsuba_shapes(REFERENCE_DART, placement)
+    points = np.concatenate([np.array(mi.traverse(s)["positions"]) for s in shapes.values()])
+    axis = np.array((0.5, 0, np.cos(np.radians(30))))
+    along = (points - (10, -20, 0)) @ axis
+    tip = np.array(mi.traverse(shapes["dart_tip"])["positions"])
+
+    assert tip[:SEGMENTS].mean(axis=0) == pytest.approx((10, -20, 0), abs=1e-3)
+    assert along.min() == pytest.approx(0, abs=0.1)
+    assert along.max() == pytest.approx(REFERENCE_DART.length, abs=1e-3)
 
 
 def test_several_darts_fit_into_one_scene(mi):
