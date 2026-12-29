@@ -1,14 +1,11 @@
 import argparse
-import json
 import sys
 from datetime import datetime
 from pathlib import Path
 
-import cv2
-
+from finn_gewinnt import storage
 from finn_gewinnt.cameras import live
-from finn_gewinnt.cameras.replay import META_FILE
-from finn_gewinnt.cameras.source import CameraError, FrameSet, RecordingError
+from finn_gewinnt.cameras.source import CameraError
 from finn_gewinnt.measure import CameraStats, summarize
 
 DEFAULT_SECONDS = 30.0
@@ -16,23 +13,7 @@ MIN_FPS = 25.0
 # Längere Lücken gelten als Abbruch
 MAX_GAP_MS = 1000.0
 DATA_DIR = Path("data")
-
-
-def save_frames(frames: FrameSet, folder: Path, label: str) -> None:
-    try:
-        folder.mkdir(parents=True, exist_ok=True)
-        meta_path = folder / META_FILE
-        meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
-        cameras = meta.setdefault("cameras", {})
-        for frame in frames.frames:
-            path = folder / f"{frame.camera}-{label}.png"
-            if not cv2.imwrite(str(path), frame.image):
-                raise RecordingError(f"{path} lässt sich nicht schreiben.")
-            height, width = frame.image.shape[:2]
-            cameras[frame.camera] = {"crop_offset": [0, 0], "original_size": [width, height]}
-        meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
-    except (OSError, ValueError) as error:
-        raise RecordingError(f"Speichern nach {folder} fehlgeschlagen: {error}") from error
+DEFAULT_PORT = 8000
 
 
 def _format_skew(skew_ms: float | None) -> str:
@@ -49,19 +30,23 @@ def format_stats(stats: list[CameraStats]) -> str:
     return "\n".join(lines)
 
 
-def _open(args: argparse.Namespace) -> live.LiveCameras:
-    return live.LiveCameras(live.select_cameras(live.list_cameras(), args.cameras))
+def _select(args: argparse.Namespace) -> list[live.CameraInfo]:
+    return live.select_cameras(live.list_cameras(), args.cameras)
+
+
+def _open(cameras: list[live.CameraInfo]) -> live.LiveCameras:
+    return live.LiveCameras([c.index for c in cameras])
 
 
 def _cameras(args: argparse.Namespace) -> int:
-    for camera in live.list_cameras():
+    for camera in sorted(live.list_cameras(), key=lambda c: c.unique_id):
         kind = "USB " if camera.is_usb else "    "
-        print(f"{camera.index:2}  {kind} {camera.name}  [{camera.unique_id}]")
+        print(f"{camera.unique_id:<38}  {kind} {camera.name}")
     return 0
 
 
 def _measure(args: argparse.Namespace) -> int:
-    with _open(args) as cameras:
+    with _open(_select(args)) as cameras:
         start, records = cameras.record(args.seconds)
     stats = summarize(records, start, args.seconds, live.FRAME_RATE)
     print(format_stats(stats))
@@ -73,9 +58,18 @@ def _measure(args: argparse.Namespace) -> int:
 
 def _snapshot(args: argparse.Namespace) -> int:
     folder = args.out or DATA_DIR / datetime.now().strftime("%Y%m%d-%H%M%S")
-    with _open(args) as cameras:
-        save_frames(cameras.read(), folder, args.label)
+    selected = _select(args)
+    ids = {f"cam{n}": c.unique_id for n, c in enumerate(selected, start=1)}
+    with _open(selected) as cameras:
+        storage.save_frames(cameras.read(), folder, args.label, ids)
     print(folder)
+    return 0
+
+
+def _web(args: argparse.Namespace) -> int:
+    from finn_gewinnt.web.server import serve
+
+    serve(args.port, args.data, args.replay)
     return 0
 
 
@@ -95,7 +89,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     selection = argparse.ArgumentParser(add_help=False)
     selection.add_argument(
-        "--cameras", type=int, nargs=live.CAMERA_COUNT, metavar="INDEX", help="statt USB-Kameras"
+        "--cameras", nargs=live.CAMERA_COUNT, metavar="ID", help="unique IDs statt USB-Kameras"
     )
 
     measure = commands.add_parser("measure", parents=[selection], help="Bildrate messen")
@@ -106,6 +100,12 @@ def build_parser() -> argparse.ArgumentParser:
     snapshot.add_argument("--label", default="empty", help="z. B. empty oder darts")
     snapshot.add_argument("--out", type=Path, help="Zielordner, Standard data/<Zeit>")
     snapshot.set_defaults(run=_snapshot)
+
+    web = commands.add_parser("web", help="Kalibrierung im Browser")
+    web.add_argument("--port", type=int, default=DEFAULT_PORT)
+    web.add_argument("--data", type=Path, default=DATA_DIR / "calibration", help="Ablage")
+    web.add_argument("--replay", type=Path, help="gespeicherte Bilder statt Kameras")
+    web.set_defaults(run=_web)
     return parser
 
 

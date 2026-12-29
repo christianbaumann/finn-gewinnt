@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>finn-gewinnt: Kalibrierung</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 1rem; max-width: 80rem; }
+    canvas { width: 100%; cursor: crosshair; display: block; }
+    .slots { display: flex; gap: 1rem; flex-wrap: wrap; }
+    .slots label { flex: 1 1 20rem; }
+    .slots select, .slots img { width: 100%; }
+    button[aria-pressed="true"] { font-weight: bold; }
+    #message { min-height: 1.5em; font-size: 1.2rem; }
+    #message.error { color: #b00020; }
+  </style>
+</head>
+<body>
+  <h1>Kalibrierung</h1>
+  <section>
+    <div class="slots" id="slots"></div>
+    <p><button id="capture">Bilder aufnehmen</button></p>
+  </section>
+  <p id="message" role="status"></p>
+  <section id="calibration" hidden>
+    <p id="tabs"></p>
+    <p>
+      <button id="reset">Neu klicken</button>
+      <button id="save" disabled>Speichern</button>
+    </p>
+    <canvas id="view" width="1280" height="720"></canvas>
+  </section>
+  <script src="app.js"></script>
+</body>
+</html>

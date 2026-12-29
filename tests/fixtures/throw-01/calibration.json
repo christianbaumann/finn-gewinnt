@@ -1,0 +1,29 @@
+{
+ "cam1": {"clicks": [[584.0, 612.0], [413.0, 381.0], [663.0, 282.0], [863.0, 440.0]], "crossings": [
+   {"ring": "T", "degrees": 9, "pixel": [578.9, 612.5]}, 
+   {"ring": "t", "degrees": 81, "pixel": [420.9, 428.3]}, 
+   {"ring": "d", "degrees": 45, "pixel": [306.3, 627.6]}, 
+   {"ring": "D", "degrees": 135, "pixel": [434.0, 262.0]}, 
+   {"ring": "T", "degrees": 171, "pixel": [606.3, 279.8]}, 
+   {"ring": "t", "degrees": 225, "pixel": [758.9, 322.2]}, 
+   {"ring": "d", "degrees": 279, "pixel": [984.6, 455.8]}, 
+   {"ring": "T", "degrees": 315, "pixel": [818.5, 548.0]}]}, 
+ "cam2": {"clicks": [[482.0, 325.0], [762.0, 308.0], [845.0, 537.0], [465.0, 552.0]], "crossings": [
+   {"ring": "T", "degrees": 9, "pixel": [490.1, 321.4]}, 
+   {"ring": "t", "degrees": 81, "pixel": [703.3, 303.4]}, 
+   {"ring": "d", "degrees": 45, "pixel": [578.7, 240.4]}, 
+   {"ring": "D", "degrees": 135, "pixel": [963.1, 365.4]}, 
+   {"ring": "T", "degrees": 171, "pixel": [869.2, 484.2]}, 
+   {"ring": "t", "degrees": 225, "pixel": [701.8, 591.7]}, 
+   {"ring": "d", "degrees": 279, "pixel": [345.0, 656.0]}, 
+   {"ring": "T", "degrees": 315, "pixel": [408.8, 448.3]}, 
+   {"ring": "t", "degrees": 297, "pixel": [446.5, 495.1]}]}, 
+ "cam3": {"clicks": [[780.0, 372.0], [688.0, 600.0], [374.0, 478.0], [524.0, 301.0]], "crossings": [
+   {"ring": "T", "degrees": 9, "pixel": [781.4, 368.8]}, 
+   {"ring": "t", "degrees": 81, "pixel": [741.9, 555.2]}, 
+   {"ring": "d", "degrees": 45, "pixel": [944.3, 491.9]}, 
+   {"ring": "T", "degrees": 171, "pixel": [383.9, 534.4]}, 
+   {"ring": "t", "degrees": 225, "pixel": [402.2, 382.9]}, 
+   {"ring": "d", "degrees": 279, "pixel": [497.4, 251.1]}, 
+   {"ring": "T", "degrees": 315, "pixel": [636.1, 294.9]}, 
+   {"ring": "D", "degrees": 27, "pixel": [940.4, 411.6]}]}}

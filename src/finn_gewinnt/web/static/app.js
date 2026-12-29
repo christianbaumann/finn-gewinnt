@@ -1,0 +1,184 @@
+const CAMERA_COUNT = 3;
+const WIRES = ["20 und 1", "6 und 10", "3 und 19", "11 und 14"];
+
+const $ = (id) => document.getElementById(id);
+const canvas = $("view");
+const context = canvas.getContext("2d");
+// je Kamera: Bild, Klicks, Feldgrenzen, zuletzt geprüfter Punkt
+let cameras = {};
+let current = null;
+
+function say(text, isError = false) {
+  $("message").textContent = text;
+  $("message").className = isError ? "error" : "";
+}
+
+async function api(path, body) {
+  const options = body && {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  };
+  const response = await fetch(path, options);
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.detail ?? "Anfrage fehlgeschlagen.");
+  return data;
+}
+
+async function listCameras() {
+  const found = await api("/api/cameras");
+  const usb = found.filter((c) => c.usb);
+  for (let slot = 0; slot < CAMERA_COUNT; slot++) {
+    const label = document.createElement("label");
+    label.textContent = `cam${slot + 1}`;
+    const select = document.createElement("select");
+    for (const camera of found) {
+      select.add(new Option(`${camera.name} [${camera.id}]`, camera.id));
+    }
+    if (usb[slot]) select.value = usb[slot].id;
+    const preview = document.createElement("img");
+    preview.alt = `Vorschau cam${slot + 1}`;
+    const show = () => (preview.src = `/api/preview.jpg?id=${encodeURIComponent(select.value)}`);
+    select.addEventListener("change", show);
+    preview.addEventListener("error", async () => {
+      const data = await fetch(preview.src).then((r) => r.json()).catch(() => ({}));
+      say(`Keine Vorschau für cam${slot + 1}. ${data.detail ?? ""}`, true);
+    });
+    label.append(select, preview);
+    $("slots").append(label);
+    show();
+  }
+}
+
+function prompt() {
+  const camera = cameras[current];
+  if (camera.outlines) {
+    say("Grenzen prüfen. Ein Klick ins Bild zeigt Feld und Punkte.");
+  } else {
+    const n = camera.clicks.length;
+    say(`Klick ${n + 1} von ${WIRES.length}: äußerer Rand des Triple-Rings ` +
+        `am Draht zwischen ${WIRES[n]}.`);
+  }
+}
+
+function marker([x, y], text) {
+  context.beginPath();
+  context.arc(x, y, 6, 0, 2 * Math.PI);
+  context.stroke();
+  context.fillText(text, x + 10, y - 6);
+}
+
+function draw() {
+  const camera = cameras[current];
+  context.drawImage(camera.image, 0, 0);
+  context.font = "22px system-ui";
+  context.lineWidth = 1;
+  context.strokeStyle = context.fillStyle = "#ff0";
+  if (camera.outlines) {
+    for (const line of camera.outlines.lines) {
+      context.beginPath();
+      line.forEach(([x, y]) => context.lineTo(x, y));
+      context.stroke();
+    }
+    context.textAlign = "center";
+    for (const { text, position } of camera.outlines.labels) {
+      context.fillText(text, ...position);
+    }
+    context.textAlign = "start";
+  }
+  context.strokeStyle = context.fillStyle = "#f0f";
+  context.lineWidth = 2;
+  if (!camera.outlines) camera.clicks.forEach((point, i) => marker(point, i + 1));
+  if (camera.probe) marker(camera.probe.point, camera.probe.text);
+}
+
+function select(name) {
+  current = name;
+  for (const button of $("tabs").children) {
+    button.setAttribute("aria-pressed", button.dataset.camera === name);
+    button.textContent = button.dataset.camera + (cameras[button.dataset.camera].outlines ? " ✓" : "");
+  }
+  $("save").disabled = !Object.values(cameras).every((c) => c.outlines);
+  draw();
+  prompt();
+}
+
+function reset() {
+  Object.assign(cameras[current], { clicks: [], outlines: null, probe: null });
+  select(current);
+}
+
+// Während der Anpassung darf sich das Bild nicht ändern
+function setBusy(busy) {
+  $("capture").disabled = $("reset").disabled = busy;
+}
+
+async function capture() {
+  say("Nehme auf ...");
+  const ids = [...document.querySelectorAll("#slots select")].map((s) => s.value);
+  const { cameras: names } = await api("/api/capture", { ids });
+  cameras = {};
+  $("tabs").replaceChildren();
+  for (const name of names) {
+    const image = new Image();
+    image.src = `/api/frames/${name}.jpg?t=${Date.now()}`;
+    await image.decode();
+    cameras[name] = { image, clicks: [], outlines: null, probe: null };
+    const button = document.createElement("button");
+    button.dataset.camera = name;
+    button.addEventListener("click", () => select(name));
+    $("tabs").append(button);
+  }
+  $("calibration").hidden = false;
+  select(names[0]);
+}
+
+async function click(event) {
+  const box = canvas.getBoundingClientRect();
+  const point = [
+    ((event.clientX - box.left) * canvas.width) / box.width,
+    ((event.clientY - box.top) * canvas.height) / box.height,
+  ];
+  const name = current;
+  const camera = cameras[name];
+  if (camera.outlines) {
+    const score = await api(`/api/score/${name}`, { point });
+    camera.probe = { point, text: score.label };
+    draw();
+    say(`${score.label}: ${score.points} Punkte`);
+    return;
+  }
+  if (camera.clicks.length >= WIRES.length) return;
+  camera.clicks.push(point);
+  draw();
+  if (camera.clicks.length < WIRES.length) {
+    prompt();
+    return;
+  }
+  say("Passe an die Drähte an ...");
+  setBusy(true);
+  try {
+    camera.outlines = await api(`/api/calibrate/${name}`, { points: camera.clicks });
+  } catch (error) {
+    camera.clicks = [];
+    if (name === current) draw();
+    say(error.message, true);
+    return;
+  } finally {
+    setBusy(false);
+  }
+  select(current);
+}
+
+async function save() {
+  const { folder } = await api("/api/save", {});
+  say(`Gespeichert in ${folder}.`);
+}
+
+const guard = (action) => (event) => action(event).catch((e) => say(e.message, true));
+
+$("capture").addEventListener("click", guard(capture));
+canvas.addEventListener("click", guard(click));
+$("reset").addEventListener("click", reset);
+$("save").addEventListener("click", guard(save));
+guard(listCameras)();

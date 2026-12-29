@@ -53,23 +53,30 @@ def list_cameras() -> list[CameraInfo]:
 
 
 def select_cameras(
-    cameras: Sequence[CameraInfo], indices: Sequence[int] | None = None
-) -> list[int]:
-    """Ohne Vorgabe die USB-Kameras, damit Laptop- und Handykamera außen vor bleiben."""
-    if indices is None:
-        indices = [c.index for c in cameras if c.is_usb]
-        if len(indices) != CAMERA_COUNT:
+    cameras: Sequence[CameraInfo], unique_ids: Sequence[str] | None = None
+) -> list[CameraInfo]:
+    """Kameras zu den unique IDs, ohne Vorgabe die USB-Kameras nach ID sortiert.
+
+    Der Index gilt nur bis zum nächsten Umstecken und wird daher nie vorgegeben.
+    """
+    if unique_ids is None:
+        usb = [c for c in cameras if c.is_usb]
+        if len(usb) != CAMERA_COUNT:
             raise CameraMissingError(
-                f"{len(indices)} USB-Kameras gefunden, {CAMERA_COUNT} erwartet. "
+                f"{len(usb)} USB-Kameras gefunden, {CAMERA_COUNT} erwartet. "
                 "USB-Verbindung prüfen oder mit --cameras wählen (siehe 'finn-gewinnt cameras')."
             )
-        return sorted(indices)
-    if len(set(indices)) != CAMERA_COUNT:
-        raise CameraMissingError(f"--cameras braucht {CAMERA_COUNT} verschiedene Indizes.")
-    missing = sorted(set(indices) - {c.index for c in cameras})
-    if missing:
-        raise CameraMissingError(f"Keine Kamera mit Index {', '.join(map(str, missing))}.")
-    return list(indices)
+        return sorted(usb, key=lambda c: c.unique_id)
+    if len(set(unique_ids)) != CAMERA_COUNT:
+        raise CameraMissingError(f"Es braucht {CAMERA_COUNT} verschiedene Kameras.")
+    return [find_camera(cameras, unique_id) for unique_id in unique_ids]
+
+
+def find_camera(cameras: Sequence[CameraInfo], unique_id: str) -> CameraInfo:
+    for camera in cameras:
+        if camera.unique_id == unique_id:
+            return camera
+    raise CameraMissingError(f"Keine Kamera mit der ID {unique_id}. Siehe 'finn-gewinnt cameras'.")
 
 
 def open_capture(index: int) -> cv2.VideoCapture:

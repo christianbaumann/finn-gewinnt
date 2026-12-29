@@ -7,3 +7,5 @@ Einrichtung, Befehle, Tests: siehe [README.md](README.md).
 - Tests laufen ohne Kameras: `ReplaySource` mit `tests/fixtures/`, Fake-Capture für `LiveCameras`
 - Fehler für den Nutzer: Unterklassen von `CameraError`, die CLI gibt sie ohne Stacktrace aus
 - OpenCV meldet fehlende macOS-Freigabe nicht gesondert, daher steht der Hinweis in den Meldungen
+- Kameras immer über die unique ID ansprechen, nie den Index vorgeben oder speichern
+- Scheibenmaße meinen die Drahtmitte (gemessen), nicht die Normmaße; Änderungen gegen `tests/fixtures/throw-01/calibration.json` prüfen

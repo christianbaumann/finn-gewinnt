@@ -30,10 +30,19 @@ def camera(index, is_usb=True):
     return live.CameraInfo(index, "Kamera", str(index), is_usb)
 
 
-def test_selects_usb_cameras_only():
+def test_selects_usb_cameras_only_ordered_by_unique_id():
     cameras = [camera(3, is_usb=False), camera(2), camera(0), camera(1)]
 
-    assert live.select_cameras(cameras) == [0, 1, 2]
+    assert [c.unique_id for c in live.select_cameras(cameras)] == ["0", "1", "2"]
+
+
+def test_selection_follows_unique_id_when_index_changes():
+    cameras = [
+        live.CameraInfo(index, "Kamera", unique_id, True)
+        for index, unique_id in ((2, "a"), (0, "b"), (1, "c"))
+    ]
+
+    assert [c.index for c in live.select_cameras(cameras, ["c", "a", "b"])] == [1, 2, 0]
 
 
 def test_missing_usb_camera_is_reported():
@@ -41,10 +50,10 @@ def test_missing_usb_camera_is_reported():
         live.select_cameras([camera(0), camera(1), camera(2, is_usb=False)])
 
 
-@pytest.mark.parametrize("indices", [[0, 1, 7], [0, 0, 1]])
-def test_rejects_unusable_selection(indices):
+@pytest.mark.parametrize("unique_ids", [["0", "1", "7"], ["0", "0", "1"]])
+def test_rejects_unusable_selection(unique_ids):
     with pytest.raises(CameraMissingError):
-        live.select_cameras([camera(0), camera(1), camera(2)], indices)
+        live.select_cameras([camera(0), camera(1), camera(2)], unique_ids)
 
 
 def test_reads_one_frame_per_camera_and_records_timestamps():

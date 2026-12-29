@@ -6,15 +6,22 @@ readme = "README.md"
 requires-python = ">=3.11,<3.14"
 dependencies = [
     "cv2-enumerate-cameras>=1.1,<2",
+    "fastapi>=0.132,<1",
     "numpy>=2,<3",
     "opencv-python-headless>=4.10,<5",
+    "uvicorn>=0.32,<1",
 ]
 
 [project.scripts]
 finn-gewinnt = "finn_gewinnt.cli:main"
 
 [dependency-groups]
-dev = ["pytest>=8,<10", "ruff>=0.8,<1"]
+dev = [
+    "httpx>=0.27,<1",
+    "playwright>=1.49,<2",
+    "pytest>=8,<10",
+    "ruff>=0.8,<1",
+]
 
 [build-system]
 requires = ["hatchling"]

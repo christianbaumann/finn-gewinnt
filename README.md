@@ -1,6 +1,6 @@
 # finn-gewinnt
 
-Darterkennung für eine Steeldart-Scheibe mit 3 USB-Kameras, ohne KI. Stand: Aufnahme und Wiedergabe der Kamerabilder, noch keine Erkennung.
+Darterkennung für eine Steeldart-Scheibe mit 3 USB-Kameras, ohne KI. Stand: Aufnahme der Kamerabilder und Kalibrierung im Browser, noch keine Erkennung.
 
 Konzept: [docs/brainstorm/index.html](docs/brainstorm/index.html)
 
@@ -17,23 +17,37 @@ macOS fragt beim ersten Zugriff nach der Kamerafreigabe für das Terminal. Nacht
 ## Befehle
 
 ```sh
-uv run finn-gewinnt cameras                    # Kameras mit Index auflisten
+uv run finn-gewinnt cameras                    # Kameras mit unique ID auflisten
+uv run finn-gewinnt web                        # Kalibrierung auf http://127.0.0.1:8000
 uv run finn-gewinnt measure --seconds 30       # Bildrate, Aussetzer, Zeitversatz
 uv run finn-gewinnt snapshot --label empty     # Bildsatz nach data/<Zeit>/
 uv run finn-gewinnt snapshot --label darts --out data/<Zeit>
 ```
 
-`measure` und `snapshot` nehmen die USB-Kameras. Andere Auswahl: `--cameras 0 1 2`.
+`measure` und `snapshot` nehmen die USB-Kameras. Andere Auswahl: `--cameras ID ID ID`.
 
 `measure` endet mit Fehlercode, wenn eine Kamera unter 25 fps liefert oder länger als 1 s ausfällt.
 
-Die Namen `cam1` bis `cam3` folgen dem Index. Der Index kann wechseln, z. B. nach Umstecken. Zwischen `empty` und `darts` nichts umstecken, sonst passen die Paare nicht.
+Kameras werden nur über die unique ID angesprochen, da der Index wechseln kann. `cam1` bis `cam3` folgen den sortierten IDs oder der Reihenfolge von `--cameras`. Unter macOS hängt die ID der USB-Kameras am Anschluss: nach Umstecken an einen anderen Port neu kalibrieren.
 
-`data/` enthält Rohbilder und ist nicht in Git.
+`data/` enthält Bilder und Kalibrierung und ist nicht in Git.
+
+## Kalibrieren
+
+1. `uv run finn-gewinnt web` starten, die Scheibe muss leer sein.
+2. 3 Kameras wählen, "Bilder aufnehmen".
+3. Je Kamera am äußeren Rand des Triple-Rings die Drähte 20/1, 6/10, 3/19 und 11/14 anklicken.
+4. Grenzen und Zahlen prüfen, ein Klick ins Bild zeigt Feld und Punkte. Um eine gerade Zahl Felder gedrehte Klicks (z. B. Beginn bei 3/19) erkennt nur das Auge an den Zahlen.
+5. "Speichern" legt Kalibrierung und zugeschnittene Referenzbilder in `data/calibration/` ab.
+
+Ohne Kameras: `uv run finn-gewinnt web --replay tests/fixtures/throw-01`.
+
+Die Ringradien in `domain/board.py` sind an einer Winmau Blade 6 gemessen (Drahtmitte). Andere Scheiben vorher prüfen.
 
 ## Entwicklung
 
 ```sh
+uv run playwright install chromium   # einmalig, sonst wird der Browsertest übersprungen
 uv run pytest
 uv run ruff check
 uv run ruff format --check
