@@ -49,6 +49,8 @@ NORMAL_LEAN = (30.0, 20.0)  # Mittel und Streuung
 POINT_JITTER_MM = 2.0
 TILT_JITTER = 2.0
 LEAN_JITTER = 5.0
+# Bis WIRE_MM bleibt der Abstand zum Draht in Stufen dieser Breite erhalten
+WIRE_STEP_MM = 0.5
 
 # Neigung aus Achsen schätzen: ab diesem Winkel zwischen den Bedingungen und bis zu diesen Grenzen
 MIN_SINE = 0.25
@@ -397,17 +399,19 @@ def load_real(folders: Sequence[Path]) -> list[tuple[RealDart, ...]]:
     return turns
 
 
+def _wire_step(point: BoardPoint) -> int:
+    return int(min(boundary_distance(point), WIRE_MM) // WIRE_STEP_MM)
+
+
 def _jitter(rng: np.random.Generator, point: BoardPoint) -> BoardPoint:
-    """Gestreut, aber im selben Feld und so nah am Draht oder fern davon wie der echte Einstich.
+    """Gestreut, aber im selben Feld und bei gleicher Stufe des Abstands zum Draht.
 
     Echte Darts stecken selten am Draht, freies Streuen würde das verwischen.
     """
     for _ in range(ATTEMPTS):
         x, y = rng.normal((point.x, point.y), POINT_JITTER_MM)
         moved = BoardPoint(float(x), float(y))
-        if score_at(moved) == score_at(point) and (
-            (boundary_distance(moved) <= WIRE_MM) == (boundary_distance(point) <= WIRE_MM)
-        ):
+        if score_at(moved) == score_at(point) and _wire_step(moved) == _wire_step(point):
             return moved
     return point
 

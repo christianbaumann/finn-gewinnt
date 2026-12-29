@@ -9,7 +9,7 @@ import pytest
 
 from finn_gewinnt import storage
 from finn_gewinnt.cameras.replay import ReplaySource
-from finn_gewinnt.domain.board import BoardPoint, boundary_distance, score_at
+from finn_gewinnt.domain.board import BoardPoint, boundary_distance, polar, score_at
 from finn_gewinnt.domain.turn import Dart
 from finn_gewinnt.vision.calibration import Calibration
 from finn_gewinnt.vision.scene import Shot, recognize
@@ -217,6 +217,27 @@ def test_real_like_throws_stay_close_to_a_real_one():
     assert seen == {0, 1}
     assert plan_real(REAL, REFERENCE_DART, 1) == plan_real(REAL, REFERENCE_DART, 1)
     assert plan_real(REAL, REFERENCE_DART, 1) != plan_real(REAL, REFERENCE_DART, 2)
+
+
+def test_real_like_throws_keep_the_distance_to_the_wire():
+    # Außen am Triple-Ring von 20, 6 und 3, je 0,3 bis 1,8 mm vom Draht
+    real = [
+        tuple(RealDart(polar(107 + d, degrees), 25, 30) for degrees in (0, 90, 180))
+        for d in (0.3, 0.7, 1.2, 1.8)
+    ]
+
+    def step(point):
+        return int(boundary_distance(point) // 0.5)
+
+    moved = 0
+    for seed in range(100):
+        throw = plan_real(real, REFERENCE_DART, seed)
+        source = min(itertools.chain(*real), key=lambda dart: distance(dart, throw.placements[0]))
+        for placement in throw.placements:
+            assert step(placement.point) == step(source.point)
+            moved += distance(placement, source) > 0.1
+    # Gestreut wird trotzdem, etwa entlang des Drahts
+    assert moved > 250
 
 
 def pinhole(position):
