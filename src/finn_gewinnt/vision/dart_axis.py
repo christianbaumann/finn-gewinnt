@@ -13,10 +13,17 @@ SHADOW_MIN_FACTOR = 0.55
 SHADOW_MAX_FACTOR_SPREAD = 0.12
 # Schließt Lücken, wo Dart und Untergrund gleich aussehen
 CLOSE_PX = 7
-MIN_AREA_PX = 250
+MIN_PART_PX = 120
+MIN_DART_PX = 250
 MIN_LENGTH_PX = 40
-# Weitere Teile desselben Darts liegen so nah an der Achse
+# Barrel oder Schaft: deutlich länger als breit, gibt die Richtung des Darts vor
+MIN_ELONGATION = 3.0
+# Weitere Teile desselben Darts liegen so nah an der Achse (Flights bis zur halben Breite)
 JOIN_DISTANCE_PX = 12
+# Größte Lücke, wo der schwarze Schaft vor schwarzem Feld verschwindet
+MAX_GAP_PX = 150
+# Darts stecken im Wertungsbereich, weiter außen bewegt sich der Hintergrund
+TIP_RADIUS_MM = 186
 # Mehr veränderte Scheibenfläche ist kein Dart, sondern Licht oder etwas davor
 MAX_CHANGED_SHARE = 0.25
 SLICE_PX = 4
@@ -38,8 +45,8 @@ def _change_mask(before: np.ndarray, after: np.ndarray) -> np.ndarray:
     return cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((CLOSE_PX, CLOSE_PX), np.uint8))
 
 
-def _board_mask(calibration: Calibration) -> np.ndarray:
-    circle = [board.polar(board.BOARD_RADIUS, d) for d in range(0, 360, 5)]
+def _disc_mask(calibration: Calibration, radius: float) -> np.ndarray:
+    circle = [board.polar(radius, d) for d in range(0, 360, 5)]
     outline = calibration.project(np.array([(p.x, p.y) for p in circle]))
     width, height = calibration.size
     mask = np.zeros((height, width), np.uint8)
@@ -58,27 +65,48 @@ def _across(pixels: np.ndarray, center: np.ndarray, direction: np.ndarray) -> np
     return (pixels - center) @ np.array([-direction[1], direction[0]])
 
 
-def _dart_pixels(mask: np.ndarray, on_board: np.ndarray) -> np.ndarray | None:
-    """Größter Fleck auf der Scheibe samt den Teilen in seiner Verlängerung."""
+def _extent(pixels: np.ndarray, center: np.ndarray, direction: np.ndarray):
+    along = (pixels - center) @ direction
+    return along.min(), along.max()
+
+
+def _is_elongated(pixels: np.ndarray) -> bool:
+    start, end = _extent(pixels, *_principal_axis(pixels))
+    length = end - start
+    return length >= MIN_LENGTH_PX and length**2 >= MIN_ELONGATION * len(pixels)
+
+
+def _belongs(part: np.ndarray, spine: np.ndarray, center: np.ndarray, direction: np.ndarray):
+    """Liegt der Fleck in der Verlängerung des länglichen Stücks?"""
+    reach = max(JOIN_DISTANCE_PX, np.sqrt(len(part)) / 2)
+    if abs(np.median(_across(part, center, direction))) > reach:
+        return False
+    start, end = _extent(spine, center, direction)
+    low, high = _extent(part, center, direction)
+    return max(low - end, start - high) <= MAX_GAP_PX
+
+
+def _dart_pixels(mask: np.ndarray, target: np.ndarray) -> tuple[np.ndarray, np.ndarray] | None:
+    """Pixel des Darts und seine Richtung: größte Gruppe von Flecken, die ins Ziel reicht."""
     count, labels = cv2.connectedComponents(mask)
     parts = []
     for label in range(1, count):
         rows, cols = np.nonzero(labels == label)
-        if len(rows) >= MIN_AREA_PX:
-            parts.append((np.c_[cols, rows].astype(float), on_board[rows, cols].any()))
-    touching = [pixels for pixels, touches in parts if touches]
-    if not touching:
-        return None
-    main = max(touching, key=len)
-    center, direction = _principal_axis(main)
-    return np.vstack(
-        [
-            pixels
-            for pixels, _ in parts
-            if pixels is main
-            or abs(np.median(_across(pixels, center, direction))) <= JOIN_DISTANCE_PX
+        if len(rows) >= MIN_PART_PX:
+            parts.append((np.c_[cols, rows].astype(float), target[rows, cols].any()))
+    spines = [pixels for pixels, _ in parts if _is_elongated(pixels)]
+    groups = []
+    for spine in spines or [pixels for pixels, _ in parts]:
+        center, direction = _principal_axis(spine)
+        members = [
+            (pixels, hits)
+            for pixels, hits in parts
+            if pixels is spine or (spines and _belongs(pixels, spine, center, direction))
         ]
-    )
+        pixels = np.vstack([pixels for pixels, _ in members])
+        if len(pixels) >= MIN_DART_PX and any(hits for _, hits in members):
+            groups.append((pixels, direction))
+    return max(groups, key=lambda g: len(g[0]), default=None)
 
 
 def _slices(pixels: np.ndarray, center: np.ndarray, direction: np.ndarray):
@@ -99,13 +127,14 @@ def find_dart_axis(
     before: np.ndarray, after: np.ndarray, calibration: Calibration
 ) -> ImageLine | None:
     """Linie entlang der Dartachse, der zweite Punkt ist das sichtbare Spitzenende."""
-    changed, on_board = _change_mask(before, after), _board_mask(calibration)
-    if changed[on_board].mean() > MAX_CHANGED_SHARE:
+    changed = _change_mask(before, after)
+    if changed[_disc_mask(calibration, board.BOARD_RADIUS)].mean() > MAX_CHANGED_SHARE:
         return None
-    pixels = _dart_pixels(changed, on_board)
-    if pixels is None:
+    found = _dart_pixels(changed, _disc_mask(calibration, TIP_RADIUS_MM))
+    if found is None:
         return None
-    center, direction = _principal_axis(pixels)
+    pixels, direction = found
+    center = pixels.mean(axis=0)
     positions, centers, widths = _slices(pixels, center, direction)
     if np.ptp(positions) < MIN_LENGTH_PX:
         return None

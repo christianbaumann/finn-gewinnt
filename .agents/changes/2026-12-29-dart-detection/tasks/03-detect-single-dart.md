@@ -20,11 +20,11 @@ Aus gespeicherten Bildern vor und nach einem Einstich berechnet ein Befehl Feld,
 ## Work
 
 * [-] Mit dem Nutzer mindestens 10 Einzelwürfe als Bildpaare aufnehmen und zugeschnitten unter `tests/fixtures/` ablegen: Double-Ring, Bull, eng steckende Darts, verschiedenes Licht
-  **Note:** Offen, braucht Würfe an der Scheibe
+  **Note:** 9 gültige Würfe in `tests/fixtures/dart-*`, Aufnahme "eng steckend" (7-9) wird wiederholt
 * [x] `find_dart_axis` in `vision/dart_axis.py`: Differenzbild nur im Scheibenbereich, Schatten unterdrücken, Achse bestimmen
   **Note:** Bilder mit über 25 % veränderter Scheibenfläche (Lichtsprung) ergeben keine Achse
 * [x] `locate` in `vision/locate.py`: Linien schneiden, Ausreißer erkennen, fast parallele Linien abfangen
-  **Note:** Ergänzung zum Design: Aus 3 Linien allein ist die falsche nicht erkennbar. Der zweite Linienpunkt ist deshalb das sichtbare Spitzenende; bei Widerspruch zählt das Paar mit dem Schnitt nächst den Spitzen
+  **Note:** Ergänzung zum Design: Aus 3 Linien allein ist die falsche nicht erkennbar. Der zweite Linienpunkt ist deshalb das sichtbare Spitzenende; bei Widerspruch zählt das Paar mit dem Schnitt nächst den Spitzen. Fast parallele Linien zählen als knapp, wenn ihre Spitzenenden höchstens 4 mm auseinander liegen
 * [x] Sicherheit nach den Startwerten im Design bestimmen
 * [x] Befehl in `cli.py`, der ein Bildpaar auswertet und die Achsen als Kontrollbild ausgibt
   **Note:** `finn-gewinnt detect`

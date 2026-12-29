@@ -45,6 +45,13 @@ def test_hidden_tip_does_not_move_point():
     assert distance(hit.point, T20) < 0.01
 
 
+def test_nearly_parallel_lines_with_matching_tips_are_close():
+    hit = locate([line(T20, 0), line(BoardPoint(T20.x + 2, T20.y), 5)])
+
+    assert distance(hit.point, BoardPoint(T20.x + 1, T20.y)) < 0.01
+    assert (hit.cameras, hit.confidence) == (2, Confidence.CLOSE)
+
+
 def test_near_boundary_is_close():
     point = board.polar(board.TRIPLE_OUTER_RADIUS - 1, 0)
 
@@ -56,7 +63,7 @@ def test_near_boundary_is_close():
     [
         [],
         [line(T20, 0)],
-        [line(T20, 0), line(T20, 5)],
+        [line(T20, 0), line(BoardPoint(T20.x, T20.y - 20), 5)],
         [line(T20, 90), line(BoardPoint(T20.x, T20.y + 5), 270)],
         [line(BoardPoint(0, 400), 0), line(BoardPoint(0, 400), 90)],
     ],

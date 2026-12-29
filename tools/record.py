@@ -85,25 +85,31 @@ def _folder(fixtures: Path, number: int) -> Path:
     return fixtures / f"dart-{number:02}"
 
 
-def _recorded(fixtures: Path) -> int:
-    number = 0
-    while (_folder(fixtures, number + 1) / "meta.json").exists():
-        number += 1
-    return number
+def _recorded(fixtures: Path, number: int) -> bool:
+    return (_folder(fixtures, number) / "meta.json").exists()
+
+
+def _images(frames: FrameSet) -> dict:
+    return {f.camera: f.image for f in frames.frames}
+
+
+def _axes(before: dict, after: dict, calibrations: dict) -> list:
+    """Dartachsen auf der Scheibe, je Kamera mit sichtbarem neuem Objekt eine."""
+    lines = []
+    for name, image in after.items():
+        calibration = calibrations[name][1]
+        axis = find_dart_axis(before[name], image, calibration)
+        if axis:
+            lines.append(calibration.to_board(axis))
+    return lines
 
 
 def evaluate(folder: Path) -> tuple[str, str, Hit | None]:
     """Sollfeld, erkanntes Feld und Treffer eines gespeicherten Wurfs."""
     expected = json.loads((folder / "meta.json").read_text(encoding="utf-8"))["expected"]
-    calibrations = storage.load_calibrations(folder)
-    before = {f.camera: f.image for f in ReplaySource(folder, "before").read().frames}
-    lines = []
-    for frame in ReplaySource(folder, "after").read().frames:
-        calibration = calibrations[frame.camera][1]
-        axis = find_dart_axis(before[frame.camera], frame.image, calibration)
-        if axis:
-            lines.append(calibration.to_board(axis))
-    hit = locate(lines)
+    before = _images(ReplaySource(folder, "before").read())
+    after = _images(ReplaySource(folder, "after").read())
+    hit = locate(_axes(before, after, storage.load_calibrations(folder)))
     return expected, score_at(hit.point).label if hit else "unklar", hit
 
 
@@ -122,18 +128,18 @@ def record(
     plan: tuple[Turn, ...] = PLAN,
     ask: Callable[[str], str] = input,
     show: Callable[[str], None] = print,
+    empty: dict | None = None,
 ) -> None:
     ids = {name: unique_id for name, (unique_id, _) in calibrations.items()}
     matrices = {name: calibration for name, (_, calibration) in calibrations.items()}
     total = sum(len(turn.darts) for turn in plan)
-    done = _recorded(fixtures)
     first = 1
     for turn_number, turn in enumerate(plan, start=1):
         numbers = range(first, first + len(turn.darts))
         first = numbers.stop
-        if done >= numbers[-1]:
+        number = next((n for n in numbers if not _recorded(fixtures, n)), None)
+        if number is None:
             continue
-        number = max(done + 1, numbers.start)
         title = f"Aufnahme {turn_number} von {len(plan)}: {turn.title}"
         show("\n" + _color(title, BOLD))
         if number > numbers.start:
@@ -146,6 +152,16 @@ def record(
         if answer.strip().lower() == "q":
             return
         before = read()
+        # Vergessene Darts im Vorher-Bild machen die Aufnahme unbrauchbar
+        while empty and number == numbers.start:
+            if len(_axes(empty, _images(before), calibrations)) < 2:
+                break
+            answer = ask("  Scheibe sieht nicht leer aus. Darts ziehen, Enter (t = trotzdem): ")
+            if answer.strip().lower() == "q":
+                return
+            if answer.strip().lower() == "t":
+                break
+            before = read()
         history = []
         while True:
             finished = number == numbers.stop
@@ -176,6 +192,9 @@ def record(
                 show("  Nicht verstanden. Enter, Feld (20, D16, T19, 25, BULL, 0), z oder q.")
                 continue
             after = read()
+            if not text and not _axes(_images(before), _images(after), calibrations):
+                show("  Kein neuer Dart zu sehen, nichts gespeichert. Dart stecken, dann Enter.")
+                continue
             folder = _folder(fixtures, number)
             storage.save_frames(before, folder, "before", ids, matrices)
             storage.save_frames(after, folder, "after", ids, matrices)
@@ -187,7 +206,9 @@ def record(
             history.append(before)
             before = after
             number += 1
-    results = [evaluate(_folder(fixtures, n))[:2] for n in range(1, _recorded(fixtures) + 1)]
+    results = [
+        evaluate(_folder(fixtures, n))[:2] for n in range(1, total + 1) if _recorded(fixtures, n)
+    ]
     right = sum(expected == found for expected, found in results)
     show(_color(f"\nFertig: {right} von {len(results)} richtig erkannt.", BOLD))
 
@@ -207,7 +228,8 @@ def main() -> int:
         webbrowser.open(GUIDE.as_uri())
         print(INTRO)
         with live.LiveCameras([c.index for c in selected]) as cameras:
-            record(cameras.read, calibrations, FIXTURES)
+            empty = _images(ReplaySource(CALIBRATION, "empty").read())
+            record(cameras.read, calibrations, FIXTURES, empty=empty)
     except CameraError as error:
         print(f"Fehler: {error}", file=sys.stderr)
         return 1

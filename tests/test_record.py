@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import shutil
 import sys
 from pathlib import Path
 
@@ -23,7 +24,7 @@ def test_planned_aim_point_lies_in_named_field(aim):
     assert score_at(polar(aim.radius, aim.degrees)).label == aim.field
 
 
-def run(tmp_path, calibrations, frames, answers):
+def run(tmp_path, calibrations, frames, answers, plan=PLAN, reference=None):
     """Spielt die Eingaben ab und liefert die Ausgabe."""
     frame_sets = iter(FrameSet(tuple(Frame(n, i, 0.0) for n, i in f.items())) for f in frames)
     replies, output = iter(answers), []
@@ -31,9 +32,10 @@ def run(tmp_path, calibrations, frames, answers):
         lambda: next(frame_sets),
         {name: (name, c) for name, c in calibrations.items()},
         tmp_path,
-        PLAN,
-        lambda prompt: next(replies),
+        plan,
+        lambda prompt: output.append(prompt) or next(replies),
         output.append,
+        reference,
     )
     return "\n".join(output)
 
@@ -72,3 +74,30 @@ def test_last_throw_of_a_turn_can_be_repeated(images, only_d15, calibrations, tm
 
     assert "Wurf 2 verworfen" in output
     assert expected(tmp_path / "dart-02") == "25"
+
+
+def test_throw_without_new_dart_is_not_saved(images, calibrations, tmp_path):
+    output = run(tmp_path, calibrations, [images, images], ["", "", "q"])
+
+    assert "Kein neuer Dart zu sehen" in output
+    assert not (tmp_path / "dart-01").exists()
+
+
+def test_warns_if_board_is_not_empty(images, only_d15, calibrations, tmp_path):
+    output = run(tmp_path, calibrations, [only_d15, images], ["", "", "q"], reference=images)
+
+    assert "Scheibe sieht nicht leer aus" in output
+    assert "Wurf 1 von 2" in output
+
+
+def test_resume_fills_gap_and_keeps_later_throws(images, only_d15, calibrations, tmp_path):
+    later = record.Turn("Später", "Leer.", (record.Aim("D15", 165, 126),))
+    plan = (*PLAN, later)
+    run(tmp_path, calibrations, [images, only_d15, only_d15], ["", "", "0", "", "q"], plan)
+    (tmp_path / "dart-01").rename(tmp_path / "dart-03")
+    shutil.rmtree(tmp_path / "dart-02")
+
+    output = run(tmp_path, calibrations, [images, only_d15, only_d15], ["", "", "0", ""], plan)
+
+    assert "Fertig: 2 von 3" in output or "Fertig: 3 von 3" in output
+    assert [expected(tmp_path / f"dart-{n:02}") for n in (1, 2, 3)] == ["D15", "0", "D15"]

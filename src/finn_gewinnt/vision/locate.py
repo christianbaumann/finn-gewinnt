@@ -16,6 +16,8 @@ MIN_LINES = 2
 MIN_ANGLE_DEGREES = 15.0
 # Weiter entfernte Linien gelten als falsch
 MAX_LINE_DISTANCE_MM = 6.0
+# Fast parallele Linien zählen nur, wenn ihre Spitzenenden so nah beisammen liegen
+MAX_TIP_GAP_MM = 4.0
 # Näher an der Feldgrenze ist ein Treffer höchstens knapp
 MIN_BOUNDARY_MM = 2.0
 SURE_CAMERAS = 3
@@ -62,6 +64,17 @@ def _intersect(lines: list[_Line]) -> np.ndarray | None:
     return np.linalg.lstsq(normals, offsets, rcond=None)[0]
 
 
+def _estimate(lines: list[_Line]) -> np.ndarray | None:
+    """Schnittpunkt, bei fast parallelem Paar die Mitte übereinstimmender Spitzenenden."""
+    point = _intersect(lines)
+    if point is not None or len(lines) != MIN_LINES:
+        return point
+    first, second = lines
+    if np.linalg.norm(first.tip - second.tip) > MAX_TIP_GAP_MM:
+        return None
+    return (first.tip + second.tip) / 2
+
+
 def _on_board(point: np.ndarray | None) -> bool:
     return point is not None and np.linalg.norm(point) <= board.BOARD_RADIUS
 
@@ -75,7 +88,7 @@ def locate(lines: list[BoardLine]) -> Hit | None:
     for size in range(len(candidates), MIN_LINES - 1, -1):
         found = []
         for subset in combinations(candidates, size):
-            point = _intersect(list(subset))
+            point = _estimate(list(subset))
             if _on_board(point) and (
                 size == MIN_LINES
                 or max(line.distance(point) for line in subset) <= MAX_LINE_DISTANCE_MM
