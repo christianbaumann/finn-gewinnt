@@ -1,5 +1,5 @@
 ---
-datetime: 2026-12-29T10:49:01+01:00
+datetime: 2026-12-29T15:45:23+01:00
 author: Christian Baumann
 tags: [darts, computer-vision, opencv, calibration, live-view]
 ---
@@ -68,6 +68,24 @@ Entwurf mit Beispielwerten:
 ![Scheibe, Trefferliste und 3 Kamerabilder](../../../docs/brainstorm/live-anzeige.png)
 
 Zur Spalte "Sicherheit" siehe [Sicherheit eines Treffers](#sicherheit-eines-treffers).
+
+## Erste Messung
+
+2026-12-29: 175 von 191 Würfen richtig (91,6 %), höchstens 0,50 s. Details in der [README](../../../README.md#ergebnis-2026-12-29).
+
+| Kameras mit Dartachse | Falsch |
+|---|---|
+| 3 | 1 von 148 |
+| 2 oder keine | 15 von 43 |
+
+Die dritte Kamera fällt vor allem aus, weil nur Änderungen innerhalb der Scheibe zählen:
+
+```text
+heute:  Änderung in der Scheibe >= 250 px ?  -> nein: Kamera wird nicht ausgewertet
+                                             -> Bild auf die Scheibe gekürzt, Fehler nicht nachstellbar
+neu:    Änderung in einer Kamera meldet den Dart
+        -> alle nicht verrutschten Kameras werden ausgewertet, volles Bild gespeichert
+```
 
 ## Struktur
 
@@ -181,11 +199,35 @@ Startwerte, werden an den Testwürfen angepasst:
 - **Reason:** Genauigkeit wird messbar, Fehler sind ohne Kameras wiederholbar.
 - **Trade-offs:** Braucht Speicherplatz.
 
-### Gespeicherte Bilder zuschneiden
+### Alle nicht verrutschten Kameras auswerten
 
-- **Decision:** Bilder auf die Scheibe mit etwas Rand zuschneiden, den Versatz zum Originalbild mitspeichern.
-- **Reason:** Weniger Speicher, Personen im Hintergrund sind weitgehend heraus. Mit dem Versatz bleibt die Kalibrierung gültig.
-- **Trade-offs:** Erst nach der Kalibrierung möglich. Rohbilder von davor bleiben außerhalb von Git. Flights können abgeschnitten sein.
+- **Decision:** Ein neuer Dart wird wie bisher an der Änderung in der Scheibe erkannt, die Achse suchen dann alle nicht verrutschten Kameras. `Shot.changed` enthält diese Kameras, live und Wiedergabe nutzen dieselbe Liste.
+- **Reason:** Ein Dart kann in einer Kamera fast ganz außerhalb der Scheibe liegen. An den gespeicherten Würfen: 2 zusätzliche Treffer, kein verlorener.
+- **Trade-offs:** Alte Aufnahmen behalten ihre Liste und bleiben bei 175/191. Verworfen: `evaluate` nimmt immer alle Kameras, dann zählten verrutschte mit.
+
+### Aufnahmen mit vollem Bild speichern
+
+- **Decision:** Aufnahmen speichern 1280x720. Der Zuschnitt um Scheibe und Dartpixel entfällt, Kalibrierbilder bleiben zugeschnitten.
+- **Reason:** Im Zuschnitt fehlen Darts von Kameras ohne Achse, Fehler lassen sich dann nicht nachstellen.
+- **Trade-offs:** Ca. 20 statt 16 MB je Aufnahme. Hintergrund samt Personen ist auf den Bildern, sie bleiben lokal und außerhalb von Git. Verworfen: größerer Rand, volles Bild nur ohne Achse.
+
+### Trefferquote mit `evaluate`
+
+- **Decision:** `evaluate` erkennt bestätigte Aufnahmen neu und vergleicht mit dem bestätigten Feld. `unklar` und übersehene Darts zählen als falsch. Ergänzte Abpraller und gelöschte Treffer zählen nicht; ein erkannter Treffer, der auf "Abpraller" gesetzt wird, zählt als falsch.
+- **Reason:** Ziel ist das richtige Feld ohne Korrektur, ein Abpraller ist nicht erkennbar.
+- **Trade-offs:** Nach dem Bestätigen geänderte, nicht erneut bestätigte Aufnahmen fehlen in der Quote, ihre Anzahl wird ausgegeben.
+
+### Gegenprobe mit neuen Würfen
+
+- **Decision:** Nach der Änderung ca. 30 neue Würfe nach `data/turns-check`, ab 95 % ohne weitere Änderung auf 100 auffüllen. Die bisherigen 191 dienen der Fehlersuche.
+- **Reason:** Die Quote muss für Würfe gelten, die nicht zum Nachbessern dienten.
+- **Trade-offs:** Reicht die Änderung nicht, müssen die Kameras anders stehen und neu kalibriert werden.
+
+### Lichtbedingungen nicht dokumentieren
+
+- **Decision:** Die Messung hält das Licht nicht fest.
+- **Reason:** Vom Nutzer so entschieden.
+- **Trade-offs:** Quoten verschiedener Messungen sind bei anderem Licht nicht vergleichbar.
 
 ### Start per Befehl
 

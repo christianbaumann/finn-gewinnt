@@ -176,3 +176,26 @@ def test_next_turn_with_hand_in_view(player):
     player.show(empty).show(throw(1, "after"))
 
     assert player.fields == ["D20"]
+
+
+def test_camera_without_change_inside_board_is_still_evaluated():
+    empty = throw(1, "before")
+    after = {**throw(1, "after"), "cam3": empty["cam3"]}
+
+    player = Player().show(empty).show(after)
+
+    assert player.events[0][1].shot.changed == ("cam1", "cam2", "cam3")
+
+
+def test_moved_camera_is_not_evaluated():
+    def shifted(images):
+        return {**images, "cam3": np.roll(images["cam3"], 10, axis=1)}
+
+    empty = throw(1, "before")
+    player = Player()
+    player.scene = Scene(calibrations(), empty)
+
+    player.show(shifted(empty)).show(shifted(throw(1, "after")))
+
+    assert player.scene.moved == {"cam3"}
+    assert player.events[0][1].shot.changed == ("cam1", "cam2")

@@ -2,6 +2,8 @@
 id: 07
 dependencies:
 - 05
+- 09
+- 10
 ---
 
 # Task 07: Genauigkeit messen
@@ -20,7 +22,7 @@ Ein Befehl wertet gespeicherte Würfe aus und zeigt, ob das Ziel von 95 % erreic
   **Note:** Befehl `evaluate` (`measure` ist die Bildratenmessung). Ergänzte Abpraller und gelöschte Treffer zählen nicht als Wurf, da nicht erkennbar bzw. kein Dart
 * [x] Fehler nach Status, Kamerazahl und Abstand zur Feldgrenze gruppieren
 * [-] Mit dem Nutzer 100 Testwürfe bei verschiedenem Tageslicht aufnehmen
-  **Note:** 191 Würfe bestätigt, Lichtbedingungen offen
+  **Note:** 191 Würfe bestätigt; Lichtbedingungen auf Wunsch des Nutzers nicht dokumentiert
 * [ ] Erkennung und Startwerte anhand der Fehler verbessern, danach mit neuen Würfen gegenprüfen
 * [ ] Ergebnis und Messbedingungen in `README.md` festhalten
 

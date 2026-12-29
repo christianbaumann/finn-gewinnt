@@ -52,7 +52,7 @@ class Shot:
 
     before: Images
     after: Images
-    changed: tuple[str, ...]  # Kameras mit Änderung, nur sie werden ausgewertet
+    changed: tuple[str, ...]  # ausgewertete, also alle nicht verrutschten Kameras
     boxes: Mapping[str, Box]  # erkannte Dartpixel
 
 
@@ -229,8 +229,8 @@ class Scene:
         before, self._reference = self._reference, images
         if removal:
             return None
-        changed = [name for name, count in counts.items() if count >= MIN_CHANGE_PX]
-        return self._new_dart(before, images, changed)
+        # Auch Kameras ohne Änderung in der Scheibe: dort kann der Dart darüber hinausragen
+        return self._new_dart(before, images, list(counts))
 
     def _follow(self, images: Images) -> None:
         """Nichts Neues: Vergleichsbild und leere Scheibe gehen mit dem Licht mit."""
