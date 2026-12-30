@@ -52,33 +52,37 @@ Nicht alles am Nachbau ist von der Erkennung unabhängig: Bei 315 unkorrigierten
 
 | | echt | nachgebaut | Grenze der Abweichung |
 |---|---|---|---|
-| 3 Kameras mit Dartachse | 273 (78,7 %) | 274 (79,0 %) | 10 Punkte |
-| Richtig | 333 (96,0 %) | 331 (95,4 %) | 3 Punkte |
-| davon unkorrigiert (315) | 312 | 306 | |
-| davon korrigiert (32) | 21 | 25 | |
+| 3 Kameras mit Dartachse | 273 (78,7 %) | 264 (76,1 %) | 10 Punkte |
+| Richtig | 333 (96,0 %) | 327 (94,2 %) | 3 Punkte |
+| davon unkorrigiert (315) | 312 | 305 | |
+| davon korrigiert (32) | 21 | 22 | |
 
 Belastbarkeit:
 
-- Nur 14 echte Fehler. Bis zur 3-Punkte-Grenze sind 8 Würfe Reserve.
-- Gepaartes 95-%-Intervall der Abweichung: -2,7 bis +1,5 Punkte, die Grenze liegt darin.
+- Nur 14 echte Fehler. Bis zur 3-Punkte-Grenze sind 4 Würfe Reserve.
+- Gepaartes 95-%-Intervall der Abweichung: -4,0 bis +0,5 Punkte, die Grenze liegt darin.
 - Darstellung und Anpassung wurden an denselben Würfen nachgebessert.
-- Nur 8 der 14 echten Fehler scheitern auch nachgebaut, 5 davon mit derselben Antwort. 8 Würfe scheitern nur nachgebaut, 6 nur echt.
+- Nur 9 der 14 echten Fehler scheitern auch nachgebaut, 2 davon mit derselben Antwort. 11 Würfe scheitern nur nachgebaut, 5 nur echt.
 - Der Einstich der unkorrigierten Würfe liegt manchmal um Zentimeter neben dem sichtbaren Dart, der Nachbau dann auch.
 - Einen zweiten Dart (glatte schwarze Flights) in einigen Aufnahmen baut der Referenzdart nicht nach.
 
 ### Aussehen
 
-Gemessen an 40 Darts, je Kamera und Teil (Flügel, Schaft, Barrel), echt gegen künstlich. Mittlerer Abstand der drei Teile vom echten Dart, vor und nach der Nachbesserung des Aussehens, Grauwerte und Lab-Farbe:
+Gemessen an 40 Darts, an denen eingestellt wurde, und an 40 anderen zur Kontrolle, beide mit gleichem Bild. Mittlerer Abstand von Flügel, Schaft und Barrel zum echten Dart, ursprünglicher Stand → jetzt (40 andere Darts, Grauwerte und Lab-Farbe):
 
 | | cam1 | cam2 | cam3 |
 |---|---|---|---|
-| Helligkeit, Median | 21 → 11 | 11 → 3 | 24 → 6 |
-| Helligkeit, helle Stellen (90. Perzentil) | 41 → 29 | 26 → 10 | 19 → 16 |
-| Helligkeit, dunkle Stellen (10. Perzentil) | 8 → 10 | 7 → 10 | 14 → 5 |
-| Farbe, blau/gelb | 3 → 2 | 5 → 1 | 5 → 2 |
-| Kantenbreite in px, echt / vorher / jetzt | 2,6 / 2,6 / 2,7 | 2,4 / 2,6 / 2,4 | 3,0 / 2,6 / 3,1 |
+| Helligkeit, dunkle Stellen (10. Perzentil) | 6 → 6 | 7 → 5 | 13 → 3 |
+| Helligkeit, Median | 22 → 10 | 12 → 3 | 23 → 7 |
+| Helligkeit, helle Stellen (90. Perzentil) | 49 → 41 | 27 → 13 | 17 → 12 |
+| Farbe, rot/grün | 1,4 → 1,9 | 3,9 → 0,8 | 2,6 → 0,8 |
+| Farbe, blau/gelb | 3,5 → 1,5 | 4,8 → 1,1 | 5,2 → 1,2 |
+| Feinstruktur | 1,8 → 1,7 | 2,4 → 2,7 | 3,0 → 3,2 |
+| Kantenbreite in px, echt / ursprünglich / jetzt | 2,6 / 2,6 / 2,6 | 2,4 / 2,6 / 2,4 | 2,9 / 2,7 / 3,1 |
 
-Die dunklen Stellen von cam1 und cam2 sind jetzt zu hell. Kantenbreite und Schwarzpunkt sind an diesem Aufbau gemessen, die Unschärfe ist je Kameraname festgelegt. Ob ein Mensch die Darts noch als künstlich erkennt, ist offen: Die Blindprobe steht aus.
+Schlechter als ursprünglich: rot/grün in cam1, Feinstruktur in cam2 und cam3. In cam1 bleiben die hellen Stellen deutlich zu dunkel. Farbsäume sind nicht nachgebildet: An den Kanten der echten Darts liegen die Farbkanäle deckungsgleich (unter 0,05 px).
+
+Schwarzpunkt und Unschärfe sind an diesem Aufbau gemessen, die Unschärfe hängt an den Namen `cam1` bis `cam3`. In der ersten Blindprobe ordnete ein unbeteiligter Prüfer alle 20 Ausschnitte richtig zu. Die zweite, nach der Nachbesserung, steht aus.
 
 ```sh
 uv run --group synth python -m tools.synth.rebuild data/turns data/turns-check data/turns-check2 --out <Ordner>
