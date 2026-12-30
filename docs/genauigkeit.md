@@ -287,4 +287,4 @@ Gemessen an denselben Sätzen wie oben (Startwert 1), Kontrollsatz nicht ausgewe
 - Alle 4 neu richtigen Würfe sind aus dem Referenzsatz.
 - Grenzwinkel 20 bis 23 Grad gibt dasselbe, 15 bis 19 einen Wurf weniger, 25 und 30 machen 1 und 2 künstliche Würfe neu falsch.
 - Echte Würfe mit leichtem Rauschen und `DIFF_THRESHOLD` 26, 28 und 30 (6 Versuche): kein Wurf ändert sein Feld zum Guten oder Schlechten.
-- `finn-gewinnt detect` übergibt keine Kameraorte, dort entfällt die Regel.
+- Ohne Rauschen mit `DIFF_THRESHOLD` 30 statt 28 wird ein echter Wurf durch die Regel falsch (turns-check 20261229-160407-010 Dart 1, T1 wird 1): Der Schnittpunkt des Paars liegt auf der Feldgrenze (0,02 mm). Bei 26 ändert die Regel nichts.
