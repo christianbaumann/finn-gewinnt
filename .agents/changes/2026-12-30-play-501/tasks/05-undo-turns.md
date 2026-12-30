@@ -1,6 +1,6 @@
 ---
 id: 05
-status: todo
+status: done
 dependencies:
 - 04
 ---
@@ -20,18 +20,24 @@ dependencies:
 
 ## Work
 
-* [ ] `POST /api/game/undo` über `Game.undo`, die zurückgeholte Aufnahme bekommt eine neue Nummer
-* [ ] Ablehnen, solange die laufende Aufnahme Darts enthält oder es keine vorige gibt
-* [ ] Bestätigen bei zurückgeholten Aufnahmen sperren. War die Aufnahme bestätigt, setzt eine Änderung ihr `verified` auf `false`
-* [ ] Knopf im Spielstand
-* [ ] `docs/bedienung.md`: falsche Aufnahme nachträglich korrigieren
+* [x] `POST /api/game/undo` über `Game.undo`, die zurückgeholte Aufnahme bekommt eine neue Nummer
+* [x] Ablehnen, solange die laufende Aufnahme Darts enthält oder es keine vorige gibt
+* [x] Bestätigen bei zurückgeholten Aufnahmen sperren. War die Aufnahme bestätigt, setzt eine Änderung ihr `verified` auf `false`
+* [x] Knopf im Spielstand
+* [x] `docs/bedienung.md`: falsche Aufnahme nachträglich korrigieren
 
 ## Verification
 
-* [ ] Zurückgeholte Darts lassen sich ändern, löschen und ergänzen, danach stimmt der Rest
-* [ ] Fiel der erste Dart heraus: Rückgängig, zwei weitere Darts werfen, alle drei zählen für denselben Spieler
-* [ ] Ein falsches Finish lässt sich nach Beginn des nächsten Legs zurücknehmen, der Anwurf stimmt danach
-* [ ] Mehrfaches Rückgängig führt bis zum Spielbeginn
-* [ ] Verspätete Klicks auf die alte Aufnahmenummer werden abgewiesen
-* [ ] `evaluate` zählt eine nachträglich geänderte, bestätigte Aufnahme nicht mehr mit
-* [ ] Alle Tests und der Linter laufen fehlerfrei
+* [x] Zurückgeholte Darts lassen sich ändern, löschen und ergänzen, danach stimmt der Rest
+* [x] Fiel der erste Dart heraus: Rückgängig, zwei weitere Darts werfen, alle drei zählen für denselben Spieler
+* [x] Ein falsches Finish lässt sich nach Beginn des nächsten Legs zurücknehmen, der Anwurf stimmt danach
+* [x] Mehrfaches Rückgängig führt bis zum Spielbeginn
+* [x] Verspätete Klicks auf die alte Aufnahmenummer werden abgewiesen
+* [x] `evaluate` zählt eine nachträglich geänderte, bestätigte Aufnahme nicht mehr mit
+* [x] Alle Tests und der Linter laufen fehlerfrei
+
+**Note:** Verifiziert über `tests/test_session.py`, `tests/test_storage.py`, `tests/test_game_storage.py`, `tests/test_browser.py`, Zweitprüfung. Commits `1eebe4c 4794eb7`. An der echten Scheibe nicht geprüft (Task 09).
+
+**Abweichung:** Gesperrt ist "Rückgängig" nur bei neuen Darts oder geänderter zurückgeholter Aufnahme, sonst wäre es nicht wiederholbar.
+
+**Offene Randfälle:** Klick während der Erkennung legt den Dart zur vorigen Aufnahme. Rückgängig nach Spielende plus "Beenden" speichert ohne die Finish-Aufnahme. Scheitert das Entwerten (500) und wird ohne weitere Änderung gewertet, bleibt `verified: true`.
