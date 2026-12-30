@@ -36,7 +36,7 @@
 - Spieler: `data/players.json`. Spiele: je eine Datei `data/games/<Zeit>.json` mit Einstellungen, allen Aufnahmen und dem Stand `läuft`, `fertig` oder `abgebrochen`.
 - Geschrieben wird nach jeder gewerteten Aufnahme. `data/` liegt in dem Ordner, aus dem `live` gestartet wird, `--data` und `--turns` ändern das nicht.
 - Beim Start setzt `live` das jüngste Spiel fort, wenn es noch läuft. Nur die Darts der offenen Aufnahme gehen verloren. Unlesbare Dateien meldet das Terminal und überspringt sie.
-- Lässt sich nicht speichern, steht das oben auf der Seite, das Spiel läuft weiter.
+- Lässt sich nicht speichern, steht das oben auf der Seite, das Spiel läuft weiter. Scheitert es bei "Beenden", setzt ein Neustart das Spiel fort: dann nochmals "Beenden".
 
 ### Korrigieren
 

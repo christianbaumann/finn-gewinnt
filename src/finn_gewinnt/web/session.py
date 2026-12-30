@@ -149,8 +149,8 @@ class LiveSession:
         """Jede Änderung am Spiel läuft hier durch und wird gespeichert."""
         previous, self._stored_game = self._stored_game, game
         if game:
-            if not previous:
-                self._game_name = f"{datetime.now():%Y%m%d-%H%M%S-%f}"
+            if not previous and self.store:
+                self._game_name = self.store.new_game_name()
             self._keep(game, Status.FINISHED if game.standing().over else Status.RUNNING)
         elif previous and not previous.standing().over:
             self._keep(previous, Status.ABORTED)
@@ -162,7 +162,8 @@ class LiveSession:
             self.store.save_game(self._game_name, game, status)
             self._storage_error = None
         except RecordingError as error:
-            # Das Spiel läuft weiter, die nächste Änderung schreibt wieder alles
+            # Weiterspielen: die nächste Änderung schreibt das ganze Spiel. Nach "Beenden"
+            # gibt es keine, dann bleibt die Datei auf "läuft" und ein Neustart setzt fort
             log.error("%s", error)
             self._storage_error = str(error)
 
