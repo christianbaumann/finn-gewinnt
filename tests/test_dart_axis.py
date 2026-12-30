@@ -10,6 +10,7 @@ from finn_gewinnt.vision.dart_axis import (
     _consensus,
     _shaft_points,
     _wide_ahead,
+    _with_fragments,
     _without_wide_areas,
     disc_mask,
     find_dart_axis,
@@ -306,6 +307,24 @@ def test_flights_without_shaft_pieces_keep_their_own_axis(name):
     tail, tip = np.array(find_dart_axis(before, after, calibration))
 
     assert (tail - tip) @ own / np.linalg.norm(tail - tip) > np.cos(np.radians(8))
+
+
+def _block(x: float, y: float, half: int) -> np.ndarray:
+    steps = np.arange(-half, half + 1)
+    return np.array([(x + i, y + j) for i in steps for j in steps], float)
+
+
+@pytest.mark.parametrize("degrees", [-20, 0, 20])
+def test_equally_good_directions_give_the_middle_one(degrees):
+    """Ein einzelnes Stück liegt in vielen Richtungen nah genug an der Geraden."""
+    calibration = recorded_calibrations()["cam1"]
+    blob = _block(640, 360, 25)
+    expected = -calibration.dart_direction(blob.mean(axis=0))
+    piece = _block(*(blob.mean(axis=0) + 100 * _rotated(expected, degrees)), 5)
+
+    _, direction = _with_fragments(blob, [blob, piece], calibration)
+
+    assert direction @ _rotated(expected, degrees) > np.cos(np.radians(2))
 
 
 @pytest.mark.parametrize(

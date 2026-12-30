@@ -159,7 +159,7 @@ def _with_fragments(
     """Fleck ohne länglichen Kern, etwa Flights: dazu die Stücke des Schafts davor.
 
     Ist der Schaft teils verdeckt, gibt die Richtung die Achse vor, in der die meisten Pixel
-    liegen.
+    liegen, bei Gleichstand die mittlere davon.
     """
     center = blob.mean(axis=0)
     expected = -calibration.dart_direction(center)
@@ -177,7 +177,9 @@ def _with_fragments(
             <= MAX_GAP_PX
         ]
         found.append((sum(len(part) for part in ahead), ahead, direction))
-    size, ahead, direction = max(found, key=lambda f: f[0])
+    most = max(f[0] for f in found)
+    ties = [f for f in found if f[0] == most]
+    size, ahead, direction = ties[len(ties) // 2]
     if not size:
         return blob, _principal_axis(blob)[1]
     return np.vstack([blob, *ahead]), direction
