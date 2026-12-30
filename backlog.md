@@ -20,13 +20,13 @@ Soll: Ein Lichtwechsel zählt nicht.
 
 ## Einziger Dart fällt heraus
 
-Ist: Fällt der erste Dart der Aufnahme wieder heraus, gilt die Scheibe als leergezogen und die nächste Aufnahme beginnt.
+Ist: Fällt der erste Dart der Aufnahme wieder heraus, gilt die Scheibe als leergezogen und die nächste Aufnahme beginnt. Nur im 501-Spiel holt "Rückgängig" sie zurück.
 
 Soll: Die Aufnahme läuft weiter.
 
 ## Beendete Aufnahme korrigieren
 
-Ist: Mit dem Ziehen der Darts ist die Aufnahme weg. Korrigieren und Bestätigen gehen nur davor.
+Ist: Mit dem Ziehen der Darts ist die Aufnahme weg. Korrigieren und Bestätigen gehen nur davor. Nur im 501-Spiel holt "Rückgängig" sie zum Korrigieren zurück, ohne Bestätigen.
 
 Soll: Die vorige Aufnahme bleibt bis zum nächsten Treffer änderbar.
 
@@ -54,12 +54,12 @@ Soll: Jeder ergänzte Treffer bekommt seine eigenen Bilder.
 
 ## Langzeitstatistik je Spieler
 
-Ist: Das geplante 501-Spiel zeigt Statistik nur je Spiel und speichert die Spiele.
+Ist: Das 501-Spiel zeigt Statistik nur je Spiel und speichert die Spiele.
 
 Soll: Auswertung je Spieler über alle gespeicherten Spiele, z. B. Average, höchstes Finish und Doppelquote im Verlauf.
 
 ## Ansagen mit der Stimme "Nicole"
 
-Ist: Die Ansagen sind mit der männlichen britischen KI-Stimme `bm_george` (Kokoro-82M) geplant.
+Ist: Die Ansagen spricht die männliche britische KI-Stimme `bm_george` (Kokoro-82M).
 
 Soll: Weibliche, hauchige Variante mit der Kokoro-Stimme `af_nicole` (amerikanisch). Zu prüfen: Verständlichkeit aus Wurfentfernung.

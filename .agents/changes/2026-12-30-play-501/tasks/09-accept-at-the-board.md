@@ -1,6 +1,6 @@
 ---
 id: 09
-status: todo
+status: blocked
 dependencies:
 - 03
 - 05
@@ -23,18 +23,24 @@ dependencies:
 
 ## Work
 
-* [ ] **Nutzer:** Aufnahmen nach der Sprechliste sprechen und in `data/ansagen/` ablegen
-* [ ] Schneiden, Vollständigkeit prüfen, stichprobenweise anhören
-* [ ] **Nutzer entscheidet vor dem Commit der MP3-Dateien:** Das Repo ist öffentlich, die Stimme bleibt in der Historie. Ohne Zustimmung nicht committen
+* [x] **Nutzer:** Aufnahmen nach der Sprechliste sprechen und in `data/ansagen/` ablegen
+* [x] Schneiden, Vollständigkeit prüfen, stichprobenweise anhören
+* [x] **Nutzer entscheidet vor dem Commit der MP3-Dateien:** Das Repo ist öffentlich, die Stimme bleibt in der Historie. Ohne Zustimmung nicht committen
 * [ ] **Nutzer:** ein Leg zu viert an der Scheibe spielen
 * [ ] Gefundene Fehler mit Test beheben, Rest in `backlog.md`
-* [ ] README (Spielen, Bild), Bedienung und `CLAUDE.md` (Aufbau, Hinweise) angleichen. Backlog-Punkte streichen, die "Rückgängig" erledigt
+* [x] README (Spielen, Bild), Bedienung und `CLAUDE.md` (Aufbau, Hinweise) angleichen. Backlog-Punkte streichen, die "Rückgängig" erledigt
 
 ## Verification
 
-* [ ] Alle 176 Dateien sind vorhanden und richtig benannt
+* [x] Alle 176 Dateien sind vorhanden und richtig benannt
 * [ ] Das Leg lief ohne Bedienung am Rechner, außer beim Korrigieren und Rückgängig
 * [ ] Spielstand aus Wurfentfernung lesbar, Ansagen verständlich
-* [ ] Der Name der Referenz-App kommt in Dateien und Commits nicht vor
-* [ ] Vom Nutzer nicht geprüfte Punkte stehen als offen da, nicht als erledigt
-* [ ] Alle Tests und der Linter laufen fehlerfrei
+* [x] Der Name der Referenz-App kommt in Dateien und Commits nicht vor
+* [x] Vom Nutzer nicht geprüfte Punkte stehen als offen da, nicht als erledigt
+* [x] Alle Tests und der Linter laufen fehlerfrei
+
+**Blockiert (wartet auf den Nutzer):** ein Leg zu viert an der Scheibe (Lesbarkeit, Verständlichkeit).
+
+**Note:** Erledigt ohne Nutzer: 176 MP3s vorhanden und richtig benannt (`data/ansagen/mp3/`), Doku angeglichen, Name der Referenz-App kommt nicht vor, Zweitprüfung mit Ende-zu-Ende-Lauf. Aufnahmen sind KI-Stimme, das Einsprechen entfällt. Backlog-Punkte bleiben, "Rückgängig" löst sie nur im Spiel.
+
+Nutzer (2026-12-30): 4, 6, 8, 80 sind ok, MP3s dürfen ins öffentliche Repo. Commit `8177fc6`.
