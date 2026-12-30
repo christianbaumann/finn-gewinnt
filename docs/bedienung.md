@@ -41,14 +41,14 @@
 
 ### Falsche Aufnahme nachträglich korrigieren
 
-1. Darts ziehen. Sind in der laufenden Aufnahme schon neue Darts erfasst, ist "Rückgängig" gesperrt.
+1. Darts ziehen. Sind in der laufenden Aufnahme schon neue Darts erfasst, ist "Rückgängig" gesperrt: die Darts mit "Treffer löschen" entfernen, oder, vor dem Spielende, sie werten und zweimal "Rückgängig" drücken (dann neu eingeben).
 2. "Rückgängig": der vorige Spieler ist wieder dran, seine Darts stehen in der Liste. Erneut drücken geht weiter zurück, auch über Leg-Grenzen, nach dem Spielende und bis zum Spielbeginn.
-3. Darts ändern, löschen oder ergänzen, wie unter "Korrigieren". Danach ist "Rückgängig" bis zur Wertung gesperrt.
+3. Darts ändern, löschen oder ergänzen, wie unter "Korrigieren". Danach ist "Rückgängig" bis zur Wertung gesperrt, solange Darts in der Liste stehen.
 4. "Nächste Aufnahme" drücken. Mit neu geworfenen Darts reicht auch das Ziehen.
 
 - Wer mehrere Aufnahmen zurückgeht, gibt die späteren neu ein.
 - Fiel der erste Dart heraus und das Spiel hat weitergeschaltet: "Rückgängig", die übrigen Darts werfen.
-- Zurückgeholte Aufnahmen lassen sich nicht bestätigen, die Bilder sind nicht mehr da. War die Aufnahme bestätigt, nimmt eine Änderung sie aus `evaluate`.
+- Zurückgeholte Aufnahmen lassen sich nicht bestätigen, die Bilder sind nicht mehr da. War die Aufnahme bestätigt, nimmt eine Änderung oder ein weiteres "Rückgängig" sie aus `evaluate`.
 
 ### Korrigieren
 

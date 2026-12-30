@@ -145,10 +145,9 @@ class LiveSession:
         self._turn = Turn()
         self.store = store
         running = store.load_running_game() if store else None
-        self._game_name, self._stored_game = running or ("", None)
-        self._storage_error: str | None = None
         # Bestätigte Aufnahmen des Spiels: Nummer der Aufnahme im Spiel und ihr Ordner
-        self._confirmed: dict[int, Path] = {}
+        self._game_name, self._stored_game, self._confirmed = running or ("", None, {})
+        self._storage_error: str | None = None
         self._record = _Record()
         self._images: dict[str, np.ndarray] = {}
         self._error: str | None = None
@@ -175,7 +174,7 @@ class LiveSession:
         if not self.store:
             return
         try:
-            self.store.save_game(self._game_name, game, status)
+            self.store.save_game(self._game_name, game, status, self._confirmed)
             self._storage_error = None
         except RecordingError as error:
             # Weiterspielen: die nächste Änderung schreibt das ganze Spiel. Nach "Beenden"
@@ -227,8 +226,8 @@ class LiveSession:
             self._game = None
             self._scene.next_turn()
             self._finish_turn()
-            self._game = game
             self._confirmed.clear()
+            self._game = game
 
     def end_game(self) -> None:
         with self._lock:
@@ -244,14 +243,19 @@ class LiveSession:
                     "Die laufende Aufnahme enthält Darts, sie gingen verloren. "
                     "Erst werten oder löschen."
                 )
-            self._game, darts = self._game.undo()
-            folder = self._confirmed.pop(len(self._game.turns), None)
+            # Die zurückgeholte Aufnahme fällt weg, was neu eingegeben wird, kann abweichen
+            if self._record.recalled and self._record.verified:
+                storage.revoke_turn(self._record.folder)
+            game, darts = self._game.undo()
+            folder = self._confirmed.pop(len(game.turns), None)
+            self._game = game  # speichert, daher erst nach dem Austragen
             self._turn = Turn(self._turn.number + 1, darts)
             self._record = _Record(
                 [_Capture() for _ in darts],
                 folder=folder,
                 verified=folder is not None,
-                recalled=True,
+                # Bei einer leeren, nie bestätigten Aufnahme fehlen keine Bilder
+                recalled=bool(darts) or folder is not None,
                 untouched=True,
             )
 

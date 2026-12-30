@@ -170,7 +170,9 @@ def revoke_turn(folder: Path) -> None:
     try:
         meta = json.loads(path.read_text(encoding="utf-8"))
         meta["verified"] = False
-        path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+        draft = path.with_name(f"{path.name}.tmp")
+        draft.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+        draft.replace(path)
     except (OSError, ValueError, TypeError) as error:
         raise RecordingError(f"Speichern nach {path} fehlgeschlagen: {error}") from error
 

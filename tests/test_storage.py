@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -116,3 +117,18 @@ def test_revoked_turn_keeps_its_images_and_results(tmp_path, images, only_d15, c
     assert {path: path.stat().st_mtime_ns for path in folder.glob("*.png")} == written
     with pytest.raises(RecordingError):
         storage.revoke_turn(tmp_path / "fehlt")
+
+
+def test_failed_revocation_keeps_the_old_meta(tmp_path, images, calibrations, monkeypatch):
+    folder = tmp_path / "turn"
+    storage.save_turn(folder, [], {n: n for n in images}, calibrations, True)
+    before = (folder / "meta.json").read_bytes()
+
+    def fail(*args):
+        raise OSError("Platte voll")
+
+    monkeypatch.setattr(Path, "replace", fail)
+
+    with pytest.raises(RecordingError, match="Platte voll"):
+        storage.revoke_turn(folder)
+    assert (folder / "meta.json").read_bytes() == before

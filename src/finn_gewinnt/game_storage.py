@@ -3,6 +3,7 @@
 import json
 import logging
 import threading
+from collections.abc import Mapping
 from datetime import datetime, timedelta
 from enum import Enum
 from pathlib import Path
@@ -80,17 +81,24 @@ class GameStorage:
             moment += timedelta(microseconds=1)
         return f"{moment:{NAME_FORMAT}}"
 
-    def save_game(self, name: str, game: Game, status: Status) -> None:
+    def save_game(
+        self,
+        name: str,
+        game: Game,
+        status: Status,
+        confirmed: Mapping[int, Path] | None = None,  # Nummer der Aufnahme und ihr Ordner
+    ) -> None:
         content = {
             "status": status.value,
             "players": game.players,
             "legs_to_win": game.legs_to_win,
             "play_on": game.play_on,
             "turns": [[_dart_entry(dart) for dart in darts] for darts in game.turns],
+            "confirmed": {str(turn): str(folder) for turn, folder in (confirmed or {}).items()},
         }
         _write(self._games / f"{name}.json", content)
 
-    def load_running_game(self) -> tuple[str, Game] | None:
+    def load_running_game(self) -> tuple[str, Game, dict[int, Path]] | None:
         """Das jüngste lesbare Spiel, wenn es noch läuft. Namen sind nach der Zeit sortiert."""
         for path in sorted(self._games.glob("*.json"), reverse=True):
             try:
@@ -102,10 +110,14 @@ class GameStorage:
                     bool(content["play_on"]),
                     tuple(tuple(map(_dart, darts)) for darts in content["turns"]),
                 )
+                # Ältere Dateien kennen keine bestätigten Aufnahmen
+                confirmed = {
+                    int(turn): Path(folder) for turn, folder in content.get("confirmed", {}).items()
+                }
             except (OSError, ValueError, LookupError, TypeError, AttributeError, GameError):
                 log.warning("%s ist kein lesbares Spiel und wird übersprungen.", path)
                 continue
-            return (path.stem, game) if status is Status.RUNNING else None
+            return (path.stem, game, confirmed) if status is Status.RUNNING else None
         return None
 
     def players(self) -> list[str]:
