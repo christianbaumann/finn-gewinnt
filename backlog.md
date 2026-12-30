@@ -57,3 +57,9 @@ Soll: Jeder ergänzte Treffer bekommt seine eigenen Bilder.
 Ist: Das geplante 501-Spiel zeigt Statistik nur je Spiel und speichert die Spiele.
 
 Soll: Auswertung je Spieler über alle gespeicherten Spiele, z. B. Average, höchstes Finish und Doppelquote im Verlauf.
+
+## Ansagen mit der Stimme "Nicole"
+
+Ist: Die Ansagen sind mit der männlichen britischen KI-Stimme `bm_george` (Kokoro-82M) geplant.
+
+Soll: Weibliche, hauchige Variante mit der Kokoro-Stimme `af_nicole` (amerikanisch). Zu prüfen: Verständlichkeit aus Wurfentfernung.
