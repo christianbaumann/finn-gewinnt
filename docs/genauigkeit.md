@@ -53,18 +53,32 @@ Nicht alles am Nachbau ist von der Erkennung unabhängig: Bei 315 unkorrigierten
 | | echt | nachgebaut | Grenze der Abweichung |
 |---|---|---|---|
 | 3 Kameras mit Dartachse | 273 (78,7 %) | 274 (79,0 %) | 10 Punkte |
-| Richtig | 333 (96,0 %) | 330 (95,1 %) | 3 Punkte |
-| davon unkorrigiert (315) | 312 | 307 | |
-| davon korrigiert (32) | 21 | 23 | |
+| Richtig | 333 (96,0 %) | 331 (95,4 %) | 3 Punkte |
+| davon unkorrigiert (315) | 312 | 306 | |
+| davon korrigiert (32) | 21 | 25 | |
 
 Belastbarkeit:
 
-- Nur 14 echte Fehler. Bis zur 3-Punkte-Grenze sind 7 Würfe Reserve.
-- Gepaartes 95-%-Intervall der Abweichung: -3,3 bis +1,6 Punkte, die Grenze liegt darin.
+- Nur 14 echte Fehler. Bis zur 3-Punkte-Grenze sind 8 Würfe Reserve.
+- Gepaartes 95-%-Intervall der Abweichung: -2,7 bis +1,5 Punkte, die Grenze liegt darin.
 - Darstellung und Anpassung wurden an denselben Würfen nachgebessert.
-- Nur 6 der 14 echten Fehler scheitern auch nachgebaut, 3 davon mit derselben Antwort. 11 Würfe scheitern nur nachgebaut, 8 nur echt.
+- Nur 8 der 14 echten Fehler scheitern auch nachgebaut, 5 davon mit derselben Antwort. 8 Würfe scheitern nur nachgebaut, 6 nur echt.
 - Der Einstich der unkorrigierten Würfe liegt manchmal um Zentimeter neben dem sichtbaren Dart, der Nachbau dann auch.
 - Einen zweiten Dart (glatte schwarze Flights) in einigen Aufnahmen baut der Referenzdart nicht nach.
+
+### Aussehen
+
+Gemessen an 40 Darts, je Kamera und Teil (Flügel, Schaft, Barrel), echt gegen künstlich. Mittlerer Abstand der drei Teile vom echten Dart, vor und nach der Nachbesserung des Aussehens, Grauwerte und Lab-Farbe:
+
+| | cam1 | cam2 | cam3 |
+|---|---|---|---|
+| Helligkeit, Median | 21 → 11 | 11 → 3 | 24 → 6 |
+| Helligkeit, helle Stellen (90. Perzentil) | 41 → 29 | 26 → 10 | 19 → 16 |
+| Helligkeit, dunkle Stellen (10. Perzentil) | 8 → 10 | 7 → 10 | 14 → 5 |
+| Farbe, blau/gelb | 3 → 2 | 5 → 1 | 5 → 2 |
+| Kantenbreite in px, echt / vorher / jetzt | 2,6 / 2,6 / 2,7 | 2,4 / 2,6 / 2,4 | 3,0 / 2,6 / 3,1 |
+
+Die dunklen Stellen von cam1 und cam2 sind jetzt zu hell. Kantenbreite und Schwarzpunkt sind an diesem Aufbau gemessen, die Unschärfe ist je Kameraname festgelegt. Ob ein Mensch die Darts noch als künstlich erkennt, ist offen: Die Blindprobe steht aus.
 
 ```sh
 uv run --group synth python -m tools.synth.rebuild data/turns data/turns-check data/turns-check2 --out <Ordner>
