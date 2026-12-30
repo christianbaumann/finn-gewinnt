@@ -94,6 +94,10 @@ def test_only_trait_fields_differ_from_the_reference_apart_from_barrel_length():
     }
     specs = variants(40, 1)
 
+    # Zierringe hat nur der Referenzdart
+    varied.add("barrel_accent_color")
+    assert {s.barrel_accent_color for s in specs} == {None}
+    assert not [p for p in build_parts(specs[0]) if p.name == "barrel_ring"]
     for field in fields(DartSpec):
         if field.name not in varied:
             assert {getattr(s, field.name) for s in specs} == {getattr(REFERENCE_DART, field.name)}

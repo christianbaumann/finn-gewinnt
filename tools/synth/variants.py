@@ -75,7 +75,8 @@ def variants(count: int, seed: int) -> list[DartSpec]:
         columns.append(min(shuffles, key=lambda column: _coupling(column, columns)))
     specs = []
     for picks in zip(*columns, strict=True):
-        changes = {"barrel_length": BARREL_LENGTH}
+        # Zierringe hat nur der Referenzdart
+        changes = {"barrel_length": BARREL_LENGTH, "barrel_accent_color": None}
         for values, pick in zip(TRAITS.values(), picks, strict=True):
             changes |= list(values.values())[pick]
         specs.append(replace(REFERENCE_DART, **changes))
