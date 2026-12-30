@@ -18,6 +18,7 @@ uv run pytest -k <Teil des Testnamens>
 - `domain/`: Scheibe und Wertung, ohne Kamera und Web
 - `storage.py` speichert Kalibrierung und Aufnahmen so, dass `ReplaySource` sie liest; `accuracy.py` wertet sie erneut aus
 - `web/app.py` (Kalibrierung) läuft allein (`web`) und in `live` zur Neukalibrierung einzelner Kameras; `web/server.py` verdrahtet
+- `tools/synth/`: künstliche Testwürfe, Rendern mit `uv run --group synth`, Befehle in [docs/bedienung.md](docs/bedienung.md#künstliche-testsätze); ohne die Gruppe werden die Rendertests übersprungen
 
 ## Hinweise
 

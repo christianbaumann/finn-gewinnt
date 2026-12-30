@@ -82,8 +82,98 @@ Gemessen an 40 Darts, an denen eingestellt wurde, und an 40 anderen zur Kontroll
 
 Schlechter als ursprünglich: rot/grün in cam1, Feinstruktur in cam2 und cam3. In cam1 bleiben die hellen Stellen deutlich zu dunkel. Farbsäume sind nicht nachgebildet: An den Kanten der echten Darts liegen die Farbkanäle deckungsgleich (unter 0,05 px).
 
-Schwarzpunkt und Unschärfe sind an diesem Aufbau gemessen, die Unschärfe hängt an den Namen `cam1` bis `cam3`. In der ersten Blindprobe ordnete ein unbeteiligter Prüfer alle 20 Ausschnitte richtig zu. Die zweite, nach der Nachbesserung, steht aus.
+Schwarzpunkt und Unschärfe sind an diesem Aufbau gemessen, die Unschärfe hängt an den Namen `cam1` bis `cam3`. In der ersten Blindprobe ordnete ein unbeteiligter Prüfer alle 20 Ausschnitte richtig zu. Nach der Nachbesserung erneut: zweimal 20 von 20, die Darts bleiben erkennbar (gleichmäßiges Adernmuster ohne Glanz, mattes Barrel, schärfer als die Umgebung).
 
 ```sh
 uv run --group synth python -m tools.synth.rebuild data/turns data/turns-check data/turns-check2 --out <Ordner>
 ```
+
+## Ausgangsquote künstlicher Testsätze (2026-12-30)
+
+Je Satz 120 schwierige und 40 wie echt verteilte Aufnahmen mit 3 Darts, Startwert 1, Erkennung unverändert. Klammern: 95-%-Intervall in Prozent (Wilson). Die 3 Darts einer Aufnahme hängen zusammen, die Intervalle sind daher eher zu eng. Die Quoten zeigen Schwachstellen, sie belegen nichts über das echte Spiel.
+
+| Teil | Referenz | Varianten |
+|---|---|---|
+| wie echt | 116/120 = 96,7 % (92-99) | 109/120 = 90,8 % (84-95) |
+| schwierig | 330/360 = 91,7 % (88-94) | 326/360 = 90,6 % (87-93) |
+
+Echt, gleicher Stand: 333/347 = 96,0 %.
+
+### Je Problemfall
+
+"Aufnahme": alle 3 Darts. "Fall-Darts": nur die, die den Fall ausmachen (eng: Dart 2 und 3; verdeckt: Dart 3; angestoßen: der stoßende Dart; sonst alle), gefiltert nach Dartnummer und `push` der neu geplanten Würfe.
+
+| Fall | Referenz, Aufnahme | Referenz, Fall-Darts | Varianten, Aufnahme | Varianten, Fall-Darts |
+|---|---|---|---|---|
+| eng | 49/60 = 81,7 % (70-89) | 29/40 = 72,5 % (57-84) | 54/60 = 90,0 % (80-95) | 35/40 = 87,5 % (74-95) |
+| verdeckt | 58/60 = 96,7 % (89-99) | 18/20 = 90,0 % (70-97) | 52/60 = 86,7 % (76-93) | 15/20 = 75,0 % (53-89) |
+| Rand | 57/60 = 95,0 % (86-98) | wie Aufnahme | 54/60 = 90,0 % (80-95) | wie Aufnahme |
+| Draht | 56/60 = 93,3 % (84-97) | wie Aufnahme | 58/60 = 96,7 % (89-99) | wie Aufnahme |
+| geneigt | 54/60 = 90,0 % (80-95) | wie Aufnahme | 58/60 = 96,7 % (89-99) | wie Aufnahme |
+| angestoßen | 56/60 = 93,3 % (84-97) | 17/20 = 85,0 % (64-95) | 50/60 = 83,3 % (72-91) | 12/20 = 60,0 % (39-78) |
+
+### Je Darteigenschaft (nur Varianten)
+
+| Eigenschaft | Wert | schwierig | wie echt |
+|---|---|---|---|
+| Flightfarbe | schwarz | 68/72 = 94,4 % (87-98) | 23/24 = 95,8 % (80-99) |
+| | weiß | 62/72 = 86,1 % (76-92) | 24/24 = 100 % (86-100) |
+| | rot | 67/72 = 93,1 % (85-97) | 21/24 = 87,5 % (69-96) |
+| | grün | 60/72 = 83,3 % (73-90) | 23/24 = 95,8 % (80-99) |
+| | bunt | 69/72 = 95,8 % (88-99) | 18/24 = 75,0 % (55-88) |
+| Flightgröße | schmal | 163/180 = 90,6 % (85-94) | 53/60 = 88,3 % (78-94) |
+| | groß | 163/180 = 90,6 % (85-94) | 56/60 = 93,3 % (84-97) |
+| Schaftlänge | kurz | 163/180 = 90,6 % (85-94) | 54/60 = 90,0 % (80-95) |
+| | lang | 163/180 = 90,6 % (85-94) | 55/60 = 91,7 % (82-96) |
+| Schaftfarbe | dunkel | 160/180 = 88,9 % (83-93) | 54/60 = 90,0 % (80-95) |
+| | hell | 166/180 = 92,2 % (87-95) | 55/60 = 91,7 % (82-96) |
+| Barreldicke | dünn | 158/180 = 87,8 % (82-92) | 55/60 = 91,7 % (82-96) |
+| | dick | 168/180 = 93,3 % (89-96) | 54/60 = 90,0 % (80-95) |
+| Barrelfarbe | dunkel | 170/180 = 94,4 % (90-97) | 56/60 = 93,3 % (84-97) |
+| | hell | 156/180 = 86,7 % (81-91) | 53/60 = 88,3 % (78-94) |
+
+Die Flightfarben widersprechen sich zwischen den Teilen, die Fallzahlen reichen dafür nicht. Helle Barrel schneiden in beiden Teilen schlechter ab.
+
+### Falsche Treffer mit Status "sicher"
+
+4 von 960, echt 0.
+
+| Aufnahme | Soll, erkannt | Ursache |
+|---|---|---|
+| referenz-schwierig 007 Dart 3 | D7, 7 | eine schiefe Achse im Mittel |
+| referenz-schwierig 016 Dart 2 | 8, 11 | eine schiefe Achse im Mittel |
+| referenz-schwierig 119 Dart 2 | 5, 20 | angestoßener Dart |
+| varianten-schwierig 055 Dart 1 | 0, D15 | eine schiefe Achse im Mittel |
+
+### Ursachen
+
+Alle 79 falschen Würfe angesehen, je einer Hauptursache zugeordnet. "Paar": Bei so vielen hätte der Schnitt zweier vorhandener Achsen das richtige Feld ergeben, ohne zu wissen, welches Paar.
+
+| Ursache | Zahl | Paar | echte 14 | Stelle |
+|---|---|---|---|---|
+| Schnitt nah am Draht, Einstich im Draht geplant (unter 0,5 mm) | 9 | 5 | 0 | Eigenheit der Planung |
+| Schnitt nah am Draht, sonst | 8 | 3 | 1 | Achsanpassung in `find_dart_axis` |
+| Eine schiefe oder fehlende Achse, `locate` mittelt oder verwirft falsch | 8 | 6 | 2 | `locate` |
+| Angestoßener Dart zählt zum neuen | 11 | 6 | 0 | `_without_stuck_darts`, `_dart_pixels` |
+| Flights statt Schaft (Blick längs auf den Dart) | 10 | 5 | 5 | `_dart_pixels`, `_toward_tip` |
+| Rand: Änderung erreicht die Scheibe kaum | 10 | 0 | 2 | Suchziele in `find_dart_axis` |
+| Steckende Darts decken den Schaft, Flights dominieren | 7 | 1 | 4 | `change_mask`, `_belongs` |
+| Änderung zerfällt (wenig Kontrast) | 7 | 0 | 0 | `change_mask`, `MIN_LENGTH_PX` |
+| Spitze in höchstens 1 Kamera sichtbar | 9 | 0 | 0 | nicht erkennbar |
+
+- Die Zuordnung der 14 echten Fehler ist unsicherer: Lage und Spitze sind dort unbekannt.
+- `scene.py` ist an keinem Fehler beteiligt, `evaluate` prüft seine Schwellwerte nicht.
+- Ohne Schatten neu gerendert wären 6 der 79 richtig. Ob echte Schatten ebenso stören, ist offen.
+- Ohne die 39 Darts mit Einstich im Draht: Referenz 92,4 % schwierig und 96,7 % wie echt, Varianten 92,3 % und 91,6 %.
+
+### Stand der Daten
+
+Vergleichsläufe liegen als `data/synth/baseline-*.json` (mit `report.py --compare`), die Sätze als `data/synth/<satz>-<teil>` (9,6 GB). Sie gelten für diese Quellen (SHA-256 der sortierten Dateiliste `find . -type f` je Ordner, gekürzt):
+
+| Ordner | Aufnahmen | Hash |
+|---|---|---|
+| `data/turns` | 65 | `0c819a6d01e74351` |
+| `data/turns-check` | 24 | `26961a469e5404af` |
+| `data/turns-check2` | 30 | `b5bcb0e7e1c5a7b4` |
+
+Neue Aufnahmen in `data/turns` ändern die wie echt verteilten Würfe: `live --turns <anderer Ordner>` nutzen oder den Vergleich an den vorhandenen Sätzen führen.

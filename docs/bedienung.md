@@ -59,6 +59,23 @@ uv run finn-gewinnt evaluate                   # Trefferquote der geprüften Auf
 - Kameras werden nur über die unique ID angesprochen, da der Index wechseln kann. `cam1` bis `cam3` folgen den sortierten IDs oder der Reihenfolge von `--cameras`. Die ID der USB-Kameras hängt am Anschluss, `live` erkennt die Kameras daher am Bild.
 - `detect` vergleicht `<Kamera>-empty.png` mit `<Kamera>-darts.png` (`--before`, `--after`), nennt Feld, Punkte und Sicherheit und legt die Achsen als Kontrollbilder in `data/detect/` ab. Die Kalibrierung kommt aus der `meta.json` des Ordners, sonst `--calibration data/calibration`; `snapshot` speichert sie nicht mit.
 
+## Künstliche Testsätze
+
+Brauchen die Gruppe `synth` (Mitsuba). Verfahren und Ergebnisse: [Genauigkeit](genauigkeit.md#ausgangsquote-künstlicher-testsätze-2026-12-30).
+
+```sh
+uv run --group synth python -m tools.synth.generate referenz schwierig \
+    --count 120 --seed 1 --out data/synth/referenz-schwierig
+uv run finn-gewinnt evaluate --turns data/synth/referenz-schwierig
+uv run python -m tools.synth.report data/synth/referenz-schwierig \
+    --compare data/synth/baseline-referenz-schwierig.json
+```
+
+- Sätze `referenz` und `varianten`, Teile `schwierig` (120, Vielfaches von 6) und `wie-echt` (40).
+- `--out` darf nicht bestehen, erst ein vollständiger Lauf legt ihn an.
+- `--empties` und `--real`: Quellordner unter `--data` (Vorgabe `data`), siehe `--help`.
+- `report --save <Datei>` hält einen Lauf für den späteren Vergleich fest.
+
 ## Testwürfe aufnehmen
 
 Nach dem Kalibrieren:
