@@ -41,7 +41,7 @@ Scheibe leeren, 3 Kameras wählen, "Bilder aufnehmen", je Kamera 4 Drahtkreuzung
 
 ## Spielen
 
-Werfen, Ergebnis prüfen, korrigieren, "Aufnahme bestätigen", Darts ziehen. Details: [Bedienung](docs/bedienung.md).
+Werfen, Ergebnis prüfen, korrigieren, "Aufnahme bestätigen", Darts ziehen. Für 501 mit 1 bis 4 Spielern vorher "501 spielen" aufklappen. Details: [Bedienung](docs/bedienung.md).
 
 ## Mehr
 

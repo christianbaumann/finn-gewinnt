@@ -296,3 +296,21 @@ def test_undo_without_a_turn_is_rejected():
 def test_rejects_invalid_settings(players, legs, play_on, error):
     with pytest.raises(error):
         Game(players, legs, play_on)
+
+
+@pytest.mark.parametrize(
+    ("turns", "lead"),
+    [((), 0), ((MAXIMUM,), -180), ((MAXIMUM, "T20"), 120)],
+)
+def test_lead_is_the_distance_to_the_best_opponent(turns, lead):
+    assert play(duo(), *turns).standing().lead == lead
+
+
+def test_lead_ignores_finished_players():
+    game = play(Game(("A", "B", "C"), 1, True), MAXIMUM, "", "", MAXIMUM, "", "", "T20 T19 D12")
+
+    assert game.standing().lead == 0
+
+
+def test_alone_there_is_no_lead():
+    assert solo(MAXIMUM).standing().lead is None

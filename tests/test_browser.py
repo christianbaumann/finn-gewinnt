@@ -152,6 +152,74 @@ def test_live_page_shows_darts_and_lost_connection(page, tmp_path):
     expect(page.locator("#connection")).to_contain_text("Keine Verbindung")
 
 
+class Board:
+    """Kameras, deren Bild der Test während des Laufs wechselt."""
+
+    def __init__(self, images):
+        self.images, self.clock = images, Clock()
+
+    def read(self):
+        time.sleep(0.01)
+        return next(self.clock.frames(self.images))
+
+
+def test_two_players_start_a_game_and_throw(page, tmp_path):
+    board = Board(throw(1, "before"))
+    ids = {name: name for name in calibrations()}
+    session = LiveSession(board, calibrations(), tmp_path / "turns", ids)
+    with serve(create_live_app(session)) as server_url:
+        session.start()
+        expect = sync_api.expect
+        page.goto(server_url)
+        expect(page.locator("#status")).to_contain_text("0/3 Darts")
+        expect(page.locator("#scoreboard")).to_be_hidden()
+
+        page.get_by_text("501 spielen").click()
+        for name in ("Ben", "Caro", "Anna", "Anna"):
+            page.fill("#name", name)
+            page.press("#name", "Enter")
+        page.click("#start")
+        expect(page.locator("#setup-notice")).to_contain_text("nur einmal")
+
+        page.get_by_role("button", name="Anna entfernen").last.click()
+        page.get_by_role("button", name="Caro entfernen").click()
+        page.get_by_role("button", name="Anna nach oben").click()
+        expect(page.locator("#names li span")).to_have_text(["Anna", "Ben"])
+        page.click("#start")
+
+        players = page.locator("#players li")
+        expect(players).to_have_count(2)
+        expect(page.locator("#setup")).to_be_hidden()
+        expect(players.first).to_have_class("thrower")
+        expect(players.first.locator(".rest")).to_have_text("501")
+        expect(page.locator("#legs")).to_have_text("Leg 1, Gewinn-Legs 1")
+        expect(page.locator("#lead")).to_have_text("Rückstand/Vorsprung: 0")
+
+        board.images = throw(1, "after")
+        expect(players.first.locator(".rest")).to_have_text("461")
+        expect(players.first).to_have_class("thrower")
+
+        board.images = throw(1, "before")
+        expect(players.nth(1)).to_have_class("thrower")
+        expect(players.first.locator(".rest")).to_have_text("461")
+        expect(players.first).to_contain_text("zuletzt 40")
+        expect(players.first).to_contain_text("Ø 40,0")
+        expect(page.locator("#lead")).to_have_text("Rückstand/Vorsprung: -40")
+
+        # Der zweite Klick eines Doppelklicks darf den Nächsten nicht mit 0 werten
+        page.click("#next")
+        expect(players.first).to_have_class("thrower")
+        page.locator("#next").dispatch_event("click", {"detail": 2})
+        page.wait_for_timeout(500)
+        expect(players.first).to_have_class("thrower")
+        expect(players.first).to_contain_text("zuletzt 40")
+
+        page.click("#end")
+        expect(page.locator("#scoreboard")).to_be_hidden()
+        expect(page.locator("#setup")).to_be_visible()
+        session.stop()
+
+
 def test_moved_camera_warning_leads_to_recalibration(page, tmp_path):
     images = throw(1, "before")
     references = dict(images)

@@ -13,6 +13,8 @@ import numpy as np
 from finn_gewinnt import storage
 from finn_gewinnt.cameras.source import CameraError, FrameSource
 from finn_gewinnt.domain.board import BoardPoint
+from finn_gewinnt.domain.checkout import suggest_checkout
+from finn_gewinnt.domain.game import Game
 from finn_gewinnt.domain.turn import (
     MAX_DARTS,
     Correction,
@@ -51,6 +53,36 @@ def _dart_state(dart: Dart) -> dict:
     }
 
 
+def _game_state(game: Game, darts: tuple[Dart, ...]) -> dict:
+    """Spielstand mit der laufenden Aufnahme als Vorschau."""
+    standing = game.standing(darts)
+    way = None
+    if not (standing.over or standing.bust or standing.finish):
+        rest = next(p.rest for p in standing.players if p.name == standing.thrower)
+        way = suggest_checkout(rest, MAX_DARTS - len(darts))
+    return {
+        "leg": standing.leg,
+        "legs_to_win": game.legs_to_win,
+        "thrower": standing.thrower,
+        "winner": standing.winner,
+        "over": standing.over,
+        "bust": standing.bust,
+        "finish": standing.finish,
+        "checkout": [score.label for score in way] if way else None,
+        "lead": None if standing.over else standing.lead,
+        "players": [
+            {
+                "name": player.name,
+                "rest": player.rest,
+                "legs": player.legs,
+                "average": player.average_game,
+                "last_turn": player.last_turn,
+            }
+            for player in standing.players
+        ],
+    }
+
+
 @dataclass
 class _Capture:
     shot: Shot | None = None
@@ -84,6 +116,7 @@ class LiveSession:
         self._scene = Scene(calibrations, references)
         self.cameras = sorted(calibrations)
         self._turn = Turn()
+        self._game: Game | None = None
         self._record = _Record()
         self._images: dict[str, np.ndarray] = {}
         self._error: str | None = None
@@ -127,7 +160,19 @@ class LiveSession:
     def next_turn(self) -> None:
         with self._lock:
             self._scene.next_turn()
+            self._finish_turn(count_empty=True)
+
+    def start_game(self, game: Game) -> None:
+        """Beginnt mit leerer Aufnahme, was schon steckt, zählt nicht."""
+        with self._lock:
+            self._game = None
+            self._scene.next_turn()
             self._finish_turn()
+            self._game = game
+
+    def end_game(self) -> None:
+        with self._lock:
+            self._game = None
 
     def add(self, turn: int, point: BoardPoint | None) -> None:
         """Treffer von Hand ergänzen, ohne Punkt ein Abpraller."""
@@ -198,8 +243,14 @@ class LiveSession:
         )
         self._record.verified = verified
 
-    def _finish_turn(self) -> None:
-        self._turn = self._turn.following()
+    def _finish_turn(self, count_empty: bool = False) -> None:
+        """Im Spiel wird die Aufnahme gewertet, eine leere nur mit `count_empty`."""
+        following = self._turn.following()
+        if self._game and (self._turn.darts or count_empty) and not self._game.standing().over:
+            self._game = self._game.finish_turn(self._turn.darts)
+            # Auch nach einer leeren Aufnahme: späte Klicks träfen sonst den Nächsten
+            following = Turn(self._turn.number + 1)
+        self._turn = following
         self._record = _Record()
 
     def snapshot(self) -> dict:
@@ -214,6 +265,7 @@ class LiveSession:
                 "phase": self._scene.phase.value,
                 "error": self._error,
                 "moved": sorted(self._scene.moved),
+                "game": _game_state(self._game, self._turn.darts) if self._game else None,
             }
 
     def image(self, name: str) -> np.ndarray | None:

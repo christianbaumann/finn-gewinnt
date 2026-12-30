@@ -16,6 +16,17 @@
 - Nach dem Ziehen beginnt die nächste Aufnahme von selbst, sonst "Nächste Aufnahme" drücken.
 - "unklar": Position nicht bestimmbar, der Dart zählt 0.
 
+### 501
+
+- "501 spielen" aufklappen, Namen eingeben (1 bis 4, "Hinzufügen" oder Enter), mit den Pfeilen in die Startreihenfolge bringen.
+- Gewinn-Legs wählen, "Spiel starten". "bis alle fertig sind" gibt es mit 1 Leg ab 3 Spielern: Fertige werden übersprungen, bis nur noch einer übrig ist.
+- Regeln: Double Out. Unter 0, Rest 1 oder Rest 0 ohne Double ist überworfen und zählt 0. Jedes neue Leg beginnt der nächste Spieler.
+- Gewertet wird erst beim Ziehen der Darts, dann ist der Nächste dran. Bis dahin ändert eine Korrektur auch Überworfen und Finish.
+- Ohne erkannten Dart bleibt der Spieler beim Ziehen dran. "Nächste Aufnahme" wertet dann 0, nach dem Ziehen also nicht noch einmal drücken.
+- Ergänzte Darts zählen wie erkannte.
+- Anzeige: Rest, gewonnene Legs, Average des Spiels (Punkte / Darts x 3), letzte Aufnahme, Checkout-Vorschlag und Abstand des Werfers zum besten Gegner.
+- "Beenden" verwirft das Spiel ohne Rückfrage. Es wird noch nicht gespeichert, ein Neustart von `live` verliert es ebenfalls.
+
 ### Korrigieren
 
 - Falscher Treffer: in der Liste oder seinen Punkt auf der Scheibe anklicken, dann die richtige Stelle auf der Scheibe. Außerhalb des Double-Rings zählt 0.

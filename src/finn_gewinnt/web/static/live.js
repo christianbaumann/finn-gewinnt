@@ -118,6 +118,12 @@ function showMoved(names) {
   $("moved").replaceChildren(...warnings);
 }
 
+// Neuer Stand vom Server, auch für die anderen Skripte
+function receive(state) {
+  document.dispatchEvent(new CustomEvent("state", { detail: state }));
+  show(state);
+}
+
 function show(state) {
   if (current && current.turn !== state.turn) selected = null;
   current = state;
@@ -167,7 +173,7 @@ async function change(path, body, method) {
     const state = await api(path, body, method);
     selected = null;
     $("notice").textContent = "";
-    show(state);
+    receive(state);
   } catch (error) {
     if (error.refused) $("notice").textContent = error.message;
     else lost();
@@ -190,7 +196,7 @@ function lost() {
 
 async function poll() {
   try {
-    show(await api("/api/state"));
+    receive(await api("/api/state"));
   } catch {
     lost();
   }
@@ -238,5 +244,8 @@ $("remove").addEventListener("click", () =>
   change(`/api/darts/${selected}?turn=${current.turn}`, null, "DELETE"),
 );
 $("confirm").addEventListener("click", () => change("/api/confirm", { turn: current.turn }));
-$("next").addEventListener("click", () => change("/api/next", {}));
+// Im Spiel zählt jede Aufnahme: ein Doppelklick gäbe auch den Nächsten weiter
+$("next").addEventListener("click", (event) => {
+  if (event.detail <= 1) change("/api/next", {});
+});
 start();

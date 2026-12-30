@@ -90,6 +90,14 @@ class Standing:
         return self.finishes[0] if self.finishes else None
 
     @property
+    def lead(self) -> int | None:
+        """Vorsprung des Werfers auf den besten Gegner, der noch spielt, negativ: Rückstand."""
+        rests = {p.name: p.rest for p in self.players if p.name not in self.finishes}
+        own = next((p.rest for p in self.players if p.name == self.thrower), None)
+        rests.pop(self.thrower, None)
+        return min(rests.values()) - own if rests and own is not None else None
+
+    @property
     def bust(self) -> bool:
         return self.current is not None and self.current.bust
 
