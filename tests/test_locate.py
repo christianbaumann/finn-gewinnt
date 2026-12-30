@@ -60,6 +60,13 @@ def test_nearly_parallel_lines_with_one_hidden_tip_are_close():
     assert (hit.cameras, hit.confidence) == (2, Confidence.CLOSE)
 
 
+@pytest.mark.parametrize("degrees", [5, 185], ids=["gleiche Richtung", "gegenläufig"])
+def test_nearly_parallel_lines_with_tips_a_field_width_apart_are_close(degrees):
+    hit = locate([line(T20, 0), line(BoardPoint(T20.x, T20.y + 24), degrees)])
+
+    assert distance(hit.point, BoardPoint(T20.x, T20.y + 12)) < 0.01
+
+
 def test_near_boundary_is_close():
     point = board.polar(board.TRIPLE_OUTER_RADIUS - 1, 0)
 
@@ -71,8 +78,8 @@ def test_near_boundary_is_close():
     [
         [],
         [line(T20, 0)],
-        [line(T20, 0), line(BoardPoint(T20.x, T20.y - 30), 5)],
-        [line(T20, 90), line(BoardPoint(T20.x, T20.y + 30), 270)],
+        [line(T20, 0), line(BoardPoint(T20.x, T20.y - 40), 5)],
+        [line(T20, 90), line(BoardPoint(T20.x, T20.y + 40), 270)],
         [line(BoardPoint(0, 400), 0), line(BoardPoint(0, 400), 90)],
     ],
     ids=["keine", "eine", "fast parallel", "parallel", "neben der Scheibe"],

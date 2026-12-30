@@ -18,7 +18,7 @@ MIN_ANGLE_DEGREES = 15.0
 MAX_LINE_DISTANCE_MM = 6.0
 # Fast parallele Linien zählen nur, wenn ihre Spitzenenden so nah beisammen liegen.
 # Sieht eine Kamera die Spitze nicht, liegt ihr Ende weiter hinten.
-MAX_TIP_GAP_MM = 20.0
+MAX_TIP_GAP_MM = 30.0
 # Näher an der Feldgrenze ist ein Treffer höchstens knapp
 MIN_BOUNDARY_MM = 2.0
 SURE_CAMERAS = 3
