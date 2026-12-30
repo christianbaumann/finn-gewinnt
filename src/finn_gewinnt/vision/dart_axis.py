@@ -195,20 +195,31 @@ def _with_fragments(
     return np.vstack([blob, *ahead]), direction
 
 
+def _parts(mask: np.ndarray) -> list[np.ndarray]:
+    """Pixel je Fleck, der groß genug ist, um zum Dart zu gehören."""
+    count, labels = cv2.connectedComponents(mask)
+    found = []
+    for label in range(1, count):
+        rows, cols = np.nonzero(labels == label)
+        if len(rows) >= MIN_PART_PX:
+            found.append(np.c_[cols, rows].astype(float))
+    return found
+
+
+def _touches(pixels: np.ndarray, target: np.ndarray) -> bool:
+    cols, rows = pixels.astype(int).T
+    return bool(target[rows, cols].any())
+
+
 def _dart_pixels(
-    mask: np.ndarray, target: np.ndarray, calibration: Calibration
+    blobs: list[np.ndarray], target: np.ndarray, calibration: Calibration
 ) -> tuple[np.ndarray, np.ndarray] | None:
     """Pixel des Darts und seine Richtung: größte Gruppe von Flecken, die ins Ziel reicht."""
 
     def is_possible(pixels: np.ndarray) -> bool:
         return _toward_tip(*_principal_axis(pixels), calibration) is not None
 
-    count, labels = cv2.connectedComponents(mask)
-    parts = []
-    for label in range(1, count):
-        rows, cols = np.nonzero(labels == label)
-        if len(rows) >= MIN_PART_PX:
-            parts.append((np.c_[cols, rows].astype(float), target[rows, cols].any()))
+    parts = [(pixels, _touches(pixels, target)) for pixels in blobs]
     # Nur was das Ziel berührt, gibt die Richtung vor: sonst führt Bewegung im Hintergrund
     spines = [
         pixels for pixels, hits in parts if hits and _is_elongated(pixels) and is_possible(pixels)
@@ -289,25 +300,15 @@ def _shaft_points(centers: np.ndarray) -> np.ndarray:
     return used
 
 
-def _edge_margin(mask: np.ndarray, disc: np.ndarray) -> int:
-    """So weit neben der Scheibe wird zuletzt gesucht. Liegt ein Fleck darin, ist weiter außen
-    eher Bewegung im Hintergrund.
-    """
-    _, labels, stats, _ = cv2.connectedComponentsWithStats(mask)
-    inside = np.unique(labels[disc])
-    large = stats[inside[inside > 0], cv2.CC_STAT_AREA] >= MIN_PART_PX
-    return EDGE_MARGIN_PX if large.any() else CLEAR_BOARD_MARGIN_PX
-
-
 def _fit(
-    mask: np.ndarray, calibration: Calibration, disc: np.ndarray
+    parts: list[np.ndarray], calibration: Calibration, disc: np.ndarray, margin: int
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
     """Pixel des Darts, sichtbares Spitzenende und Richtung dorthin."""
     # Weiter außen nur, wenn innen nichts ist: neben der Wertung, dann knapp neben der Scheibe
     found = (
-        _dart_pixels(mask, disc_mask(calibration, TIP_RADIUS_MM), calibration)
-        or _dart_pixels(mask, disc, calibration)
-        or _dart_pixels(mask, _widened(disc, _edge_margin(mask, disc)), calibration)
+        _dart_pixels(parts, disc_mask(calibration, TIP_RADIUS_MM), calibration)
+        or _dart_pixels(parts, disc, calibration)
+        or _dart_pixels(parts, _widened(disc, margin), calibration)
     )
     if found is None:
         return None
@@ -356,11 +357,15 @@ def find_dart_axis(
         return None
     if empty is not None:
         changed = _without_stuck_darts(changed, empty, before, after, disc)
-    found = _fit(changed, calibration, disc)
+    parts = _parts(changed)
+    # Liegt ein Fleck in der Scheibe, ist weiter außen eher Bewegung im Hintergrund
+    on_board = any(_touches(part, disc) for part in parts)
+    margin = EDGE_MARGIN_PX if on_board else CLEAR_BOARD_MARGIN_PX
+    found = _fit(parts, calibration, disc, margin)
     if found is None:
         return None
     if _wide_ahead(*found):
-        found = _fit(_without_wide_areas(changed), calibration, disc) or found
+        found = _fit(_parts(_without_wide_areas(changed)), calibration, disc, margin) or found
     _, tip, direction = found
     tail = tip - LINE_LENGTH_PX * direction
     return (float(tail[0]), float(tail[1])), (float(tip[0]), float(tip[1]))
