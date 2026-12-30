@@ -220,6 +220,29 @@ def test_two_players_start_a_game_and_throw(page, tmp_path):
         expect(players.first).to_have_class("thrower")
         expect(players.first).to_contain_text("zuletzt 40")
 
+        # Zurück zur ersten Aufnahme, ein Doppelklick geht nur eine zurück
+        undo = page.get_by_role("button", name="Rückgängig")
+        undo.click()
+        expect(players.nth(1)).to_have_class("thrower")
+        undo.dispatch_event("click", {"detail": 2})
+        page.wait_for_timeout(500)
+        expect(players.nth(1)).to_have_class("thrower")
+        undo.click()
+        expect(page.locator("#darts tr").first).to_contain_text("D20")
+        expect(players.first.locator(".rest")).to_have_text("461")
+        expect(page.locator("#confirm")).to_be_disabled()
+        expect(undo).to_be_disabled()
+
+        # Treffer ins Bull korrigieren, dann ist das Zurückholen gesperrt
+        page.locator("#darts tr").first.click()
+        page.locator("#board").click()
+        expect(players.first.locator(".rest")).to_have_text("451")
+        expect(undo).to_be_disabled()
+        page.click("#next")
+        expect(players.nth(1)).to_have_class("thrower")
+        expect(players.first).to_contain_text("zuletzt 50")
+        expect(undo).to_be_enabled()
+
         page.click("#end")
         expect(page.locator("#scoreboard")).to_be_hidden()
         expect(page.locator("#setup")).to_be_visible()

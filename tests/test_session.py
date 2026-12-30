@@ -479,3 +479,202 @@ def test_recalibration_scores_the_open_turn(client, session):
 
     state = session.snapshot()
     assert (state["game"]["thrower"], rests(state)) == ("Ben", [441, 501])
+
+
+def undo(client):
+    return client.post("/api/game/undo", json={})
+
+
+def current(client):
+    return client.get("/api/state").json()
+
+
+def thrower(state):
+    return state["game"]["thrower"]
+
+
+def test_recalled_darts_can_be_changed_and_score_again(client):
+    start(client, "Anna", "Ben")
+    take(client, *MAXIMUM)
+
+    state = undo(client).json()
+
+    assert (thrower(state), rests(state), state["total"]) == ("Anna", [321, 501], 180)
+    turn = state["turn"]
+    put(client, "/api/darts/0", T19, turn)
+    client.delete(f"/api/darts/1?turn={turn}")
+    assert rests(put(client, "/api/darts", D12, turn).json()) == [360, 501]
+
+    state = take(client)
+
+    assert (thrower(state), rests(state), state["darts"]) == ("Ben", [360, 501], [])
+
+
+def test_recalled_turn_gets_a_new_number(client):
+    start(client, "Anna", "Ben")
+    first = current(client)["turn"]
+    second = take(client, *MAXIMUM)["turn"]
+
+    assert undo(client).json()["turn"] not in (first, second)
+    for turn in (first, second):
+        assert put(client, "/api/darts", T20, turn).status_code == 409
+        assert client.delete(f"/api/darts/0?turn={turn}").status_code == 409
+        assert client.post("/api/confirm", json={"turn": turn}).status_code == 409
+
+
+def test_undo_goes_back_to_the_start_of_the_game(client):
+    start(client, "Anna", "Ben")
+    for positions in ((T20,), (T19,), (D12,)):
+        take(client, *positions)
+
+    for name, total in (("Anna", 24), ("Ben", 57), ("Anna", 60)):
+        state = undo(client).json()
+        assert (thrower(state), state["total"]) == (name, total)
+
+    assert rests(state) == [441, 501]
+    assert not state["game"]["undoable"]
+    response = undo(client)
+    assert response.status_code == 422
+    assert "keine Aufnahme" in response.json()["detail"]
+
+
+def test_undo_is_refused_while_new_darts_would_be_lost(client):
+    assert undo(client).status_code == 409
+    start(client, "Anna", "Ben")
+    take(client, *MAXIMUM)
+    state = enter(client, T20)
+    assert not state["game"]["undoable"]
+
+    response = undo(client)
+
+    assert response.status_code == 409
+    assert "enthält Darts" in response.json()["detail"]
+    assert current(client)["total"] == 60
+    state = client.delete(f"/api/darts/0?turn={state['turn']}").json()
+    assert state["game"]["undoable"]
+    assert undo(client).status_code == 200
+
+
+def test_changed_recalled_turn_is_not_dropped(client):
+    start(client, "Anna", "Ben")
+    take(client, T20)
+    take(client, T19)
+    state = undo(client).json()
+    assert state["game"]["undoable"]
+
+    state = put(client, "/api/darts/0", D12, state["turn"]).json()
+
+    assert not state["game"]["undoable"]
+    assert undo(client).status_code == 409
+
+
+def test_fallen_first_dart_leaves_the_turn_to_its_player(client, session, source):
+    play(session, source, throw(1, "before"))
+    start(client, "Anna", "Ben")
+    # Der Dart fällt heraus, die Scheibe gilt als leergezogen
+    play(session, source, throw(1, "after"), throw(1, "before"))
+    assert thrower(current(client)) == "Ben"
+
+    undo(client)
+    play(session, source, throw(2, "before"), throw(3, "before"))
+    state = current(client)
+
+    assert (thrower(state), len(state["darts"])) == ("Anna", 3)
+    total = state["total"]
+    play(session, source, throw(1, "before"))
+    state = current(client)
+    assert (thrower(state), rests(state)) == ("Ben", [501 - total, 501])
+
+
+@pytest.mark.parametrize(
+    ("last", "leg", "next_thrower"),
+    [(D12, 2, "Ben"), (T20, 1, "Ben")],
+    ids=["finish_bleibt", "finish_falsch"],
+)
+def test_finish_can_be_undone_after_the_next_leg_began(client, last, leg, next_thrower):
+    start(client, "Anna", "Ben", legs=2)
+    for _ in range(2):
+        take(client, *MAXIMUM)
+        take(client)
+    state = take(client, T20, T19, D12)
+    assert (state["game"]["leg"], thrower(state)) == (2, "Ben")
+
+    state = undo(client).json()
+
+    assert (state["game"]["leg"], thrower(state), state["game"]["finish"]) == (1, "Anna", True)
+    assert state["game"]["players"][0]["legs"] == 1  # Vorschau des Finishs
+    put(client, "/api/darts/2", last, state["turn"])
+    state = take(client)
+    assert (state["game"]["leg"], thrower(state)) == (leg, next_thrower)
+
+
+def test_undo_reopens_a_finished_game(client):
+    start(client, "Anna")
+    take(client, *MAXIMUM)
+    take(client, *MAXIMUM)
+    assert take(client, T20, T19, D12)["game"]["over"]
+
+    state = undo(client).json()
+
+    # Die zurückgeholten Darts beenden das Spiel bis zur Korrektur weiter, als Vorschau
+    assert (thrower(state), state["total"], state["game"]["finish"]) == ("Anna", 141, True)
+
+    game = put(client, "/api/darts/2", T20, state["turn"]).json()["game"]
+
+    assert (game["over"], game["winner"], game["bust"]) == (False, None, True)
+
+
+def confirmed_turn(client, session, source):
+    """Anna wirft D20, die Aufnahme ist bestätigt und gewertet."""
+    play(session, source, throw(1, "before"))
+    start(client, "Anna", "Ben")
+    play(session, source, throw(1, "after"))
+    turn = current(client)["turn"]
+    assert client.post("/api/confirm", json={"turn": turn}).status_code == 200
+    play(session, source, throw(1, "before"))
+
+
+def test_recalled_turn_cannot_be_confirmed(client, session, source, turns):
+    confirmed_turn(client, session, source)
+
+    state = undo(client).json()
+
+    assert (state["confirmable"], state["verified"]) == (False, True)
+    response = client.post("/api/confirm", json={"turn": state["turn"]})
+    assert response.status_code == 409
+    assert "Bilder" in response.json()["detail"]
+    assert saved(turns)[1]["verified"]
+
+
+def test_changed_recalled_turn_is_no_longer_evaluated(client, session, source, turns):
+    confirmed_turn(client, session, source)
+    before = saved(turns)[1]
+    # Unverändert weitergegeben bleibt sie geprüft
+    undo(client)
+    take(client)
+    assert accuracy.evaluate(turns).right == 1
+    state = undo(client).json()
+
+    state = put(client, "/api/darts/0", BULL, state["turn"]).json()
+
+    assert (state["verified"], state["confirmable"]) == (False, False)
+    assert saved(turns)[1] == before | {"verified": False}
+    with pytest.raises(RecordingError, match="Keine geprüften"):
+        accuracy.evaluate(turns)
+
+
+def test_failed_revocation_of_a_recalled_turn_is_retried(
+    client, session, source, turns, monkeypatch
+):
+    confirmed_turn(client, session, source)
+    turn = undo(client).json()["turn"]
+
+    def fail(*args):
+        raise RecordingError("Platte voll.")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(storage, "revoke_turn", fail)
+        assert put(client, "/api/darts/0", BULL, turn).status_code == 500
+
+    assert put(client, "/api/darts/0", BULL, turn).status_code == 200
+    assert not saved(turns)[1]["verified"]
