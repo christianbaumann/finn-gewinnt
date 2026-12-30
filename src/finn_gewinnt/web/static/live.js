@@ -23,6 +23,7 @@ async function api(path, body, method = body ? "POST" : "GET") {
     const detail = (await response.json().catch(() => ({}))).detail;
     const error = new Error(typeof detail === "string" ? detail : `Anfrage ${path} fehlgeschlagen.`);
     error.refused = true;
+    error.status = response.status;
     throw error;
   }
   return response.json();

@@ -34,11 +34,12 @@ function showNames() {
       element("span", name),
       button("↑", `${name} nach oben`, () => move(i, -1), i === 0),
       button("↓", `${name} nach unten`, () => move(i, 1), i === names.length - 1),
-      button("Entfernen", `${name} entfernen`, remove),
+      button("Abwählen", `${name} abwählen`, remove),
     );
     return row;
   });
   $("names").replaceChildren(...rows);
+  showSaved(); // players.js
 }
 
 function decimal(number) {
@@ -86,20 +87,14 @@ async function changeGame(body, method) {
 }
 
 document.addEventListener("state", ({ detail }) => {
+  $("storage-error").hidden = !detail.storage_error;
+  $("storage-error").textContent = detail.storage_error ?? "";
   // Nur bei Änderungen neu aufbauen
   const content = JSON.stringify(detail.game);
   if (content !== scoreShown) showGame(detail.game);
   scoreShown = content;
 });
 
-$("add-player").addEventListener("submit", (event) => {
-  event.preventDefault();
-  const name = $("name").value.trim();
-  if (!name) return;
-  names.push(name);
-  $("name").value = "";
-  showNames();
-});
 $("new-game").addEventListener("submit", (event) => {
   event.preventDefault();
   const legs = Number($("legs-to-win").value);

@@ -11,7 +11,7 @@ import cv2
 import numpy as np
 
 from finn_gewinnt import storage
-from finn_gewinnt.cameras.source import CameraError, FrameSource
+from finn_gewinnt.cameras.source import CameraError, FrameSource, RecordingError
 from finn_gewinnt.domain.board import BoardPoint
 from finn_gewinnt.domain.checkout import suggest_checkout
 from finn_gewinnt.domain.game import Game
@@ -23,6 +23,7 @@ from finn_gewinnt.domain.turn import (
     Turn,
     TurnFullError,
 )
+from finn_gewinnt.game_storage import GameStorage, Status
 from finn_gewinnt.vision.calibration import Calibration, ImageLine
 from finn_gewinnt.vision.scene import DartsPulled, NewDart, Scene, Shot, Unrecognized
 
@@ -119,6 +120,7 @@ class LiveSession:
         turns: Path,
         camera_ids: Mapping[str, str],
         references: Mapping[str, np.ndarray] | None = None,
+        store: GameStorage | None = None,  # damit läuft das gespeicherte Spiel weiter
     ):
         self._source = source
         self._calibrations = dict(calibrations)
@@ -127,13 +129,42 @@ class LiveSession:
         self._scene = Scene(calibrations, references)
         self.cameras = sorted(calibrations)
         self._turn = Turn()
-        self._game: Game | None = None
+        self.store = store
+        running = store.load_running_game() if store else None
+        self._game_name, self._stored_game = running or ("", None)
+        self._storage_error: str | None = None
         self._record = _Record()
         self._images: dict[str, np.ndarray] = {}
         self._error: str | None = None
         self._lock = threading.Lock()
         self._stopped = threading.Event()
         self._thread = threading.Thread(target=self._run, daemon=True)
+
+    @property
+    def _game(self) -> Game | None:
+        return self._stored_game
+
+    @_game.setter
+    def _game(self, game: Game | None) -> None:
+        """Jede Änderung am Spiel läuft hier durch und wird gespeichert."""
+        previous, self._stored_game = self._stored_game, game
+        if game:
+            if not previous:
+                self._game_name = f"{datetime.now():%Y%m%d-%H%M%S-%f}"
+            self._keep(game, Status.FINISHED if game.standing().over else Status.RUNNING)
+        elif previous and not previous.standing().over:
+            self._keep(previous, Status.ABORTED)
+
+    def _keep(self, game: Game, status: Status) -> None:
+        if not self.store:
+            return
+        try:
+            self.store.save_game(self._game_name, game, status)
+            self._storage_error = None
+        except RecordingError as error:
+            # Das Spiel läuft weiter, die nächste Änderung schreibt wieder alles
+            log.error("%s", error)
+            self._storage_error = str(error)
 
     def step(self) -> None:
         """Ein Bildsatz."""
@@ -276,6 +307,7 @@ class LiveSession:
                 "phase": self._scene.phase.value,
                 "error": self._error,
                 "moved": sorted(self._scene.moved),
+                "storage_error": self._storage_error,
                 "game": _game_state(self._game, self._turn.darts) if self._game else None,
             }
 

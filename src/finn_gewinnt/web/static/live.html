@@ -8,7 +8,7 @@
     body { font-family: system-ui, sans-serif; margin: 1rem auto; max-width: 70rem; padding: 0 1rem; }
     header { display: flex; justify-content: space-between; background: #dae8fc; padding: 1rem;
              font-size: 1.5rem; }
-    #moved p, #connection { background: #b00020; color: #fff; padding: 0.5rem 1rem; }
+    #moved p, #connection, #storage-error { background: #b00020; color: #fff; padding: 0.5rem 1rem; }
     #moved a { color: #fff; font-weight: bold; }
     main { display: flex; flex-wrap: wrap; gap: 2rem; margin: 1rem 0; }
     #board { width: 22rem; }
@@ -54,6 +54,7 @@
 </head>
 <body>
   <p id="connection" role="alert" hidden></p>
+  <p id="storage-error" role="alert" hidden></p>
   <div id="moved" role="alert"></div>
   <details id="setup">
     <summary>501 spielen</summary>
@@ -61,6 +62,8 @@
       <label>Spieler <input id="name" autocomplete="off"></label>
       <button>Hinzufügen</button>
     </form>
+    <ul id="saved" aria-label="Gespeicherte Spieler"></ul>
+    <p>Es spielen, in dieser Reihenfolge:</p>
     <ol id="names"></ol>
     <form id="new-game">
       <label>Gewinn-Legs <input id="legs-to-win" type="number" min="1" step="1" value="1" required></label>
@@ -120,6 +123,7 @@
   <section id="cameras"></section>
   <script src="live.js"></script>
   <script src="game.js"></script>
+  <script src="players.js"></script>
   <script src="result.js"></script>
 </body>
 </html>

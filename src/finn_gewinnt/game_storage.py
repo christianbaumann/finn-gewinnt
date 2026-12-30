@@ -1,0 +1,130 @@
+"""Spieler und Spiele als JSON unter dem Datenordner."""
+
+import json
+import logging
+import threading
+from enum import Enum
+from pathlib import Path
+
+from finn_gewinnt.cameras.source import RecordingError
+from finn_gewinnt.domain.board import BoardPoint
+from finn_gewinnt.domain.game import DuplicatePlayerError, EmptyNameError, Game, GameError
+from finn_gewinnt.domain.turn import Confidence, Correction, Dart
+
+log = logging.getLogger(__name__)
+
+
+class Status(Enum):
+    RUNNING = "läuft"
+    FINISHED = "fertig"
+    ABORTED = "abgebrochen"
+
+
+def _write(path: Path, content: object) -> None:
+    """Erst in eine Nebendatei, dann umbenennen: die Datei ist nie halb geschrieben."""
+    draft = path.with_name(f"{path.name}.tmp")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        draft.write_text(json.dumps(content, ensure_ascii=False, indent=2), encoding="utf-8")
+        draft.replace(path)
+    except OSError as error:
+        raise RecordingError(f"Speichern nach {path} fehlgeschlagen: {error}") from error
+
+
+def _position(point: BoardPoint | None) -> list[float] | None:
+    return [point.x, point.y] if point else None
+
+
+def _point(position: list[float] | None) -> BoardPoint | None:
+    return None if position is None else BoardPoint(float(position[0]), float(position[1]))
+
+
+def _dart_entry(dart: Dart) -> dict:
+    """`field` steht nur zum Lesen dabei, es folgt aus Position und Korrektur."""
+    correction = dart.correction
+    return {
+        "field": dart.score.label if dart.score else None,
+        "position": _position(dart.point),
+        "cameras": dart.cameras,
+        "confidence": dart.confidence.value,
+        "correction": {"position": _position(correction.point)} if correction else None,
+        "by_hand": dart.by_hand,
+    }
+
+
+def _dart(entry: dict) -> Dart:
+    correction = entry["correction"]
+    return Dart(
+        _point(entry["position"]),
+        int(entry["cameras"]),
+        Confidence(entry["confidence"]),
+        None if correction is None else Correction(_point(correction["position"])),
+        bool(entry["by_hand"]),
+    )
+
+
+class GameStorage:
+    def __init__(self, folder: Path):
+        self.folder = folder
+        self._games = folder / "games"
+        self._players = folder / "players.json"
+        self._lock = threading.Lock()  # Anfragen laufen nebeneinander
+
+    def save_game(self, name: str, game: Game, status: Status) -> None:
+        content = {
+            "status": status.value,
+            "players": game.players,
+            "legs_to_win": game.legs_to_win,
+            "play_on": game.play_on,
+            "turns": [[_dart_entry(dart) for dart in darts] for darts in game.turns],
+        }
+        _write(self._games / f"{name}.json", content)
+
+    def load_running_game(self) -> tuple[str, Game] | None:
+        """Das jüngste lesbare Spiel, wenn es noch läuft. Namen sind nach der Zeit sortiert."""
+        for path in sorted(self._games.glob("*.json"), reverse=True):
+            try:
+                content = json.loads(path.read_text(encoding="utf-8"))
+                status = Status(content["status"])
+                game = Game(
+                    tuple(content["players"]),
+                    int(content["legs_to_win"]),
+                    bool(content["play_on"]),
+                    tuple(tuple(map(_dart, darts)) for darts in content["turns"]),
+                )
+            except (OSError, ValueError, LookupError, TypeError, AttributeError, GameError):
+                log.warning("%s ist kein lesbares Spiel und wird übersprungen.", path)
+                continue
+            return (path.stem, game) if status is Status.RUNNING else None
+        return None
+
+    def players(self) -> list[str]:
+        if not self._players.exists():
+            return []
+        try:
+            names = json.loads(self._players.read_text(encoding="utf-8"))
+            if not (isinstance(names, list) and all(isinstance(name, str) for name in names)):
+                raise ValueError("keine Liste von Namen")
+        except (OSError, ValueError) as error:
+            log.warning("%s ist unlesbar: %s", self._players, error)
+            raise RecordingError(f"Keine lesbaren Spieler in {self._players}.") from error
+        return names
+
+    def add_player(self, name: str) -> list[str]:
+        name = name.strip()
+        if not name:
+            raise EmptyNameError("Jeder Spieler braucht einen Namen.")
+        with self._lock:
+            names = self.players()
+            if name in names:
+                raise DuplicatePlayerError("Jeder Name darf nur einmal vorkommen.")
+            _write(self._players, [*names, name])
+            return [*names, name]
+
+    def remove_player(self, name: str) -> list[str]:
+        with self._lock:
+            names = self.players()
+            remaining = [other for other in names if other != name]
+            if remaining != names:
+                _write(self._players, remaining)
+            return remaining
