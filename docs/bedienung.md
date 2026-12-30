@@ -75,6 +75,7 @@ uv run python -m tools.synth.report data/synth/referenz-schwierig \
 - `--out` darf nicht bestehen, erst ein vollständiger Lauf legt ihn an.
 - `--empties` und `--real`: Quellordner unter `--data` (Vorgabe `data`), siehe `--help`.
 - `report --save <Datei>` hält einen Lauf für den späteren Vergleich fest.
+- Kontrollsatz: `--seed 2 --out data/synth/kontrolle/<satz>-<teil>`, nur messen, nie daran einstellen.
 
 ## Testwürfe aufnehmen
 
