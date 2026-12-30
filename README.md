@@ -61,3 +61,5 @@ uv run pytest
 uv run ruff check
 uv run ruff format --check
 ```
+
+GitHub Actions führt bei Push auf Feature-Branches und in PRs nach `main` alle Tests unter Windows aus.
