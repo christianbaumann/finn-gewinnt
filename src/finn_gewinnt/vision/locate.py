@@ -16,10 +16,14 @@ MIN_LINES = 2
 MIN_ANGLE_DEGREES = 15.0
 # Weiter entfernte Linien gelten als falsch
 MAX_LINE_DISTANCE_MM = 6.0
+# Bis zu diesem Abstand passen drei Linien zusammen
+CONSISTENT_DISTANCE_MM = 3.0
+# Passen sie nicht, zählt ein Paar, das seinen Spitzenenden so viel näher liegt
+PAIR_TIP_ADVANTAGE = 2.0
 # Fast parallele Linien zählen nur, wenn ihre Spitzenenden so nah beisammen liegen.
 # Sieht eine Kamera die Spitze nicht, liegt ihr Ende weiter hinten.
 MAX_TIP_GAP_MM = 30.0
-# Näher an der Feldgrenze ist ein Treffer höchstens knapp
+# Näher an der Feldgrenze ist ein Treffer höchstens knapp, bei Widerspruch um diesen weiter
 MIN_BOUNDARY_MM = 2.0
 SURE_CAMERAS = 3
 
@@ -74,25 +78,51 @@ def _on_board(point: np.ndarray | None) -> bool:
     return point is not None and np.linalg.norm(point) <= board.BOARD_RADIUS
 
 
-def locate(lines: list[BoardLine]) -> Hit | None:
-    """None, wenn weniger als 2 Kameras brauchbar sind.
+@dataclass(frozen=True)
+class _Candidate:
+    point: np.ndarray
+    cameras: int
+    tip_distance: float  # Mittel über die Linien
+    line_distance: float  # der am weitesten entfernten Linie
 
-    Bei Widerspruch zählt das Paar, dessen Schnittpunkt den Spitzenenden am nächsten liegt.
-    """
-    candidates = [_line(line) for line in lines]
-    for size in range(len(candidates), MIN_LINES - 1, -1):
-        found = []
-        for subset in combinations(candidates, size):
-            point = _estimate(list(subset))
-            if _on_board(point) and (
-                size == MIN_LINES
-                or max(line.distance(point) for line in subset) <= MAX_LINE_DISTANCE_MM
-            ):
-                tips = sum(float(np.linalg.norm(point - line.tip)) for line in subset)
-                found.append((tips, point))
-        if found:
-            x, y = min(found, key=lambda f: f[0])[1]
-            point = BoardPoint(float(x), float(y))
-            sure = size >= SURE_CAMERAS and board.boundary_distance(point) >= MIN_BOUNDARY_MM
-            return Hit(point, size, Confidence.SURE if sure else Confidence.CLOSE)
+
+def _best(lines: list[_Line], size: int) -> _Candidate | None:
+    """Beste Auswahl aus size Linien: ihr Schnittpunkt liegt den Spitzenenden am nächsten."""
+    found = []
+    for subset in combinations(lines, size):
+        point = _estimate(list(subset))
+        if not _on_board(point):
+            continue
+        widest = max(line.distance(point) for line in subset)
+        if size == MIN_LINES or widest <= MAX_LINE_DISTANCE_MM:
+            tips = float(np.mean([np.linalg.norm(point - line.tip) for line in subset]))
+            found.append(_Candidate(point, size, tips, widest))
+    return min(found, key=lambda c: c.tip_distance, default=None)
+
+
+def _select(lines: list[_Line]) -> _Candidate | None:
+    """Möglichst viele Linien, außer sie widersprechen sich und ein Paar passt klar besser."""
+    for size in range(len(lines), MIN_LINES - 1, -1):
+        best = _best(lines, size)
+        if best is None:
+            continue
+        if size > MIN_LINES and best.line_distance > CONSISTENT_DISTANCE_MM:
+            pair = _best(lines, MIN_LINES)
+            if pair and pair.tip_distance * PAIR_TIP_ADVANTAGE < best.tip_distance:
+                return pair
+        return best
     return None
+
+
+def locate(lines: list[BoardLine]) -> Hit | None:
+    """None, wenn weniger als 2 Kameras brauchbar sind."""
+    best = _select([_line(line) for line in lines])
+    if best is None:
+        return None
+    x, y = best.point
+    point = BoardPoint(float(x), float(y))
+    sure = (
+        best.cameras >= SURE_CAMERAS
+        and board.boundary_distance(point) >= MIN_BOUNDARY_MM + best.line_distance
+    )
+    return Hit(point, best.cameras, Confidence.SURE if sure else Confidence.CLOSE)

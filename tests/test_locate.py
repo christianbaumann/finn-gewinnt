@@ -3,7 +3,7 @@ import math
 import pytest
 
 from finn_gewinnt.domain import board
-from finn_gewinnt.domain.board import BoardPoint
+from finn_gewinnt.domain.board import BoardPoint, score_at
 from finn_gewinnt.vision.locate import Confidence, locate
 
 T20 = board.polar((board.TRIPLE_INNER_RADIUS + board.TRIPLE_OUTER_RADIUS) / 2, 0)
@@ -35,6 +35,84 @@ def test_one_wrong_line_is_ignored(wrong):
 
     assert distance(hit.point, T20) < 0.01
     assert (hit.cameras, hit.confidence) == (2, Confidence.CLOSE)
+
+
+def recorded(*lines):
+    """Aufgezeichnete Linien als ((x, y) hinten, (x, y) Spitzenende)."""
+    return [(BoardPoint(*tail), BoardPoint(*tip)) for tail, tip in lines]
+
+
+# Künstliche Würfe, bei denen eine schiefe Achse den Schnitt aller drei ins falsche Feld zog
+SKEWED = {
+    "0 statt D15": recorded(
+        ((192.63, -161.13), (150.2, -120.6)),
+        ((216.8, -87.73), (155.87, -105.69)),
+        ((150.36, -2.65), (144.84, -23.14)),
+    ),
+    "13 statt 6": recorded(
+        ((179.6, -51.9), (145.3, -22.6)),
+        ((166.6, 55.5), (109.9, 19.6)),
+        ((100.2, 47.6), (108.6, 19.3)),
+    ),
+}
+
+
+@pytest.mark.parametrize("name", SKEWED)
+def test_matching_pair_beats_skewed_axis(name):
+    hit = locate(SKEWED[name])
+
+    assert score_at(hit.point).label == name.split()[0]
+    assert (hit.cameras, hit.confidence) == (2, Confidence.CLOSE)
+
+
+# Falsches Feld, aber kein Paar ist belegbar besser: dann wenigstens nicht "sicher"
+@pytest.mark.parametrize(
+    "lines",
+    [
+        recorded(
+            ((-128.9, -296.4), (-98.4, -205.3)),
+            ((-63.8, -126.2), (-80.4, -137.2)),
+            ((-132.0, -127.6), (-85.0, -136.7)),
+        ),
+        recorded(
+            ((-33.8, -24.0), (-30.8, 17.0)),
+            ((20.7, 80.8), (-10.8, 46.0)),
+            ((-88.8, 87.7), (-45.4, 50.3)),
+        ),
+    ],
+    ids=["7 statt D7", "12 statt 9"],
+)
+def test_contradicting_lines_near_boundary_are_close(lines):
+    assert locate(lines).confidence == Confidence.CLOSE
+
+
+def shifted(point: BoardPoint, degrees: float, across: float):
+    """Linie aus Richtung degrees, quer um across mm neben point."""
+    offset = board.polar(across, degrees + 90)
+    return line(BoardPoint(point.x + offset.x, point.y + offset.y), degrees)
+
+
+def test_slightly_contradicting_lines_are_all_used():
+    """Ein Paar liegt den Spitzenenden viel näher, die dritte passt aber noch."""
+    offset = board.polar(40, 240)
+    hidden = shifted(BoardPoint(T20.x + offset.x, T20.y + offset.y), 240, 2)
+
+    assert locate([line(T20, 0), line(T20, 120), hidden]).cameras == 3
+
+
+def test_contradicting_lines_without_better_pair_are_all_used():
+    assert locate([shifted(T20, d, 5) for d in (0, 120, 240)]).cameras == 3
+
+
+def test_contradiction_raises_distance_needed_for_sure():
+    """4 mm von der Grenze reichen bei stimmigen Linien, nicht bei 3 mm Widerspruch."""
+    point = board.polar(board.TRIPLE_OUTER_RADIUS - 4, 0)
+
+    agreeing = locate([line(point, d) for d in (0, 120, 240)])
+    contradicting = locate([shifted(point, d, 3) for d in (0, 120, 240)])
+
+    assert agreeing.confidence == Confidence.SURE
+    assert (contradicting.cameras, contradicting.confidence) == (3, Confidence.CLOSE)
 
 
 def test_hidden_tip_does_not_move_point():

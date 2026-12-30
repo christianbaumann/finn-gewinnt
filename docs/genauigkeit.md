@@ -197,3 +197,20 @@ find . -type f ! -name .DS_Store | LC_ALL=C sort | tr '\n' '\0' | xargs -0 shasu
 | `data/turns-check2` | 30 | `879e13d129449b7b` |
 
 Neue Aufnahmen in `data/turns` ändern die wie echt verteilten Würfe: `live --turns <anderer Ordner>` nutzen oder den Vergleich an den vorhandenen Sätzen führen.
+
+## Schiefe Achsen (2026-12-30)
+
+Widersprechen sich die drei Linien (eine liegt über 3 mm neben dem Schnittpunkt), zählt ein Paar, wenn sein Schnittpunkt im Mittel weniger als halb so weit von den eigenen Spitzenenden liegt wie der aller drei. "Sicher" verlangt jetzt 2 mm Abstand zur Feldgrenze zuzüglich des größten Linienabstands. Fast parallele Linien zählen bis 30 mm statt 20 mm zwischen den Spitzenenden. Gemessen an denselben Sätzen wie oben (Startwert 1), Kontrollsatz nicht ausgewertet.
+
+| Würfe | vorher | nachher |
+|---|---|---|
+| Referenz schwierig | 334/360 | 336/360 |
+| Varianten schwierig | 331/360 | 334/360 |
+| Referenz wie echt | 116/120 | 116/120 |
+| Varianten wie echt | 109/120 | 110/120 |
+| Echt | 333/347 | 333/347 |
+| Falsch mit "sicher", künstlich | 4 | 0 |
+| Richtig mit "sicher", künstlich | 488 | 441 |
+| Richtig mit "sicher", echt | 235 | 204 |
+
+Von den 9 Fehlern mit der Ursache "schiefe Achse" sind 2 behoben. Bei den übrigen liegt kein Paar den Spitzenenden deutlich genug näher: schärfere Schwellen beheben weitere, machen aber echte Würfe falsch.
