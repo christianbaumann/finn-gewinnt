@@ -50,6 +50,7 @@ Werfen, Ergebnis prüfen, korrigieren, "Aufnahme bestätigen", Darts ziehen. Det
 | Korrigieren, verrutschte Kamera, alle Befehle, Testwürfe | [docs/bedienung.md](docs/bedienung.md) |
 | Messverfahren und Ergebnisse | [docs/genauigkeit.md](docs/genauigkeit.md) |
 | Konzept | [docs/brainstorm/index.html](docs/brainstorm/index.html) |
+| iPad, Android, iPhone: was geht | [docs/plattformen.md](docs/plattformen.md) |
 | Offene Punkte | [backlog.md](backlog.md) |
 
 ## Entwicklung
