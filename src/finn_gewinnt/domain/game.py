@@ -181,8 +181,8 @@ class _Score:
             self.legs,
             self.darts_leg,
             self.darts_game,
-            _average(self.points_leg, self.darts_leg),
-            _average(self.points_game, self.darts_game),
+            average(self.points_leg, self.darts_leg),
+            average(self.points_game, self.darts_game),
             self.last_turn,
         )
 
@@ -286,5 +286,5 @@ class _Replay:
             self.thrower = (self.thrower + 1) % len(self.scores)
 
 
-def _average(points: int, darts: int) -> float:
+def average(points: int, darts: int) -> float:
     return points / darts * MAX_DARTS if darts else 0.0

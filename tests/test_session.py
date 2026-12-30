@@ -389,6 +389,49 @@ def test_finished_game_names_the_winner_and_counts_no_more(client):
     assert state["game"] == game
 
 
+def test_result_appears_once_the_last_finish_is_scored(client):
+    start(client, "Anna", "Ben")
+    take(client, *MAXIMUM)
+    take(client)
+    take(client, *MAXIMUM)
+    take(client)
+    game = enter(client, T20, T19, D12)["game"]
+
+    # Vor dem Werten ändert eine Korrektur auch das Finish noch
+    assert (game["over"], game["result"]) == (True, None)
+
+    result = take(client)["game"]["result"]
+
+    assert result["ranked"]
+    assert [player["name"] for player in result["players"]] == ["Anna", "Ben"]
+    assert result["players"][0] == {
+        "name": "Anna",
+        "average": pytest.approx(501 / 9 * 3),
+        "leg_averages": [pytest.approx(501 / 9 * 3)],
+        "highest_turn": 180,
+        "tons": 0,
+        "high_tons": 1,
+        "maximums": 2,
+        "highest_finish": 141,
+        "double_rate": 1,
+    }
+    assert result["players"][1]["double_rate"] is None
+
+
+def test_single_player_gets_a_result_without_ranking(client):
+    start(client, "Anna")
+    take(client, *MAXIMUM)
+    take(client, *MAXIMUM)
+
+    assert take(client, T20, T19, D12)["game"]["result"]["ranked"] is False
+
+
+def test_state_names_the_settings_for_a_rematch(client):
+    game = start(client, "Anna", "Ben", "Caro", play_on=True).json()["game"]
+
+    assert (game["legs_to_win"], game["play_on"]) == (1, True)
+
+
 def test_ending_the_game_keeps_the_turn(client):
     start(client, "Anna")
     enter(client, T20)
