@@ -33,6 +33,8 @@ MAX_GAP_PX = 150
 TIP_RADIUS_MM = 186
 # So weit neben der Scheibe darf ein Dart im Bild enden, dessen Spitze nicht zu sehen ist
 EDGE_MARGIN_PX = 10
+# Liegt in der Scheibe kein Fleck, sind nur Teile des Darts weiter außen zu sehen
+CLEAR_BOARD_MARGIN_PX = 30
 # Wird dieser Anteil der Pixel steckender Darts frei, hat der neue Dart einen bewegt
 MIN_MOVED_SHARE = 0.1
 # Dann entfällt auch so weit neben den steckenden, was sich verändert hat
@@ -287,6 +289,16 @@ def _shaft_points(centers: np.ndarray) -> np.ndarray:
     return used
 
 
+def _edge_margin(mask: np.ndarray, disc: np.ndarray) -> int:
+    """So weit neben der Scheibe wird zuletzt gesucht. Liegt ein Fleck darin, ist weiter außen
+    eher Bewegung im Hintergrund.
+    """
+    _, labels, stats, _ = cv2.connectedComponentsWithStats(mask)
+    inside = np.unique(labels[disc])
+    large = stats[inside[inside > 0], cv2.CC_STAT_AREA] >= MIN_PART_PX
+    return EDGE_MARGIN_PX if large.any() else CLEAR_BOARD_MARGIN_PX
+
+
 def _fit(
     mask: np.ndarray, calibration: Calibration, disc: np.ndarray
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
@@ -295,7 +307,7 @@ def _fit(
     found = (
         _dart_pixels(mask, disc_mask(calibration, TIP_RADIUS_MM), calibration)
         or _dart_pixels(mask, disc, calibration)
-        or _dart_pixels(mask, _widened(disc, EDGE_MARGIN_PX), calibration)
+        or _dart_pixels(mask, _widened(disc, _edge_margin(mask, disc)), calibration)
     )
     if found is None:
         return None

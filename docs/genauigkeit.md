@@ -269,6 +269,10 @@ Die bewegte Lage selbst zu schätzen lohnt kaum: Selbst mit der bekannten Lage a
 
 Aus zwei Linien und den Orten ihrer Kameras folgt die Dartachse im Raum. Schaut die dritte Kamera unter 20 Grad darauf und liegt ihre Linie über 3 mm neben dem Schnittpunkt des Paars, zählt das Paar, Status "knapp". Das gilt nur, wenn die Spitzenenden des Paars im Mittel höchstens 30 mm vom Schnittpunkt liegen, und ändert nur etwas, wenn sich das Feld ändert. Die Kameraorte sind aus der Kalibrierung geschätzt.
 
+## Darts am Scheibenrand (2026-12-30)
+
+Liegt in der Scheibe kein Fleck ab 120 px, darf der Dart im Bild 30 px statt 10 px neben ihr enden. Liegt dort einer, bleibt es bei 10 px.
+
 Gemessen an denselben Sätzen wie oben (Startwert 1), Kontrollsatz nicht ausgewertet.
 
 | Würfe | vorher | nachher |
@@ -288,3 +292,19 @@ Gemessen an denselben Sätzen wie oben (Startwert 1), Kontrollsatz nicht ausgewe
 - Grenzwinkel 20 bis 23 Grad gibt dasselbe, 15 bis 19 einen Wurf weniger, 25 und 30 machen 1 und 2 künstliche Würfe neu falsch.
 - Echte Würfe mit leichtem Rauschen und `DIFF_THRESHOLD` 26, 28 und 30 (6 Versuche): kein Wurf ändert sein Feld zum Guten oder Schlechten.
 - Ohne Rauschen mit `DIFF_THRESHOLD` 30 statt 28 wird ein echter Wurf durch die Regel falsch (turns-check 20261229-160407-010 Dart 1, T1 wird 1): Der Schnittpunkt des Paars liegt auf der Feldgrenze (0,02 mm). Bei 26 ändert die Regel nichts.
+
+| Referenz schwierig | 345/360 | 347/360 |
+| Varianten schwierig | 339/360 | 341/360 |
+| Referenz wie echt | 117/120 | 117/120 |
+| Varianten wie echt | 113/120 | 113/120 |
+| Rand | 113/120 | 117/120 |
+| Echt | 338/347 | 338/347 |
+| Echt mit allen Kameras | 340/347 | 340/347 |
+| Falsch mit "sicher", künstlich und echt | 0 | 0 |
+| Richtig mit "sicher", künstlich | 454 | 464 |
+
+- Alle 4 gewonnenen Darts haben Soll 0, vorher ohne Treffer.
+- 3 andere Darts zeigen jetzt ein falsches Feld ("knapp") statt keines Treffers.
+- 25 und 30 px geben dasselbe Ergebnis. Ab 35 px wird ein Wurf neu falsch, mit 20 px sind nur 2 der 4 gewonnen.
+- Die Grenze von 120 px für den Fleck ist eng: 107 bis 121 px geben dasselbe Ergebnis, mit 100 oder 122 px ist ein Dart weniger richtig.
+- Bei den echten Würfen ändert sich keine Achse. Mit einem künstlichen Balken 20 px neben der Scheibe in jedem Kamerabild geht kein richtiger Treffer verloren, ein Wurf ohne Treffer bekommt ein falsches Feld.

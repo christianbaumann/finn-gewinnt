@@ -86,18 +86,27 @@ def _dart_above_board(gap_px: int):
     return before, after, calibration, end
 
 
-def test_dart_ending_just_beside_the_board_is_found():
-    before, after, calibration, end = _dart_above_board(6)
+@pytest.mark.parametrize("gap, found", [(28, True), (33, False)])
+def test_dart_beside_the_board_is_found_up_to_a_limit(gap, found):
+    before, after, calibration, end = _dart_above_board(gap)
 
-    _, tip = find_dart_axis(before, after, calibration)
+    axis = find_dart_axis(before, after, calibration)
 
-    assert tip == pytest.approx(end, abs=10)
+    assert (axis is not None and np.linalg.norm(np.subtract(axis[1], end)) < 10) == found
 
 
-def test_movement_away_from_the_board_is_no_dart():
-    before, after, calibration, _ = _dart_above_board(30)
+@pytest.mark.parametrize(
+    "side, gap, found",
+    [(10, 20, True), (12, 20, False), (12, 6, True)],
+    ids=["Krümel zählt nicht", "Fleck in der Scheibe", "knapp daneben trotz Fleck"],
+)
+def test_change_on_the_board_keeps_the_search_close_to_it(side, gap, found):
+    """Liegt etwas in der Scheibe, ist weiter außen eher Bewegung im Hintergrund."""
+    before, after, calibration, _ = _dart_above_board(gap)
+    x, y = calibration.project(np.array([(0.0, 0.0)]))[0].round().astype(int)
+    after[y : y + side, x : x + side] = (255, 0, 255)
 
-    assert find_dart_axis(before, after, calibration) is None
+    assert (find_dart_axis(before, after, calibration) is not None) == found
 
 
 CAMERAS = ["cam1", "cam2", "cam3"]
