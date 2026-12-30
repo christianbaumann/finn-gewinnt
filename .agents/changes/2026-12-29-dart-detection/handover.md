@@ -1,6 +1,6 @@
 # Übergabe
 
-Stand 2026-12-30. Phase: implement, Umfang Tasks 14 bis 21 plus 22 bis 26. Gemergt: 14 bis 20, 22, 23. Offen: Ziel für "eng" (Task 20), Tasks 24 bis 26, dann 21.
+Stand 2026-12-30. Phase: implement, Umfang Tasks 14 bis 21 plus 22 bis 26. Gemergt: 14 bis 20, 22 bis 24. Offen: Ziel für "eng" (Task 20), Tasks 25 und 26, dann 21.
 
 Ziele: `synthetic-throws.md#ziele-je-problemfall`. Beim Nutzer angefragt: 75/80 oder 71/80 für "eng".
 
@@ -24,7 +24,7 @@ Ferner:
 ## Nächste Schritte
 
 1. Ziel für "eng" ins Design, Task 20 auf `done`.
-2. Tasks 24 bis 26 nacheinander (alle ändern die Achsensuche oder den Schnitt), danach Task 21 als Abnahme.
+2. Tasks 25 und 26 nacheinander (alle ändern die Achsensuche oder den Schnitt), danach Task 21 als Abnahme.
 3. Ordner abschließen nach `.claude/rules/delivery-workflow.md`: README und CLAUDE.md prüfen, PR nach `main`. Den mergt der Nutzer.
 
 ## Gut zu wissen
@@ -35,6 +35,7 @@ Ferner:
 - Volle Suite: Testdateien in 4 parallelen Prozessen, etwa 2 statt 5 Minuten. Fertiges Skript, solange der Ordner besteht: `/private/tmp/claude-501/s/476632256672/scratchpad/gate.sh <Worktree>`.
 - Dort auch die Fehlerbilder (`task20/fehler/`) und Prüfskripte (`verify20/`).
 - `data/synth` belegt rund 19 GB.
+- Fixtures erzeugen: `/private/tmp/claude-501/s/476632256672/scratchpad/task24/make_fixture.py`.
 
 ## Gescheitert
 
