@@ -276,14 +276,19 @@ def test_result_after_the_last_finish_offers_rematch_and_new_game(page, tmp_path
         session.next_turn()
         throw_by_hand(session, t20, t19, d12)
 
+    fetched = serve_calls(page)
     with serve(create_live_app(session)) as server_url:
         session.start()
         expect = sync_api.expect
         page.goto(server_url)
+        # Vor dem ersten Stand gestartet gälte "Game On" als alte Ansage
+        sync_api.expect(page.locator("#status")).to_contain_text("Darts")
         page.get_by_text("501 spielen").click()
         for name in ("Anna", "Ben"):
             page.fill("#name", name)
             page.press("#name", "Enter")
+        # Erst mit beiden Namen in der Aufstellung starten, sie kommen vom Server
+        expect(page.locator("#names li")).to_have_count(2)
         page.click("#start")
         players = page.locator("#players li")
         expect(players).to_have_count(2)
@@ -309,12 +314,18 @@ def test_result_after_the_last_finish_offers_rematch_and_new_game(page, tmp_path
         session.next_turn()
         expect(page.locator("#result")).to_be_visible()
 
+        assert fetched.count("game-on") == 1
         page.click("#rematch")
         expect(page.locator("#result")).to_be_hidden()
         expect(page.locator("#players .rest")).to_have_text(["501", "501"])
         expect(page.locator("#players .name")).to_have_text(["Anna", "Ben"])
         rematch = store.load_running_game()[1]
         assert (rematch.players, rematch.turns) == (("Anna", "Ben"), ())
+        for _ in range(200):
+            if fetched.count("game-on") == 2:
+                break
+            page.wait_for_timeout(100)
+        assert fetched.count("game-on") == 2
 
         play_to_the_finish()
         session.next_turn()
@@ -430,14 +441,18 @@ T20, S20 = (0, 102), (0, 135)
 
 def test_calls_play_one_after_another_and_not_again_after_reload(page, tmp_path):
     ids = {name: name for name in calibrations()}
-    session = LiveSession(Board(throw(1, "before")), calibrations(), tmp_path, ids)
+    store = GameStorage(tmp_path)  # ohne ihn gibt es keine Spielerrouten
+    session = LiveSession(Board(throw(1, "before")), calibrations(), tmp_path, ids, store=store)
     fetched = serve_calls(page, missing=("game-on",))
     with serve(create_live_app(session)) as server_url:
         session.start()
         page.goto(server_url)
+        # Vor dem ersten Stand gestartet gälte "Game On" als alte Ansage
+        sync_api.expect(page.locator("#status")).to_contain_text("Darts")
         page.get_by_text("501 spielen").click()
         page.fill("#name", "Anna")
         page.press("#name", "Enter")
+        sync_api.expect(page.locator("#names li")).to_have_count(1)
         page.click("#start")
         wait_for(page, fetched, ["game-on"])
 
