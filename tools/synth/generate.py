@@ -162,6 +162,7 @@ def write_turn(job: Job, out: Path, real: RealTurns) -> str:
         "case": job.case,
         "spec": asdict(job.spec) | {"traits": traits(job.spec)},
         "seed": job.seed,
+        "makes_case": planned.makes_case(),
         "source": f"{job.source.parent.name}/{job.source.name}",
     }
     path.write_text(json.dumps(written, indent=2), encoding="utf-8")

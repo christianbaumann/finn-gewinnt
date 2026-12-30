@@ -17,13 +17,16 @@ from finn_gewinnt.domain.turn import Confidence
 # So viele Bereiche für Zahlenfelder mit mehr verschiedenen Werten
 NUMBER_GROUPS = 4
 NO_SYNTH = "ohne synth"
+MAKES_CASE = "makes_case"
 
 
 def load_synth(turns: Path, throws: Sequence[accuracy.Throw]) -> dict[str, dict]:
-    """Je Wurf mit `synth` in meta.json: part, case und die Felder aus spec."""
+    """Je Wurf mit `synth` in meta.json: part, case, die Felder aus spec und, falls gespeichert,
+    ob der Dart den Fall ausmacht.
+    """
     result = {}
     for throw in throws:
-        folder = throw.name.rsplit(" Dart ", 1)[0]
+        folder, number = throw.name.rsplit(" Dart ", 1)
         meta = json.loads((turns / folder / META_FILE).read_text(encoding="utf-8"))
         synth = meta.get("synth")
         if synth:
@@ -32,6 +35,9 @@ def load_synth(turns: Path, throws: Sequence[accuracy.Throw]) -> dict[str, dict]
                 "case": synth["case"] or "keiner",
                 **_flatten(synth["spec"], "spec."),
             }
+            # Ältere Sätze haben die Markierung nicht
+            if MAKES_CASE in synth:
+                result[throw.name][MAKES_CASE] = synth[MAKES_CASE][int(number) - 1]
     return result
 
 
@@ -75,21 +81,33 @@ def _share(throws: Sequence[accuracy.Throw]) -> str:
     return f"{right}/{len(throws)} = {right / len(throws):.1%}"
 
 
+def _section(
+    title: str, throws: Sequence[accuracy.Throw], values: Mapping[str, object]
+) -> list[str]:
+    labels = _group_labels(values)
+    lines = [f"\n{title} (richtig/gesamt)"]
+    for group in sorted(set(labels.values())):
+        members = [t for t in throws if labels[t.name] == group]
+        lines.append(f"  {group[1]:<20} {_share(members)}")
+    return lines
+
+
 def format_report(evaluation: accuracy.Evaluation, synth: Mapping[str, dict]) -> str:
     throws = evaluation.throws
     lines = [f"Richtig: {_share(throws)}"]
     fields = dict.fromkeys(["part", "case"])
-    fields |= dict.fromkeys(sorted({key for entry in synth.values() for key in entry}))
+    keys = {key for entry in synth.values() for key in entry} - {MAKES_CASE}
+    fields |= dict.fromkeys(sorted(keys))
     for field in fields:
         values = {
             t.name: synth[t.name].get(field, "fehlt") if t.name in synth else NO_SYNTH
             for t in throws
         }
-        labels = _group_labels(values)
-        lines.append(f"\n{field} (richtig/gesamt)")
-        for group in sorted(set(labels.values())):
-            members = [t for t in throws if labels[t.name] == group]
-            lines.append(f"  {group[1]:<20} {_share(members)}")
+        lines += _section(field, throws, values)
+        making = [t for t in throws if synth.get(t.name, {}).get(MAKES_CASE)]
+        if field == "case" and making:
+            cases = {t.name: synth[t.name]["case"] for t in making}
+            lines += _section("case, nur ausmachende Darts", making, cases)
     sure = [t for t in throws if not t.correct and t.confidence is Confidence.SURE]
     lines.append(f'\nFalsche Treffer mit Status "sicher": {len(sure)}')
     lines += [f"  {t.name}: Soll {t.expected or '?'}, erkannt {t.found}" for t in sure]

@@ -108,6 +108,32 @@ def test_pushed_dart_turns_around_its_tip_when_a_later_one_hits():
         assert len(throw.poses(1)) == 1
 
 
+@pytest.mark.parametrize(
+    "case, expected",
+    [
+        ("eng", (False, True, True)),
+        ("verdeckt", (False, False, True)),
+        ("rand", (True, True, True)),
+        ("draht", (True, True, True)),
+        ("geneigt", (True, True, True)),
+    ],
+)
+def test_darts_that_make_up_the_case_are_marked(case, expected):
+    assert planned(case)[0].makes_case() == expected
+
+
+def test_only_the_pushing_dart_makes_up_a_push():
+    throws = planned("angestoßen")
+
+    assert {throw.push.by for throw in throws} == {1, 2}
+    for throw in throws:
+        assert throw.makes_case() == tuple(n == throw.push.by for n in range(3))
+
+
+def test_no_dart_of_a_real_like_throw_makes_up_a_case():
+    assert plan_real(REAL, REFERENCE_DART, 1).makes_case() == (False, False, False)
+
+
 def barrel_gap(a, b):
     """Kleinster Abstand der Barrel-Achsen, unabhängig vom Modul gerechnet."""
     z = np.linspace(20, 53, 200)

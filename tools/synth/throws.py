@@ -82,6 +82,17 @@ class PlannedThrow:
             poses[self.push.dart] = self.push.after
         return tuple(poses)
 
+    def makes_case(self) -> tuple[bool, ...]:
+        """Je Dart, ob er den Problemfall ausmacht, wie echt keiner."""
+        numbers = range(len(self.placements))
+        if self.case == "eng":
+            return tuple(n > 0 for n in numbers)
+        if self.case == "verdeckt":
+            return tuple(n == numbers[-1] for n in numbers)
+        if self.case == "angestoßen":
+            return tuple(n == self.push.by for n in numbers)
+        return tuple(self.case is not None for _ in numbers)
+
 
 @dataclass(frozen=True)
 class _Body:

@@ -217,6 +217,7 @@ def test_images_show_the_poses_before_and_after_each_dart(data, tmp_path, render
         "case": "angestoßen",
         "spec": asdict(REFERENCE_DART) | {"traits": traits(REFERENCE_DART)},
         "seed": job.seed,
+        "makes_case": [n == planned.push.by for n in range(3)],
         "source": f"{job.source.parent.name}/{job.source.name}",
     }
 

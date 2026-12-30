@@ -199,3 +199,34 @@ def test_value_on_range_boundary_belongs_to_the_upper_range():
     output = report.format_report(accuracy.Evaluation(throws, 0, 0, 0), synth)
 
     assert "0.7 bis 0.9 2/2" in " ".join(output.split())
+
+
+def test_share_per_case_counts_only_the_darts_that_make_it_up(shots, tmp_path, capsys):
+    # Drei Darts je Aufnahme: falsch sind der erste und der dritte
+    darts = []
+    ids = {}
+    for index, right in enumerate((False, True, False)):
+        shot, calibrations, found = shots[index]
+        point = found if right else _other_field(found)
+        darts.append((Dart(correction=Correction(point)), shot, False))
+        ids = {camera: camera for camera in calibrations}
+    turns = tmp_path / "turns"
+    for name, case, marks in (("a", "eng", [False, True, True]), ("b", "rand", None)):
+        storage.save_turn(turns / name, darts, ids, shots[0][1], verified=True)
+        meta_path = turns / name / "meta.json"
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        meta["synth"] = _synth("schwierig", case, 6.0, "rot", 30)
+        # Ohne Markierung wie in älteren Sätzen
+        if marks:
+            meta["synth"]["makes_case"] = marks
+        meta_path.write_text(json.dumps(meta), encoding="utf-8")
+
+    output = _run(capsys, turns)
+
+    assert _section(output, "case") == ["eng 1/3 = 33.3%", "rand 1/3 = 33.3%"]
+    assert _section(output, "case, nur ausmachende Darts") == ["eng 1/2 = 50.0%"]
+    assert "makes_case" not in output
+
+
+def test_sets_without_the_mark_are_reported_without_that_section(turns, capsys):
+    assert "ausmachende" not in _run(capsys, turns)
