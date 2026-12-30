@@ -1,8 +1,9 @@
 """Erzeugt künstliche Testsätze, lesbar für `evaluate` und `report`, braucht die Gruppe `synth`.
 
-Als leere Scheiben dienen echte Aufnahmen aus `<data>/turns*` mit ganzen Bildern. Zugeschnittene
-entfallen: Ihnen fehlt der Rand, in den die Flights randnaher Darts ragen. Je Problemfall und
-Teil wechseln sich die Aufbauten (Kalibrierungen) ab.
+Als leere Scheiben dienen echte Aufnahmen mit ganzen Bildern aus `--empties`, wie echt verteilte
+Würfe folgen den Aufnahmen aus `--real`, beides Ordner unter `--data`. Zugeschnittene Aufnahmen
+taugen nicht als leere Scheibe: Ihnen fehlt der Rand, in den die Flights randnaher Darts ragen.
+Je Problemfall und Teil wechseln sich die Aufbauten (Kalibrierungen) ab.
 
 Der Zielordner entsteht erst, wenn alle Aufnahmen fertig sind, vorher liegt alles in `<out>.tmp`.
 
@@ -18,10 +19,12 @@ import shutil
 import sys
 from collections.abc import Sequence
 from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures.process import BrokenProcessPool
 from dataclasses import asdict, dataclass
 from functools import partial
 from pathlib import Path
 
+import cv2
 import numpy as np
 
 from finn_gewinnt import storage
@@ -36,8 +39,14 @@ from tools.synth.variants import traits, variants
 
 SETS = ("referenz", "varianten")
 PARTS = ("schwierig", "wie-echt")
-# Jedes Rendern nutzt schon mehrere Kerne
 JOBS = 6
+# Rechenfäden eines Laufs über alle Prozesse, am Rechner wird nebenher gearbeitet
+THREADS = 12
+# Mit nur einem Faden bleibt das Rendern von Mitsuba hängen
+MIN_THREADS = 2
+# Fest, damit neue Ordner unter `data` den Satz eines Startwerts nicht ändern
+EMPTY_FOLDERS = ("turns-check", "turns-check2")
+REAL_FOLDERS = ("turns", "turns-check", "turns-check2")
 
 
 @dataclass(frozen=True)
@@ -54,21 +63,40 @@ def _seed(*entropy: int) -> int:
     return int(np.random.SeedSequence(entropy).generate_state(1)[0])
 
 
-def empty_sources(data: Path) -> list[list[Path]]:
-    """Aufnahmen mit ganzen Bildern, deren erster Dart ein Vorher-Bild hat, je Aufbau."""
+def _empty_label(meta: dict) -> str | None:
+    """Bilder der leeren Scheibe des ersten Eintrags.
+
+    Nach einem nicht erkannten Dart steckt dort im Vorher-Bild schon einer. Nur ältere Aufnahmen
+    ohne `empty` haben nichts Besseres als das Vorher-Bild.
+    """
+    first = meta["darts"][0] if meta["darts"] else {}
+    return first["empty"] if "empty" in first else first.get("before")
+
+
+def _folders(data: Path, names: Sequence[str]) -> list[Path]:
+    folders = [data / name for name in names]
+    missing = [str(f) for f in folders if not f.is_dir()]
+    if missing:
+        raise RecordingError(f"Diese Ordner fehlen: {', '.join(missing)}")
+    return folders
+
+
+def empty_sources(folders: Sequence[Path]) -> list[list[Path]]:
+    """Aufnahmen mit ganzen Bildern und leerer Scheibe, je Aufbau."""
     setups: dict[str, list[Path]] = {}
-    for meta_path in sorted(data.glob("turns*/*/meta.json")):
+    for meta_path in sorted(path for f in folders for path in f.glob("*/meta.json")):
         if meta_path.parent.suffix == ".tmp":
             continue
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
         # Ohne ein einziges Bild fehlt "cameras"
         cameras = meta.get("cameras", {})
         full = all(c["crop_offset"] == [0, 0] for c in cameras.values())
-        if cameras and full and meta["darts"] and meta["darts"][0]["before"]:
+        if cameras and full and _empty_label(meta):
             setup = json.dumps([cameras[name]["board_to_image"] for name in sorted(cameras)])
             setups.setdefault(setup, []).append(meta_path.parent)
     if not setups:
-        raise RecordingError(f"Keine Aufnahme mit ganzen Bildern in {data}/turns*.")
+        names = ", ".join(map(str, folders))
+        raise RecordingError(f"Keine Aufnahme mit ganzen Bildern in {names}.")
     return list(setups.values())
 
 
@@ -109,7 +137,7 @@ def write_turn(job: Job, out: Path, real: RealTurns) -> str:
     calibrations = {name: c for name, (_, c) in saved.items()}
     ids = {name: unique_id for name, (unique_id, _) in saved.items()}
     meta = json.loads((job.source / storage.META_FILE).read_text(encoding="utf-8"))
-    photos = storage.load_images(job.source, meta["darts"][0]["before"])
+    photos = storage.load_images(job.source, _empty_label(meta))
     if job.case:
         cameras = [camera_from(c).position for c in calibrations.values()]
         planned = plan_case(job.case, job.spec, cameras, job.seed)
@@ -144,15 +172,31 @@ def write_turn(job: Job, out: Path, real: RealTurns) -> str:
     return job.name
 
 
+def _limit_threads(count: int) -> None:
+    """Sonst startet jeder Prozess so viele Fäden, wie der Rechner Kerne hat."""
+    import drjit as dr
+
+    dr.set_thread_count(count)
+    cv2.setNumThreads(0)  # nur 0 wirkt unter macOS und heißt ohne eigene Fäden
+
+
 def generate(
-    name: str, part: str, count: int, seed: int, data: Path, out: Path, jobs: int = JOBS
+    name: str,
+    part: str,
+    count: int,
+    seed: int,
+    data: Path,
+    out: Path,
+    jobs: int = JOBS,
+    empties: Sequence[str] = EMPTY_FOLDERS,
+    reals: Sequence[str] = REAL_FOLDERS,
 ) -> None:
     if out.exists():
         raise RecordingError(f"{out} gibt es schon. Bitte löschen oder anderen Ordner wählen.")
-    planned = plan_jobs(name, part, count, seed, empty_sources(data))
+    planned = plan_jobs(name, part, count, seed, empty_sources(_folders(data, empties)))
     real = []
     if part == "wie-echt":
-        real = load_real(sorted(p for p in data.glob("turns*") if p.is_dir()))
+        real = load_real(_folders(data, reals))
     draft = out.with_name(f"{out.name}.tmp")
     shutil.rmtree(draft, ignore_errors=True)
     draft.mkdir(parents=True)
@@ -165,7 +209,8 @@ def generate(
     if jobs == 1:
         report(map(write, planned))
     else:
-        with ProcessPoolExecutor(jobs) as pool:
+        threads = max(MIN_THREADS, THREADS // jobs)
+        with ProcessPoolExecutor(jobs, initializer=_limit_threads, initargs=(threads,)) as pool:
             report(pool.map(write, planned))
     draft.rename(out)
 
@@ -177,12 +222,37 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--count", type=int, required=True, help="Aufnahmen")
     parser.add_argument("--seed", type=int, required=True, help="Startwert")
     parser.add_argument("--out", type=Path, required=True, help="Zielordner, darf nicht bestehen")
-    parser.add_argument("--data", type=Path, default=Path("data"), help="Ordner mit turns*")
+    parser.add_argument("--data", type=Path, default=Path("data"), help="Ordner der Aufnahmen")
+    parser.add_argument(
+        "--empties",
+        nargs="+",
+        default=EMPTY_FOLDERS,
+        help=f"Ordner unter --data für leere Scheiben (Vorgabe: {' '.join(EMPTY_FOLDERS)})",
+    )
+    parser.add_argument(
+        "--real",
+        nargs="+",
+        default=REAL_FOLDERS,
+        help=f"Ordner unter --data für wie-echt (Vorgabe: {' '.join(REAL_FOLDERS)})",
+    )
     parser.add_argument("--jobs", type=int, default=JOBS, help="parallele Prozesse")
     args = parser.parse_args(argv)
     try:
-        generate(args.set, args.part, args.count, args.seed, args.data, args.out, args.jobs)
-    except (CameraError, OSError, ValueError) as error:
+        generate(
+            args.set,
+            args.part,
+            args.count,
+            args.seed,
+            args.data,
+            args.out,
+            args.jobs,
+            args.empties,
+            args.real,
+        )
+    except BrokenProcessPool as error:
+        print(f"Fehler: Ein Rechenprozess ist abgebrochen: {error}", file=sys.stderr)
+        return 1
+    except (CameraError, OSError, RuntimeError, ValueError) as error:
         print(f"Fehler: {error}", file=sys.stderr)
         return 1
     return 0

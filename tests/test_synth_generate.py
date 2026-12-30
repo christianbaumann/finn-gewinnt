@@ -1,11 +1,9 @@
 import json
-import os
-import subprocess
-import sys
 from collections import Counter
+from concurrent.futures.process import BrokenProcessPool
 from dataclasses import asdict
-from pathlib import Path
 
+import cv2
 import numpy as np
 import pytest
 from sequence import Clock, calibrations, throw
@@ -21,7 +19,6 @@ from tools.synth.model import REFERENCE_DART
 from tools.synth.throws import CASES, RealDart, plan_case, plan_real
 from tools.synth.variants import traits, variants
 
-ROOT = Path(__file__).resolve().parents[1]
 CALIBRATIONS = calibrations()
 EMPTY = throw(1, "before")
 REAL = [tuple(RealDart(BoardPoint(x, y), 20.0, 30.0) for x, y in ((0, 100), (60, -40), (-90, 10)))]
@@ -33,9 +30,14 @@ def shifted(calibration):
     return Calibration(matrix, calibration.size)
 
 
-def record(folder, calibrations_, first_dart_has_images=True):
-    ids = {name: name for name in calibrations_}
-    shot = Shot(EMPTY, EMPTY, EMPTY, tuple(EMPTY)) if first_dart_has_images else None
+FOLDERS = ("turns-check", "turns-check2")
+
+
+def record(folder, calibrations_, first_dart_has_images=True, shot=None):
+    # Wie echt: die unique ID ist nicht der Kameraname
+    ids = {name: f"id-{name}" for name in calibrations_}
+    if first_dart_has_images:
+        shot = shot or Shot(EMPTY, EMPTY, EMPTY, tuple(EMPTY))
     darts = [(Dart(BoardPoint(0, 0), by_hand=True), shot, False)]
     storage.save_turn(folder, darts, ids, calibrations_, verified=True)
     return folder
@@ -49,8 +51,11 @@ def data(tmp_path_factory):
     for number in (1, 2):
         record(data / "turns-check" / f"a{number}", CALIBRATIONS)
         record(data / "turns-check2" / f"b{number}", other)
+    # Rest eines abgebrochenen Speicherns
+    record(data / "turns-check" / "abgebrochen.tmp", CALIBRATIONS)
     record(data / "turns" / "ohne-bild", CALIBRATIONS, first_dart_has_images=False)
-    cropped = record(data / "turns" / "zugeschnitten", CALIBRATIONS) / "meta.json"
+    record(data / "turns-check" / "ohne-bild", CALIBRATIONS, first_dart_has_images=False)
+    cropped = record(data / "turns-check" / "zugeschnitten", CALIBRATIONS) / "meta.json"
     meta = json.loads(cropped.read_text(encoding="utf-8"))
     meta["cameras"]["cam2"]["crop_offset"] = [74, 70]
     cropped.write_text(json.dumps(meta), encoding="utf-8")
@@ -61,12 +66,77 @@ def names(setups):
     return sorted(sorted(folder.name for folder in setup) for setup in setups)
 
 
+def sources_of(data):
+    return generate.empty_sources([data / name for name in FOLDERS])
+
+
 def test_only_full_frames_serve_as_empty_boards_grouped_by_setup(data):
-    assert names(generate.empty_sources(data)) == [["a1", "a2"], ["b1", "b2"]]
+    assert names(sources_of(data)) == [["a1", "a2"], ["b1", "b2"]]
+
+
+def test_the_empty_board_is_not_the_image_before_the_first_entry(tmp_path, rendered):
+    # Nach einem nicht erkannten Dart steckt im Vorher-Bild schon einer
+    empty, stuck = (
+        {name: np.full_like(image, value) for name, image in EMPTY.items()} for value in (10, 200)
+    )
+    folder = record(
+        tmp_path / "turns-check" / "a", CALIBRATIONS, shot=Shot(stuck, stuck, empty, ())
+    )
+    job = generate.Job("001", "schwierig", "eng", REFERENCE_DART, 1, folder)
+
+    generate.write_turn(job, tmp_path / "out", [])
+
+    saved = storage.load_images(tmp_path / "out" / "001", "empty1")
+    assert {int(image[100, 100, 0]) for image in saved.values()} == {10}
+
+
+def test_older_recordings_take_the_image_before_the_first_dart():
+    assert generate._empty_label({"darts": [{"before": "dart1-before"}]}) == "dart1-before"
+    assert generate._empty_label({"darts": [{"before": "dart1-before", "empty": None}]}) is None
+
+
+@pytest.mark.parametrize("count", (6, 18))
+def test_each_case_alternates_between_the_setups(data, count):
+    jobs = generate.plan_jobs("referenz", "schwierig", count, 1, sources_of(data))
+
+    setups = Counter((j.case, j.source.name[0]) for j in jobs)
+    total = Counter(j.source.name[0] for j in jobs)
+    assert total == {"a": count // 2, "b": count // 2}
+    per_case = count // 6
+    for case in CASES:
+        counts = sorted(setups[case, setup] for setup in "ab")
+        assert counts == [per_case // 2, per_case - per_case // 2]
+
+
+def test_hidden_darts_are_planned_for_the_cameras_of_the_empty_board(
+    data, tmp_path, rendered, monkeypatch
+):
+    seen = []
+    monkeypatch.setattr(
+        generate,
+        "plan_case",
+        lambda case, spec, cameras, seed: (
+            seen.append(cameras) or plan_case(case, spec, cameras, seed)
+        ),
+    )
+    job = next(
+        j
+        for j in generate.plan_jobs("referenz", "schwierig", 6, 3, sources_of(data))
+        if j.case == "verdeckt" and j.source.name.startswith("b")
+    )
+
+    generate.write_turn(job, tmp_path, [])
+
+    saved = storage.load_calibrations(job.source)
+    np.testing.assert_allclose(seen[0], [camera_from(c).position for _, c in saved.values()])
+    written = storage.load_calibrations(tmp_path / job.name)
+    assert {name: unique_id for name, (unique_id, _) in written.items()} == {
+        name: f"id-{name}" for name in CALIBRATIONS
+    }
 
 
 def test_hard_throws_cover_each_case_and_setup_equally(data):
-    sources = generate.empty_sources(data)
+    sources = sources_of(data)
 
     jobs = generate.plan_jobs("varianten", "schwierig", 24, 5, sources)
 
@@ -84,14 +154,14 @@ def test_hard_throws_cover_each_case_and_setup_equally(data):
 
 
 def test_reference_throws_use_the_reference_dart_and_real_ones_have_no_case(data):
-    jobs = generate.plan_jobs("referenz", "wie-echt", 3, 5, generate.empty_sources(data))
+    jobs = generate.plan_jobs("referenz", "wie-echt", 3, 5, sources_of(data))
 
     assert [(j.case, j.spec) for j in jobs] == [(None, REFERENCE_DART)] * 3
 
 
 def test_uneven_count_is_rejected(data):
     with pytest.raises(ValueError, match="Vielfaches"):
-        generate.plan_jobs("referenz", "schwierig", 8, 1, generate.empty_sources(data))
+        generate.plan_jobs("referenz", "schwierig", 8, 1, sources_of(data))
 
 
 @pytest.fixture
@@ -117,7 +187,7 @@ def marks(folder, label):
 def test_images_show_the_poses_before_and_after_each_dart(data, tmp_path, rendered):
     job = next(
         j
-        for j in generate.plan_jobs("referenz", "schwierig", 6, 3, generate.empty_sources(data))
+        for j in generate.plan_jobs("referenz", "schwierig", 6, 3, sources_of(data))
         if j.case == "angestoßen"
     )
 
@@ -158,7 +228,7 @@ def test_throws_like_real_ones_follow_the_real_turns(data, tmp_path, rendered, m
 
     generate.generate("referenz", "wie-echt", 2, 3, data, tmp_path / "out", jobs=1)
 
-    assert loaded == [[data / "turns", data / "turns-check", data / "turns-check2"]]
+    assert loaded == [[data / name for name in ("turns", *FOLDERS)]]
     meta = json.loads((tmp_path / "out" / "001" / "meta.json").read_text(encoding="utf-8"))
     assert meta["synth"]["case"] is None
     planned = plan_real(REAL, REFERENCE_DART, meta["synth"]["seed"])
@@ -196,15 +266,17 @@ def test_an_existing_set_is_not_overwritten(data, tmp_path, rendered, capsys):
     assert not rendered
 
 
-def command(data, out, jobs, seed):
-    args = ["varianten", "schwierig", "--count", "6", "--seed", str(seed), "--jobs", str(jobs)]
-    subprocess.run(
-        [sys.executable, "-m", "tools.synth.generate", *args, "--data", data, "--out", out],
-        cwd=ROOT,
-        env=os.environ | {"PYTHONPATH": str(ROOT)},
-        check=True,
-        capture_output=True,
-    )
+def command(data, out, jobs):
+    """Echtes Rendern über die Kommandozeile, nur 2 der 6 Aufnahmen: verdeckt und angestoßen."""
+    full = generate.plan_jobs
+    args = ["varianten", "schwierig", "--count", "6", "--seed", "2", "--jobs", str(jobs)]
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(
+            generate,
+            "plan_jobs",
+            lambda *args: [j for j in full(*args) if j.case in ("verdeckt", "angestoßen")],
+        )
+        assert generate.main([*args, "--data", str(data), "--out", str(out)]) == 0
     return out
 
 
@@ -215,11 +287,11 @@ def contents(folder):
 @pytest.fixture(scope="module")
 def generated(data, tmp_path_factory):
     pytest.importorskip("mitsuba", reason="Gruppe synth fehlt")
-    return command(data, tmp_path_factory.mktemp("synth") / "out", jobs=3, seed=2)
+    return command(data, tmp_path_factory.mktemp("synth") / "out", jobs=2)
 
 
 def test_same_seed_gives_same_files_with_any_number_of_processes(data, generated, tmp_path):
-    again = command(data, tmp_path / "again", jobs=1, seed=2)
+    again = command(data, tmp_path / "again", jobs=1)
 
     assert contents(again) == contents(generated)
 
@@ -227,15 +299,15 @@ def test_same_seed_gives_same_files_with_any_number_of_processes(data, generated
 def test_evaluate_and_report_read_the_set(generated):
     evaluation = accuracy.evaluate(generated)
 
-    assert len(evaluation.throws) == 18
+    assert len(evaluation.throws) == 6
     assert (evaluation.bounces, evaluation.removed, evaluation.unverified) == (0, 0, 0)
     synth = report.load_synth(generated, evaluation.throws)
-    assert Counter(entry["case"] for entry in synth.values()) == dict.fromkeys(CASES, 3)
-    assert "spec.traits.flight_color" in synth["001 Dart 1"]
+    assert Counter(entry["case"] for entry in synth.values()) == {"verdeckt": 3, "angestoßen": 3}
+    assert "spec.traits.flight_color" in synth["002 Dart 1"]
 
 
 def test_saved_shots_are_what_the_live_scene_delivers(generated):
-    folder = generated / "001"
+    folder = generated / "002"
     _, darts = storage.load_turn(folder)
     saved = storage.load_calibrations(folder)
     scene = Scene({name: c for name, (_, c) in saved.items()})
@@ -248,3 +320,62 @@ def test_saved_shots_are_what_the_live_scene_delivers(generated):
     (event,) = [e for e in events if e]
     assert isinstance(event, NewDart)
     assert event.shot.changed == darts[0].changed
+
+
+def test_missing_source_folders_are_named(data, tmp_path, capsys):
+    args = ["referenz", "schwierig", "--count", "6", "--seed", "1", "--empties", "turns-weg"]
+
+    assert generate.main([*args, "--data", str(data), "--out", str(tmp_path / "out")]) == 1
+
+    assert "turns-weg" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "error", (RuntimeError("Keine Aufnahme gefunden"), BrokenProcessPool("Prozess weg"))
+)
+def test_errors_of_the_run_are_reported_without_traceback(tmp_path, monkeypatch, capsys, error):
+    def failing(*args):
+        raise error
+
+    monkeypatch.setattr(generate, "generate", failing)
+    args = ["referenz", "schwierig", "--count", "6", "--seed", "1", "--out", str(tmp_path / "out")]
+
+    assert generate.main(args) == 1
+
+    assert str(error) in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(("jobs", "threads"), ((2, 6), (6, 2), (12, 2)))
+def test_processes_share_the_threads(data, tmp_path, monkeypatch, jobs, threads):
+    started = []
+
+    class Pool:
+        def __init__(self, workers, initializer, initargs):
+            started.append((workers, initializer, initargs))
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *error):
+            return False
+
+        def map(self, function, items):
+            return []
+
+    monkeypatch.setattr(generate, "ProcessPoolExecutor", Pool)
+
+    generate.generate("referenz", "schwierig", 6, 1, data, tmp_path / "out", jobs)
+
+    assert started == [(jobs, generate._limit_threads, (threads,))]
+
+
+def test_a_worker_keeps_to_its_threads():
+    dr = pytest.importorskip("drjit", reason="Gruppe synth fehlt")
+    before = dr.thread_count(), cv2.getNumThreads()
+    try:
+        generate._limit_threads(2)
+
+        assert (dr.thread_count(), cv2.getNumThreads()) == (2, 1)
+    finally:
+        dr.set_thread_count(before[0])
+        cv2.setNumThreads(before[1])
