@@ -264,3 +264,27 @@ Der Gewinn ist klein:
 - Echte Würfe mit leichtem Rauschen und `DIFF_THRESHOLD` 26 und 30 (10 Versuche): im Mittel 337,4 statt 335,4 richtig.
 
 Die bewegte Lage selbst zu schätzen lohnt kaum: Selbst mit der bekannten Lage abgezogen sind nur 37/40 stoßende Darts richtig.
+
+## Längs blickende Kamera (2026-12-30)
+
+Aus zwei Linien und den Orten ihrer Kameras folgt die Dartachse im Raum. Schaut die dritte Kamera unter 20 Grad darauf und liegt ihre Linie über 3 mm neben dem Schnittpunkt des Paars, zählt das Paar, Status "knapp". Das gilt nur, wenn die Spitzenenden des Paars im Mittel höchstens 30 mm vom Schnittpunkt liegen, und ändert nur etwas, wenn sich das Feld ändert. Die Kameraorte sind aus der Kalibrierung geschätzt.
+
+Gemessen an denselben Sätzen wie oben (Startwert 1), Kontrollsatz nicht ausgewertet.
+
+| Würfe | vorher | nachher |
+|---|---|---|
+| Referenz schwierig | 345/360 | 349/360 |
+| Varianten schwierig | 339/360 | 339/360 |
+| Referenz wie echt | 117/120 | 117/120 |
+| Varianten wie echt | 113/120 | 113/120 |
+| geneigt | 114/120 | 117/120 |
+| Draht | 116/120 | 117/120 |
+| Echt | 338/347 | 338/347 |
+| Echt mit allen Kameras | 340/347 | 340/347 |
+| Falsch mit "sicher", künstlich und echt | 0 | 0 |
+| Richtig mit "sicher", künstlich / echt | 454 / 213 | 454 / 213 |
+
+- Alle 4 neu richtigen Würfe sind aus dem Referenzsatz.
+- Grenzwinkel 20 bis 23 Grad gibt dasselbe, 15 bis 19 einen Wurf weniger, 25 und 30 machen 1 und 2 künstliche Würfe neu falsch.
+- Echte Würfe mit leichtem Rauschen und `DIFF_THRESHOLD` 26, 28 und 30 (6 Versuche): kein Wurf ändert sein Feld zum Guten oder Schlechten.
+- `finn-gewinnt detect` übergibt keine Kameraorte, dort entfällt die Regel.

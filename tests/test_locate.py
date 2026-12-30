@@ -1,5 +1,6 @@
 import math
 
+import numpy as np
 import pytest
 
 from finn_gewinnt.domain import board
@@ -186,3 +187,101 @@ def test_near_boundary_is_close():
 )
 def test_without_two_usable_lines_there_is_no_hit(lines):
     assert locate(lines) is None
+
+
+# Zwei Kameras schauen schräg auf den Dart in T20, der zur dritten hin geneigt ist
+PAIR_CAMERAS = [np.array((-100.0, -400.0, 300.0)), np.array((400.0, -100.0, 300.0))]
+DART = np.array((0.0, -0.6, 0.8))
+
+
+def seen(camera: np.ndarray, tip: BoardPoint):
+    """Linie, die eine Kamera von einem Dart in Richtung DART sieht."""
+    above = np.array((tip.x, tip.y, 0)) + 100 * DART
+    x, y, _ = camera + (above - camera) * camera[2] / (camera[2] - above[2])
+    return BoardPoint(float(x), float(y)), tip
+
+
+def lengthwise_camera(degrees: float, tip: BoardPoint = T20) -> np.ndarray:
+    """Kamera, die um degrees neben der Dartachse auf die Spitze bei tip schaut."""
+    angle = math.radians(degrees)
+    side = np.array((math.sin(angle), 0, 0))
+    return np.array((tip.x, tip.y, 0)) + 500 * (math.cos(angle) * DART + side)
+
+
+def lengthwise_throw(across=-5.0, degrees=10.0, tip=T20, back=15.0):
+    """Linien und Kameraorte. Die Linien des Paars enden back mm vor der Spitze, die dritte
+    liegt across mm neben ihr.
+    """
+    lines = []
+    for camera in PAIR_CAMERAS:
+        tail, end = seen(camera, tip)
+        step = back / distance(tail, end)
+        short = BoardPoint(end.x + step * (tail.x - end.x), end.y + step * (tail.y - end.y))
+        lines.append((tail, short))
+    lines.append(shifted(tip, 90, across))
+    return lines, [*PAIR_CAMERAS, lengthwise_camera(degrees, tip)]
+
+
+# Knapp am Draht zur 1, die dritte Linie zieht den Schnitt aller drei darüber
+NEAR_WIRE = board.polar(60, 8.95)
+
+
+@pytest.mark.parametrize("third", range(3))
+def test_contradicting_line_of_lengthwise_camera_is_dropped(third):
+    lines, cameras = lengthwise_throw(tip=NEAR_WIRE)
+    lines.insert(third, lines.pop())
+    cameras.insert(third, cameras.pop())
+
+    hit = locate(lines, cameras)
+
+    assert score_at(locate(lines).point).label == "1"
+    assert locate(lines).cameras == 3
+    assert distance(hit.point, NEAR_WIRE) < 0.01
+    assert (hit.cameras, hit.confidence) == (2, Confidence.CLOSE)
+
+
+@pytest.mark.parametrize(("degrees", "cameras_used"), [(19, 2), (21, 3)])
+def test_only_nearly_lengthwise_camera_is_dropped(degrees, cameras_used):
+    assert locate(*lengthwise_throw(degrees=degrees, tip=NEAR_WIRE)).cameras == cameras_used
+
+
+@pytest.mark.parametrize(("across", "cameras_used"), [(-3.1, 2), (-2.9, 3)])
+def test_lengthwise_camera_is_kept_without_contradiction(across, cameras_used):
+    assert locate(*lengthwise_throw(across, tip=NEAR_WIRE)).cameras == cameras_used
+
+
+def test_unchanged_field_keeps_status():
+    lines, cameras = lengthwise_throw(across=-4, tip=board.polar(60, 0))
+
+    hit = locate(lines, cameras)
+
+    assert hit == locate(lines)
+    assert (hit.cameras, hit.confidence) == (3, Confidence.SURE)
+
+
+# Die Enden liegen im Mittel back vom Schnitt des Paars
+@pytest.mark.parametrize(("back", "cameras_used"), [(29, 2), (31, 3)])
+def test_pair_has_to_end_close_to_its_tips(back, cameras_used):
+    lines, cameras = lengthwise_throw(tip=NEAR_WIRE, back=back)
+
+    assert locate(lines, cameras).cameras == cameras_used
+
+
+@pytest.mark.parametrize("unknown", range(3))
+def test_unknown_camera_position_changes_nothing(unknown):
+    lines, cameras = lengthwise_throw(tip=NEAR_WIRE)
+    cameras[unknown] = None
+
+    assert locate(lines, cameras) == locate(lines)
+
+
+def test_coinciding_view_planes_give_no_dart_axis():
+    """Beide Kameras sehen dieselbe Linie aus derselben Ebene: keine Achse im Raum."""
+    lines = [line(T20, 0), line(T20, 0), shifted(T20, 90, 8)]
+    cameras = [
+        np.array((0.0, 0.0, 300.0)),
+        np.array((0.0, 200.0, 500.0)),
+        np.array((T20.x, T20.y, 400.0)),
+    ]
+
+    assert locate(lines, cameras) == locate(lines)

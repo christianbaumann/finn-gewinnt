@@ -67,14 +67,15 @@ def recognize(
     changed: Iterable[str],
 ) -> Recognition:
     """Gleich für laufende und gespeicherte Bilder."""
-    axes, lines = {}, []
+    axes, lines, cameras = {}, [], []
     for name in changed:
         calibration = calibrations[name]
         axis = find_dart_axis(before[name], after[name], calibration, empty[name])
         if axis:
             axes[name] = axis
             lines.append(calibration.to_board(axes[name]))
-    return Recognition(locate(lines), axes)
+            cameras.append(calibration.camera_position())
+    return Recognition(locate(lines, cameras), axes)
 
 
 @dataclass(frozen=True)

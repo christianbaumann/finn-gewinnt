@@ -1,6 +1,7 @@
 """Einstichpunkt aus den Dartachsen mehrerer Kameras, mit Sicherheit."""
 
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass
 from itertools import combinations
 
@@ -26,6 +27,8 @@ MAX_TIP_GAP_MM = 30.0
 # Näher an der Feldgrenze ist ein Treffer höchstens knapp, bei Widerspruch um diesen weiter
 MIN_BOUNDARY_MM = 2.0
 SURE_CAMERAS = 3
+# Schaut eine Kamera näher an der Dartachse auf den Dart, ist ihre Linie ungenau
+MAX_LENGTHWISE_DEGREES = 20.0
 
 
 @dataclass(frozen=True)
@@ -114,13 +117,70 @@ def _select(lines: list[_Line]) -> _Candidate | None:
     return None
 
 
-def locate(lines: list[BoardLine]) -> Hit | None:
-    """None, wenn weniger als 2 Kameras brauchbar sind."""
-    best = _select([_line(line) for line in lines])
+def _view_plane(line: _Line, camera: np.ndarray) -> np.ndarray:
+    """Normale der Ebene durch die Kamera und ihre Linie auf der Scheibe."""
+    along = np.array((-line.normal[1], line.normal[0], 0.0))
+    normal = np.cross(along, camera - np.r_[line.tip, 0.0])
+    return normal / np.linalg.norm(normal)
+
+
+def _lengthwise_angle(
+    pair: list[_Line], cameras: list[np.ndarray], other: np.ndarray, point: np.ndarray
+) -> float | None:
+    """Winkel in Grad, unter dem die Kamera other auf den Dart schaut, den das Paar in 3D sieht."""
+    axis = np.cross(
+        *(_view_plane(line, camera) for line, camera in zip(pair, cameras, strict=True))
+    )
+    ray = other - np.r_[point, 0.0]
+    length = np.linalg.norm(axis) * np.linalg.norm(ray)
+    if np.isclose(length, 0):
+        return None
+    return math.degrees(math.acos(min(1.0, float(abs(axis @ ray) / length))))
+
+
+def _without_lengthwise(
+    lines: list[_Line], cameras: Sequence[np.ndarray | None]
+) -> _Candidate | None:
+    """Das Paar, dem eine fast längs auf den Dart schauende dritte Kamera widerspricht."""
+    if len(lines) != SURE_CAMERAS or any(camera is None for camera in cameras):
+        return None
+    for first, second, other in ((0, 1, 2), (0, 2, 1), (1, 2, 0)):
+        pair = [lines[first], lines[second]]
+        best = _best(pair, MIN_LINES)
+        if (
+            best is None
+            or best.tip_distance > MAX_TIP_GAP_MM
+            or lines[other].distance(best.point) <= CONSISTENT_DISTANCE_MM
+        ):
+            continue
+        positions = [cameras[first], cameras[second]]
+        angle = _lengthwise_angle(pair, positions, cameras[other], best.point)
+        if angle is not None and angle < MAX_LENGTHWISE_DEGREES:
+            return best
+    return None
+
+
+def _point(candidate: _Candidate) -> BoardPoint:
+    x, y = candidate.point
+    return BoardPoint(float(x), float(y))
+
+
+def locate(
+    lines: list[BoardLine], cameras: Sequence[np.ndarray | None] | None = None
+) -> Hit | None:
+    """None, wenn weniger als 2 Kameras brauchbar sind.
+
+    cameras: je Linie der Ort der Kamera in Scheiben-mm, soweit bekannt.
+    """
+    found = [_line(line) for line in lines]
+    best = _select(found)
     if best is None:
         return None
-    x, y = best.point
-    point = BoardPoint(float(x), float(y))
+    point = _point(best)
+    pair = _without_lengthwise(found, cameras) if cameras else None
+    # Nur ein anderes Feld ändert etwas, sonst bleiben Punkt und Status
+    if pair and board.score_at(_point(pair)) != board.score_at(point):
+        return Hit(_point(pair), pair.cameras, Confidence.CLOSE)
     sure = (
         best.cameras >= SURE_CAMERAS
         and board.boundary_distance(point) >= MIN_BOUNDARY_MM + best.line_distance
