@@ -60,7 +60,8 @@ def test_live_assigns_replugged_cameras(seen, data, tmp_path, monkeypatch):
 
     assert cli.main(["live", "--data", str(data), "--turns", str(tmp_path)]) == 0
 
-    ((_, source, *_, camera_ids),) = served
+    ((_, source, *_, store, camera_ids),) = served
+    assert store.folder == cli.DATA_DIR
     assert camera_ids == {name: unique_id for unique_id, name in seen.items()}
     assert {n: i for n, (i, _) in storage.load_calibrations(data).items()} == camera_ids
     for frame in source.read().frames:
