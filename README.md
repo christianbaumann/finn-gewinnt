@@ -51,6 +51,7 @@ Werfen, Ergebnis prüfen, korrigieren, "Aufnahme bestätigen", Darts ziehen. Fü
 | Ansagen aufnehmen und schneiden | [docs/ansagen.md](docs/ansagen.md) |
 | Messverfahren und Ergebnisse | [docs/genauigkeit.md](docs/genauigkeit.md) |
 | Konzept | [docs/brainstorm/index.html](docs/brainstorm/index.html) |
+| iPad, Android, iPhone: was geht | [docs/plattformen.md](docs/plattformen.md) |
 | Offene Punkte | [backlog.md](backlog.md) |
 
 ## Entwicklung

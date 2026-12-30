@@ -1,6 +1,6 @@
 # Übergabe
 
-Stand 2026-12-30. Phase: implement, Umfang Tasks 14 bis 21 plus 22 bis 26. Gemergt: 14 bis 20, 22 bis 25. Offen: Task 26, dann 21.
+Stand 2026-12-30. Phase: implement, Umfang Tasks 14 bis 21 plus 22 bis 28. Gemergt: 14 bis 20, 22 bis 25. Offen: Tasks 26 bis 28, dann 21.
 
 Ziele: `synthetic-throws.md#ziele-je-problemfall`.
 
@@ -24,7 +24,7 @@ Ferner:
 
 ## Nächste Schritte
 
-1. Task 26, danach Task 21 als Abnahme. Fehlen Ziele, weiter nachbessern (Task 21).
+1. Tasks 26 und 27 (parallel möglich), dann 28, danach Task 21 als Abnahme. Fehlen Ziele, weiter nachbessern (Task 21).
 2. Ordner abschließen nach `.claude/rules/delivery-workflow.md`: README und CLAUDE.md prüfen, PR nach `main`. Den mergt der Nutzer.
 
 ## Gut zu wissen
@@ -37,6 +37,7 @@ Ferner:
 - Dort auch die Fehlerbilder (`task20/fehler/`) und Prüfskripte (`verify20/`).
 - `data/synth` belegt rund 19 GB.
 - Fixtures erzeugen: `/private/tmp/claude-501/s/476632256672/scratchpad/task24/make_fixture.py`.
+- Verbliebene Fehler nach Ursache und Prototypen (Stand Task 25): `/private/tmp/claude-501/s/476632256672/scratchpad/rest/`.
 
 ## Gescheitert
 
