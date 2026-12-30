@@ -11,6 +11,7 @@ from finn_gewinnt.domain import board
 from finn_gewinnt.domain.board import BoardPoint
 from finn_gewinnt.domain.game import Game, GameError
 from finn_gewinnt.domain.turn import TurnFullError, UnknownDartError
+from finn_gewinnt.game_storage import GameStorage
 from finn_gewinnt.web.app import ALLOWED_HOSTS, STATIC_DIR, jpeg, start_page
 from finn_gewinnt.web.session import LiveSession, TurnEndedError
 
@@ -32,6 +33,10 @@ class GameBody(BaseModel):
     play_on: bool = False
 
 
+class PlayerBody(BaseModel):
+    name: str
+
+
 class DartBody(TurnBody):
     position: tuple[FiniteFloat, FiniteFloat] | None  # mm, None: Abpraller
 
@@ -46,6 +51,21 @@ def _failed(request: Request, error: Exception) -> JSONResponse:
 
 def _rejected(request: Request, error: GameError) -> JSONResponse:
     return JSONResponse({"detail": str(error)}, 422)
+
+
+def _add_player_routes(app: FastAPI, store: GameStorage) -> None:
+    @app.get("/api/players")
+    def players() -> list[str]:
+        return store.players()
+
+    @app.post("/api/players")
+    def add_player(body: PlayerBody) -> list[str]:
+        return store.add_player(body.name)
+
+    # :path, damit auch Namen mit "/" ankommen
+    @app.delete("/api/players/{name:path}")
+    def remove_player(name: str) -> list[str]:
+        return store.remove_player(name)
 
 
 def create_live_app(session: LiveSession, calibration_app: FastAPI | None = None) -> FastAPI:
@@ -121,6 +141,9 @@ def create_live_app(session: LiveSession, calibration_app: FastAPI | None = None
     def end_game() -> dict:
         session.end_game()
         return session.snapshot()
+
+    if session.store:
+        _add_player_routes(app, session.store)
 
     if calibration_app:
         app.mount("/kalibrierung", calibration_app)

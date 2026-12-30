@@ -8,6 +8,7 @@ import uvicorn
 
 from finn_gewinnt import storage
 from finn_gewinnt.cameras.source import FrameSource
+from finn_gewinnt.game_storage import GameStorage
 from finn_gewinnt.vision.calibration import Calibration
 from finn_gewinnt.web.app import create_app
 from finn_gewinnt.web.assign_app import create_assign_app
@@ -65,9 +66,10 @@ def serve_live(
     references: Mapping[str, np.ndarray],
     data_dir: Path,
     turns: Path,
+    store: GameStorage,
     camera_ids: Mapping[str, str],
 ) -> None:
-    session = LiveSession(source, calibrations, turns, camera_ids, references)
+    session = LiveSession(source, calibrations, turns, camera_ids, references, store)
     session.start()
     try:
         _server(create_session_app(session, data_dir), port).run()

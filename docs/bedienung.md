@@ -18,7 +18,8 @@
 
 ### 501
 
-- "501 spielen" aufklappen, Namen eingeben (1 bis 4, "Hinzufügen" oder Enter), mit den Pfeilen in die Startreihenfolge bringen.
+- "501 spielen" aufklappen, gespeicherte Spieler mit "Auswählen" aufstellen (1 bis 4) oder neue Namen eingeben ("Hinzufügen" oder Enter), mit den Pfeilen in die Startreihenfolge bringen.
+- "Abwählen" nimmt aus der Aufstellung, "Entfernen" löscht den gespeicherten Namen. Gespeicherte Spiele bleiben dabei unverändert.
 - Gewinn-Legs wählen, "Spiel starten". "bis alle fertig sind" gibt es mit 1 Leg ab 3 Spielern: Fertige werden übersprungen, bis nur noch einer übrig ist.
 - Regeln: Double Out. Unter 0, Rest 1 oder Rest 0 ohne Double ist überworfen und zählt 0. Jedes neue Leg beginnt der nächste Spieler.
 - Gewertet wird erst beim Ziehen der Darts, dann ist der Nächste dran. Bis dahin ändert eine Korrektur auch Überworfen und Finish.
@@ -28,7 +29,14 @@
 - Nach dem letzten Finish und dem Ziehen erscheint das Ergebnis: Rangliste nach Legs, bei Gleichstand nach dem kleineren Rest im letzten Leg, bei "bis alle fertig sind" nach der Reihenfolge der Finishes. Allein ohne Rangliste.
 - Werte je Spieler: Average je Spiel und je Leg, höchste Aufnahme, 100+ (100 bis 139), 140+ (140 bis 179), 180, höchstes Finish (Rest vor der Aufnahme) und Doppelquote (Finishes je Dart bei Rest 50 oder geradem Rest bis 40, fehlende Darts zählen beim Rest nach der Aufnahme, ohne solchen Dart "-").
 - "Revanche" startet mit denselben Spielern und Einstellungen, "Neues Spiel" führt zum Spielstart.
-- "Beenden" verwirft das Spiel ohne Rückfrage. Es wird noch nicht gespeichert, ein Neustart von `live` verliert es ebenfalls.
+- "Beenden" bricht das Spiel ohne Rückfrage ab, es läuft auch nach einem Neustart nicht weiter.
+
+### Ablage und Fortsetzen
+
+- Spieler: `data/players.json`. Spiele: je eine Datei `data/games/<Zeit>.json` mit Einstellungen, allen Aufnahmen und dem Stand `läuft`, `fertig` oder `abgebrochen`.
+- Geschrieben wird nach jeder gewerteten Aufnahme. `data/` liegt in dem Ordner, aus dem `live` gestartet wird, `--data` und `--turns` ändern das nicht.
+- Beim Start setzt `live` das jüngste Spiel fort, wenn es noch läuft. Nur die Darts der offenen Aufnahme gehen verloren. Unlesbare Dateien meldet das Terminal und überspringt sie.
+- Lässt sich nicht speichern, steht das oben auf der Seite, das Spiel läuft weiter.
 
 ### Korrigieren
 

@@ -2,6 +2,7 @@
 
 import contextlib
 import re
+import shutil
 import socket
 import threading
 import time
@@ -16,6 +17,7 @@ from sequence import Clock, calibrations, throw
 
 from finn_gewinnt import storage
 from finn_gewinnt.domain.board import SECTOR_DEGREES, SECTORS, polar
+from finn_gewinnt.game_storage import GameStorage
 from finn_gewinnt.vision.calibration import click_points
 from finn_gewinnt.web.app import create_app
 from finn_gewinnt.web.cameras import ReplayCatalog
@@ -167,7 +169,8 @@ class Board:
 def test_two_players_start_a_game_and_throw(page, tmp_path):
     board = Board(throw(1, "before"))
     ids = {name: name for name in calibrations()}
-    session = LiveSession(board, calibrations(), tmp_path / "turns", ids)
+    store = GameStorage(tmp_path)
+    session = LiveSession(board, calibrations(), tmp_path / "turns", ids, store=store)
     with serve(create_live_app(session)) as server_url:
         session.start()
         expect = sync_api.expect
@@ -176,14 +179,16 @@ def test_two_players_start_a_game_and_throw(page, tmp_path):
         expect(page.locator("#scoreboard")).to_be_hidden()
 
         page.get_by_text("501 spielen").click()
-        for name in ("Ben", "Caro", "Anna", "Anna"):
+        for count, name in enumerate(("Ben", "Caro", "Anna"), start=1):
             page.fill("#name", name)
             page.press("#name", "Enter")
-        page.click("#start")
+            expect(page.locator("#names li")).to_have_count(count)
+        page.fill("#name", "Anna")
+        page.press("#name", "Enter")
         expect(page.locator("#setup-notice")).to_contain_text("nur einmal")
+        expect(page.locator("#names li")).to_have_count(3)
 
-        page.get_by_role("button", name="Anna entfernen").last.click()
-        page.get_by_role("button", name="Caro entfernen").click()
+        page.get_by_role("button", name="Caro abwählen").click()
         page.get_by_role("button", name="Anna nach oben").click()
         expect(page.locator("#names li span")).to_have_text(["Anna", "Ben"])
         page.click("#start")
@@ -230,7 +235,9 @@ def throw_by_hand(session, *fields):
 
 def test_result_after_the_last_finish_offers_rematch_and_new_game(page, tmp_path):
     ids = {name: name for name in calibrations()}
-    session = LiveSession(Board(throw(1, "before")), calibrations(), tmp_path / "turns", ids)
+    store = GameStorage(tmp_path)
+    board = Board(throw(1, "before"))
+    session = LiveSession(board, calibrations(), tmp_path / "turns", ids, store=store)
     t20, t19, d12 = (20, 102), (19, 102), (12, 165)
 
     # Der Zweite gewinnt, damit sich Startreihenfolge und Rangliste unterscheiden
@@ -273,6 +280,8 @@ def test_result_after_the_last_finish_offers_rematch_and_new_game(page, tmp_path
         expect(page.locator("#result")).to_be_hidden()
         expect(page.locator("#players .rest")).to_have_text(["501", "501"])
         expect(page.locator("#players .name")).to_have_text(["Anna", "Ben"])
+        rematch = store.load_running_game()[1]
+        assert (rematch.players, rematch.turns) == (("Anna", "Ben"), ())
 
         play_to_the_finish()
         session.next_turn()
@@ -283,7 +292,7 @@ def test_result_after_the_last_finish_offers_rematch_and_new_game(page, tmp_path
         expect(page.locator("#names li span")).to_have_text(["Anna", "Ben"])
 
         # Allein gibt es keine Rangliste und damit keinen Platz
-        page.get_by_role("button", name="Ben entfernen").click()
+        page.get_by_role("button", name="Ben abwählen").click()
         page.click("#start")
         expect(players).to_have_count(1)
         for _ in range(2):
@@ -293,6 +302,51 @@ def test_result_after_the_last_finish_offers_rematch_and_new_game(page, tmp_path
         session.next_turn()
         expect(page.locator("#statistics th:visible").first).to_have_text("Spieler")
         expect(page.locator("#statistics tbody td").first).to_have_text("Anna")
+        session.stop()
+
+
+def test_saved_players_are_offered_as_text(page, tmp_path):
+    name = "Jörg <img src=x> & A/B?#"
+    store = GameStorage(tmp_path)
+    store.add_player(name)
+    ids = {n: n for n in calibrations()}
+    board = Board(throw(1, "before"))
+    session = LiveSession(board, calibrations(), tmp_path / "turns", ids, store=store)
+    with serve(create_live_app(session)) as server_url:
+        session.start()
+        expect = sync_api.expect
+        page.goto(server_url)
+        page.get_by_text("501 spielen").click()
+        expect(page.locator("#saved li span")).to_have_text([name])
+        expect(page.locator("#names li")).to_have_count(0)
+
+        choose = page.get_by_role("button", name=f"{name} auswählen")
+        choose.click()
+        expect(page.locator("#names li span")).to_have_text([name])
+        expect(choose).to_be_disabled()
+        page.click("#start")
+        expect(page.locator("#players .name")).to_have_text([name])
+        expect(page.locator("#players img, #saved img")).to_have_count(0)
+        expect(page.locator("#storage-error")).to_be_hidden()
+
+        page.click("#end")
+        page.get_by_role("button", name=f"{name} entfernen").click()
+        expect(page.locator("#saved li")).to_have_count(0)
+        expect(page.locator("#names li")).to_have_count(0)
+        assert store.players() == []
+
+        # Ein Schreibfehler wird gemeldet, das Spiel läuft trotzdem
+        (tmp_path / "players.json").unlink()
+        (tmp_path / "players.json").mkdir()
+        shutil.rmtree(tmp_path / "games")
+        (tmp_path / "games").write_text("im Weg", encoding="utf-8")
+        page.fill("#name", "Anna")
+        page.press("#name", "Enter")
+        expect(page.locator("#setup-notice")).to_contain_text("players.json")
+        expect(page.locator("#names li span")).to_have_text(["Anna"])
+        page.click("#start")
+        expect(page.locator("#players .name")).to_have_text(["Anna"])
+        expect(page.locator("#storage-error")).to_contain_text("games")
         session.stop()
 
 
