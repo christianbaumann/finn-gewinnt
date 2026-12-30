@@ -319,6 +319,8 @@ Gemessen an denselben Sätzen wie oben (Startwert 1), Kontrollsatz nicht ausgewe
 - Ohne die Regel für zwei Linien zeigen 3 weitere Darts ein falsches Feld statt keines Treffers. Allein ändert die Regel an diesen Sätzen nichts.
 - Weite: 25 und 30 px geben dieselben richtigen Würfe, 25 px 2 weniger mit "sicher". 20 px gewinnt nur 2 der 4, ab 35 px wird ein Wurf neu falsch.
 - Fleckgrenze: eng. 108 bis 121 px geben dasselbe Ergebnis, mit 107 oder 122 px ist ein Dart weniger richtig.
-- Ende der Linie: 236 bis 257 mm verlieren keinen richtigen Wurf, unter 236 mm geht einer verloren, ab 258 mm kommt ein falsches Feld zurück. Der Wert liegt nah an der oberen Grenze.
+- Ende der Linie: 236 bis 256 mm verlieren keinen richtigen Wurf, unter 236 mm geht einer verloren, ab 257 mm kommt ein falsches Feld zurück. Der Wert liegt rund 1 mm unter dieser Kante, die an einem Fall abgelesen ist.
 - Schnittpunkt: 176 bis 200 mm geben dasselbe.
-- Ins Bild gemalte Bewegung 10 bis 40 px neben der Scheibe (Balken oder Fleck in 1 oder 3 Kameras) sowie Rauschen und `DIFF_THRESHOLD` 26 und 30: echt ändert sich kein Wurf, bei den 145 künstlichen Darts mit Soll 0 samt den 4 neuen geht keiner verloren, je Versuch kommen 3 bis 4 dazu.
+- Ins Bild gemalte Bewegung 10 bis 40 px neben der Scheibe (Balken oder Fleck in 1 oder 3 Kameras) sowie Rauschen und `DIFF_THRESHOLD` 26 und 30: echt ändert sich kein Wurf. Bei den 145 künstlichen Darts mit Soll 0 samt den 4 neuen ging an diesen Störpositionen keiner verloren, je Versuch kamen 3 bis 4 dazu.
+- An anderen Störpositionen wurden in 870 Versuchen 2 künstliche Randdarts verdrängt (referenz-schwierig 055 Dart 1, varianten-schwierig 053 Dart 1), gegen 4 bis 5 gewonnene je Versuch.
+- Ohne neuen Dart erfindet `recognize` bei Bewegung neben der Scheibe in 2 oder 3 Kameras öfter einen Treffer als vorher: Balken in 3 Kameras 143 statt 49 von 330, Fleck in 3 Kameras 36 statt 1. Live ruft `Scene` die Erkennung erst ab 250 px Änderung in der Scheibe auf.
