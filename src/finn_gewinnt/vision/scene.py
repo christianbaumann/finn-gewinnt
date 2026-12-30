@@ -4,15 +4,22 @@ Verglichen wird nur innerhalb der Scheibe. Ausgewertet wird erst, wenn sie ruhig
 """
 
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 
 import numpy as np
 
 from finn_gewinnt.cameras.source import FrameSet
 from finn_gewinnt.domain import board
+from finn_gewinnt.domain.turn import Confidence
 from finn_gewinnt.vision.calibration import Calibration, ImageLine, align
-from finn_gewinnt.vision.dart_axis import change_mask, disc_mask, find_dart_axis, relit
+from finn_gewinnt.vision.dart_axis import (
+    DIFF_THRESHOLD,
+    change_mask,
+    disc_mask,
+    find_dart_axis,
+    relit,
+)
 from finn_gewinnt.vision.locate import Hit, locate
 
 # So lange ohne Bewegung, bis ausgewertet wird
@@ -33,6 +40,8 @@ REMOVAL_SHARE = 0.5
 CHECK_S = 1.0
 # Mit weniger Kameras gibt es keinen Treffer, das Vergleichsbild bleibt dann unberührt
 MIN_CAMERAS = 2
+# Zweiter Versuch für Kameras, die den Dart wegen geringen Kontrasts nicht sehen
+RETRY_DIFF_THRESHOLD = 20
 
 Images = Mapping[str, np.ndarray]
 
@@ -62,20 +71,43 @@ class Recognition:
 def recognize(
     before: Images,
     after: Images,
-    empty: Images,
+    empty: Images | None,
     calibrations: Mapping[str, Calibration],
     changed: Iterable[str],
 ) -> Recognition:
-    """Gleich für laufende und gespeicherte Bilder."""
-    axes, lines, cameras = {}, [], []
-    for name in changed:
-        calibration = calibrations[name]
-        axis = find_dart_axis(before[name], after[name], calibration, empty[name])
-        if axis:
-            axes[name] = axis
-            lines.append(calibration.to_board(axes[name]))
-            cameras.append(calibration.camera_position())
-    return Recognition(locate(lines, cameras), axes)
+    """Gleich für laufende und gespeicherte Bilder.
+
+    Kameras ohne Achse werden empfindlicher noch einmal durchsucht. Ergibt das einen Treffer,
+    ist er höchstens "knapp", sonst bleibt es beim ersten Ergebnis.
+    """
+
+    def search(names: Iterable[str], threshold: int) -> dict[str, ImageLine]:
+        found = {}
+        for name in names:
+            stuck = empty[name] if empty else None
+            axis = find_dart_axis(before[name], after[name], calibrations[name], stuck, threshold)
+            if axis:
+                found[name] = axis
+        return found
+
+    changed = list(changed)
+    axes = search(changed, DIFF_THRESHOLD)
+    added = search([name for name in changed if name not in axes], RETRY_DIFF_THRESHOLD)
+    if added:
+        # In der Reihenfolge der Kameras, wie beim ersten Versuch
+        both = axes | added
+        merged = {name: both[name] for name in changed if name in both}
+        hit = _hit(merged, calibrations)
+        if hit:
+            return Recognition(replace(hit, confidence=Confidence.CLOSE), merged)
+    return Recognition(_hit(axes, calibrations), axes)
+
+
+def _hit(axes: Mapping[str, ImageLine], calibrations: Mapping[str, Calibration]) -> Hit | None:
+    return locate(
+        [calibrations[name].to_board(axis) for name, axis in axes.items()],
+        [calibrations[name].camera_position() for name in axes],
+    )
 
 
 @dataclass(frozen=True)

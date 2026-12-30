@@ -8,6 +8,7 @@ import pytest
 
 from finn_gewinnt.cameras.source import Frame, FrameSet
 from finn_gewinnt.domain.board import polar, score_at
+from finn_gewinnt.domain.turn import Confidence
 
 _spec = importlib.util.spec_from_file_location(
     "record", Path(__file__).parents[1] / "tools" / "record.py"
@@ -111,3 +112,9 @@ def test_resume_fills_gap_and_keeps_later_throws(images, only_d15, calibrations,
 
     assert "Fertig: 2 von 3" in output or "Fertig: 3 von 3" in output
     assert [expected(tmp_path / f"dart-{n:02}") for n in (1, 2, 3)] == ["D15", "0", "D15"]
+
+
+def test_evaluates_like_live_with_second_search(faint_third_camera):
+    _, found, hit = record.evaluate(Path(__file__).parent / "fixtures" / "dart-04")
+
+    assert (found, hit.cameras, hit.confidence) == ("BULL", 3, Confidence.CLOSE)

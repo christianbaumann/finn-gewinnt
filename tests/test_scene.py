@@ -7,8 +7,17 @@ from sequence import FRAME_S, Clock, bumped, calibrations, hand, throw
 
 from finn_gewinnt.domain import board
 from finn_gewinnt.domain.board import score_at
-from finn_gewinnt.vision.dart_axis import disc_mask
-from finn_gewinnt.vision.scene import ADOPT_S, DartsPulled, NewDart, Phase, Scene
+from finn_gewinnt.domain.turn import Confidence
+from finn_gewinnt.vision.dart_axis import DIFF_THRESHOLD, disc_mask
+from finn_gewinnt.vision.scene import (
+    ADOPT_S,
+    RETRY_DIFF_THRESHOLD,
+    DartsPulled,
+    NewDart,
+    Phase,
+    Scene,
+    recognize,
+)
 
 # So schnell muss der Treffer vorliegen, gemessen ab dem ersten Bild mit Dart
 MAX_DELAY_S = 0.5
@@ -224,3 +233,65 @@ def test_bump_is_ignored_after_light_changed_with_darts_in_board(player):
     player.show(brighter(bumped(throw(2, "after"), empty, stuck), 1.3))
 
     assert player.fields == ["D20", "D6"]
+
+
+def board_line(calibration, degrees):
+    """Dartachse im Bild, deren Spitzenende in der T20 liegt."""
+    angle = np.radians(degrees)
+    way = np.array((np.cos(angle), np.sin(angle)))
+    tip = np.array((0.0, 102.0))
+    tail, tip = calibration.project(np.array([tip + 40 * way, tip]))
+    return tuple(tail), tuple(tip)
+
+
+def recognize_with(monkeypatch, plain, retried=()):
+    """`recognize` mit vorgegebenen Achsen je Kamera beim ersten und zweiten Versuch."""
+    cameras = calibrations()
+    degrees = {"cam1": 20, "cam2": 80, "cam3": 140}
+    names = {id(c): n for n, c in cameras.items()}
+    calls = []
+
+    def find(before, after, calibration, empty, threshold=DIFF_THRESHOLD):
+        name = names[id(calibration)]
+        calls.append((name, threshold))
+        seen = plain if threshold == DIFF_THRESHOLD else retried
+        return board_line(calibration, degrees[name]) if name in seen else None
+
+    monkeypatch.setattr("finn_gewinnt.vision.scene.find_dart_axis", find)
+    images = dict.fromkeys(cameras)
+    return recognize(images, images, images, cameras, list(cameras)), calls
+
+
+def test_only_cameras_without_axis_are_searched_again(monkeypatch):
+    found, calls = recognize_with(monkeypatch, ["cam1", "cam3"], ["cam2"])
+
+    assert [c for c in calls if c[1] != DIFF_THRESHOLD] == [("cam2", RETRY_DIFF_THRESHOLD)]
+    assert list(found.axes) == ["cam1", "cam2", "cam3"]
+    assert (score_at(found.hit.point).label, found.hit.cameras) == ("T20", 3)
+
+
+def test_hit_from_a_second_search_is_never_sure(monkeypatch):
+    plain, _ = recognize_with(monkeypatch, ["cam1", "cam2", "cam3"])
+    assert plain.hit.confidence == Confidence.SURE
+
+    found, _ = recognize_with(monkeypatch, ["cam1", "cam3"], ["cam2"])
+
+    assert found.hit.confidence == Confidence.CLOSE
+
+
+def test_three_axes_are_not_searched_again(monkeypatch):
+    _, calls = recognize_with(monkeypatch, ["cam1", "cam2", "cam3"])
+
+    assert {threshold for _, threshold in calls} == {DIFF_THRESHOLD}
+
+
+@pytest.mark.parametrize(
+    ("plain", "retried", "cameras"),
+    [(["cam1", "cam2"], [], 2), ([], ["cam3"], 0), (["cam1"], [], 0)],
+    ids=["Treffer bleibt", "nur eine neue Achse", "nichts Neues"],
+)
+def test_second_search_without_a_hit_changes_nothing(monkeypatch, plain, retried, cameras):
+    found, _ = recognize_with(monkeypatch, plain, retried)
+
+    assert list(found.axes) == plain
+    assert (found.hit.cameras if found.hit else 0) == cameras

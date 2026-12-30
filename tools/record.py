@@ -18,8 +18,8 @@ from finn_gewinnt.cameras.replay import ReplaySource
 from finn_gewinnt.cameras.source import CameraError, FrameSet
 from finn_gewinnt.domain.board import score_at
 from finn_gewinnt.vision.calibration import Calibration
-from finn_gewinnt.vision.dart_axis import find_dart_axis
-from finn_gewinnt.vision.locate import Hit, locate
+from finn_gewinnt.vision.locate import Hit
+from finn_gewinnt.vision.scene import Recognition, recognize
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests" / "fixtures"
@@ -93,15 +93,10 @@ def _images(frames: FrameSet) -> dict:
     return {f.camera: f.image for f in frames.frames}
 
 
-def _axes(before: dict, after: dict, calibrations: dict) -> list:
-    """Je Kamera mit sichtbarem neuem Objekt: Dartachse auf der Scheibe und Kameraort."""
-    axes = []
-    for name, image in after.items():
-        calibration = calibrations[name][1]
-        axis = find_dart_axis(before[name], image, calibration)
-        if axis:
-            axes.append((calibration.to_board(axis), calibration.camera_position()))
-    return axes
+def _recognize(before: dict, after: dict, calibrations: dict) -> Recognition:
+    """Wie live, nur ohne Bild der leeren Scheibe."""
+    matrices = {name: calibration for name, (_, calibration) in calibrations.items()}
+    return recognize(before, after, None, matrices, after)
 
 
 def evaluate(folder: Path) -> tuple[str, str, Hit | None]:
@@ -109,8 +104,7 @@ def evaluate(folder: Path) -> tuple[str, str, Hit | None]:
     expected = json.loads((folder / "meta.json").read_text(encoding="utf-8"))["expected"]
     before = _images(ReplaySource(folder, "before").read())
     after = _images(ReplaySource(folder, "after").read())
-    axes = _axes(before, after, storage.load_calibrations(folder))
-    hit = locate([line for line, _ in axes], [camera for _, camera in axes])
+    hit = _recognize(before, after, storage.load_calibrations(folder)).hit
     return expected, score_at(hit.point).label if hit else "unklar", hit
 
 
@@ -155,7 +149,7 @@ def record(
         before = read()
         # Vergessene Darts im Vorher-Bild machen die Aufnahme unbrauchbar
         while empty and number == numbers.start:
-            if len(_axes(empty, _images(before), calibrations)) < 2:
+            if len(_recognize(empty, _images(before), calibrations).axes) < 2:
                 break
             answer = ask("  Scheibe sieht nicht leer aus. Darts ziehen, Enter (t = trotzdem): ")
             if answer.strip().lower() == "q":
@@ -193,7 +187,7 @@ def record(
                 show("  Nicht verstanden. Enter, Feld (20, D16, T19, 25, BULL, 0), z oder q.")
                 continue
             after = read()
-            if not text and not _axes(_images(before), _images(after), calibrations):
+            if not text and not _recognize(_images(before), _images(after), calibrations).axes:
                 show("  Kein neuer Dart zu sehen, nichts gespeichert. Dart stecken, dann Enter.")
                 continue
             folder = _folder(fixtures, number)

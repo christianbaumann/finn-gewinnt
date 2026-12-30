@@ -62,9 +62,11 @@ LINE_LENGTH_PX = 60
 GAIN_STEP = 8
 
 
-def change_mask(before: np.ndarray, after: np.ndarray) -> np.ndarray:
+def change_mask(
+    before: np.ndarray, after: np.ndarray, threshold: int = DIFF_THRESHOLD
+) -> np.ndarray:
     """1, wo sich das Bild verändert hat, ohne Schatten und Rauschen."""
-    changed = cv2.absdiff(before, after).max(axis=2) > DIFF_THRESHOLD
+    changed = cv2.absdiff(before, after).max(axis=2) > threshold
     # Nur die veränderten Pixel prüfen: die Live-Anzeige vergleicht laufend
     factor = (after[changed].astype(np.float32) + 1) / (before[changed].astype(np.float32) + 1)
     low, high = factor.min(axis=1), factor.max(axis=1)
@@ -82,11 +84,16 @@ def relit(empty: np.ndarray, image: np.ndarray, disc: np.ndarray) -> np.ndarray:
 
 
 def _without_stuck_darts(
-    changed: np.ndarray, empty: np.ndarray, before: np.ndarray, after: np.ndarray, disc: np.ndarray
+    changed: np.ndarray,
+    empty: np.ndarray,
+    before: np.ndarray,
+    after: np.ndarray,
+    disc: np.ndarray,
+    threshold: int = DIFF_THRESHOLD,
 ) -> np.ndarray:
     """Stößt der neue Dart einen steckenden an, verändert sich auch dieser."""
-    stuck = change_mask(relit(empty, before, disc), before)
-    freed = stuck & (1 - change_mask(relit(empty, after, disc), after))
+    stuck = change_mask(relit(empty, before, disc), before, threshold)
+    freed = stuck & (1 - change_mask(relit(empty, after, disc), after, threshold))
     if freed.sum() >= MIN_MOVED_SHARE * stuck.sum():
         side = 2 * MOVED_MARGIN_PX + 1
         stuck = cv2.dilate(stuck, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (side, side)))
@@ -346,17 +353,18 @@ def find_dart_axis(
     after: np.ndarray,
     calibration: Calibration,
     empty: np.ndarray | None = None,
+    threshold: int = DIFF_THRESHOLD,
 ) -> ImageLine | None:
     """Linie entlang der Dartachse, der zweite Punkt ist das sichtbare Spitzenende.
 
     Mit dem Bild der leeren Scheibe `empty` zählen bereits steckende Darts nicht mit.
     """
-    changed = change_mask(before, after)
+    changed = change_mask(before, after, threshold)
     disc = disc_mask(calibration, board.BOARD_RADIUS)
     if changed[disc].mean() > MAX_CHANGED_SHARE:
         return None
     if empty is not None:
-        changed = _without_stuck_darts(changed, empty, before, after, disc)
+        changed = _without_stuck_darts(changed, empty, before, after, disc, threshold)
     parts = _parts(changed)
     # Liegt ein Fleck in der Scheibe, ist weiter außen eher Bewegung im Hintergrund
     on_board = any(_touches(part, disc) for part in parts)

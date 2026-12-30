@@ -25,7 +25,7 @@ uv run pytest -k <Teil des Testnamens>
 
 ## Hinweise
 
-- `tests/test_recorded.py` wertet die Würfe über `tools/record.py` aus, nicht über `scene.recognize`
+- `tests/test_recorded.py` wertet die Würfe über `tools/record.py` aus, also ohne Bild der leeren Scheibe
 - `resources/`: fremde Projekte als Referenz, nicht Teil dieses Codes
 - Sprache in Code-Kommentaren, Meldungen, Doku und Commits: Deutsch, Bezeichner Englisch
 - Design und Tasks: `.agents/changes/`
@@ -42,5 +42,6 @@ uv run pytest -k <Teil des Testnamens>
 - Welche Kamera welche Kalibrierung hat, entscheidet der Bildabgleich (`match_cameras`), nicht die gespeicherte ID; dessen Schwellwerte sind an `tests/fixtures/dart-*` gemessen
 - Scheibenmaße meinen die Drahtmitte (gemessen), nicht die Normmaße; Änderungen gegen `tests/fixtures/throw-01/calibration.json` prüfen
 - Live und Wiedergabe erkennen über `vision.scene.recognize` mit den Kameras aus `Shot.changed` und der leeren Scheibe aus `Shot.empty` (blendet steckende Darts aus); Aufnahmen speichern beides und das volle Bild, sonst weicht die Wiedergabe ab
+- `scene.recognize` durchsucht Kameras ohne Achse ein zweites Mal mit `RETRY_DIFF_THRESHOLD`, ein so gefundener Treffer ist höchstens "knapp"; `detect` und `tools/record.py` rufen ebenfalls `recognize`
 - Dartrichtung: `Calibration.dart_direction` schätzt sie aus der Homographie. `dart_axis.py` bestimmt damit das Spitzenende (nicht über die Breite der Flights) und verwirft Flecken und Linien, die mehr als etwa 70° abweichen
 - `ImageLine` und `BoardLine`: der zweite Punkt ist das sichtbare Spitzenende, `locate` entscheidet damit bei widersprüchlichen Linien

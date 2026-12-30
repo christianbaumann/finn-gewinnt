@@ -289,6 +289,50 @@ def test_change_beside_a_pushed_dart_is_removed(shift, kept):
     assert rest[100, 204]
 
 
+def _faint_dart(contrast: int) -> tuple[np.ndarray, np.ndarray]:
+    """Bild ohne und mit Balken, der sich nur um `contrast` Grauwerte abhebt."""
+    before = np.full((200, 300, 3), 128, np.uint8)
+    after = before.copy()
+    after[90:100, 50:250] = 128 + contrast
+    return before, after
+
+
+@pytest.mark.parametrize("contrast, seen", [(21, True), (20, False)])
+def test_lower_threshold_shows_fainter_changes(contrast, seen):
+    before, after = _faint_dart(contrast)
+
+    assert not change_mask(before, after).any()
+    assert change_mask(before, after, 20).any() == seen
+
+
+def test_lower_threshold_also_removes_faint_stuck_darts():
+    empty, stuck = _faint_dart(24)
+    after = stuck.copy()
+    after[101:111, 50:250] = 152  # der neue, direkt daneben
+    disc = np.ones((200, 300), bool)
+
+    rest = _without_stuck_darts(change_mask(empty, after, 20), empty, stuck, after, disc, 20)
+
+    # Der unbewegte alte gilt nicht als frei, neben ihm entfällt nichts
+    assert rest[102, 150] and not rest[95, 150]
+
+
+def test_faint_pushed_dart_is_no_new_dart():
+    calibration = recorded_calibrations()["cam1"]
+    empty = np.full_like(throw(1, "before")["cam1"], 128)
+    center = calibration.project(np.array([(0.0, 0.0)]))[0]
+    along = calibration.dart_direction(center)
+    across = np.array([-along[1], along[0]])
+    before, after = empty.copy(), empty.copy()
+    for image, shift in ((before, 0), (after, 4)):
+        start = center + shift * across
+        ends = [tuple(int(v) for v in (start + f * along).round()) for f in (-100, 100)]
+        cv2.line(image, *ends, (152, 152, 152), 14)
+
+    assert find_dart_axis(before, after, calibration, threshold=20) is not None
+    assert find_dart_axis(before, after, calibration, empty, 20) is None
+
+
 def _spot_on(image, center, radius):
     return cv2.circle(image.copy(), tuple(int(v) for v in center.round()), radius, DART_COLOR, -1)
 

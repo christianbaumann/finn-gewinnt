@@ -7,6 +7,7 @@ import pytest
 
 from finn_gewinnt.cameras.replay import ReplaySource
 from finn_gewinnt.vision.calibration import calibrate
+from finn_gewinnt.vision.dart_axis import DIFF_THRESHOLD, find_dart_axis
 
 FIXTURE = Path(__file__).parent / "fixtures" / "throw-01"
 
@@ -56,3 +57,18 @@ def only_d15(images, darts):
 def without_d15(images, darts):
     """Die beiden Bull-Darts stecken schon."""
     return {name: _paste(darts[name], images[name], D15_BOXES[name]) for name in images}
+
+
+@pytest.fixture
+def faint_third_camera(monkeypatch):
+    """Die dritte Kamera sieht den Dart erst beim zweiten, empfindlicheren Versuch."""
+    calls = []
+
+    def find(*args):
+        if args[-1] == DIFF_THRESHOLD:
+            calls.append(args)
+            if len(calls) % 3 == 0:
+                return None
+        return find_dart_axis(*args)
+
+    monkeypatch.setattr("finn_gewinnt.vision.scene.find_dart_axis", find)
