@@ -13,6 +13,7 @@ from sequence import calibrations, throw
 
 from finn_gewinnt.domain import board
 from finn_gewinnt.domain.board import BoardPoint, score_at
+from finn_gewinnt.image_file import read_image
 from finn_gewinnt.vision.scene import recognize
 from tools.synth import compose
 from tools.synth.camera import camera_from
@@ -362,7 +363,7 @@ def outside_of_crop(number=1):
     result = {}
     for name, camera in cameras.items():
         (x, y), (width, height) = camera["crop_offset"], camera["original_size"]
-        rows, cols = cv2.imread(str(folder / f"{name}-before.png")).shape[:2]
+        rows, cols = read_image(folder / f"{name}-before.png").shape[:2]
         result[name] = np.ones((height, width), bool)
         result[name][y : y + rows, x : x + cols] = False
     return result
