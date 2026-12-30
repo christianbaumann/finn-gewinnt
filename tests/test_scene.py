@@ -295,3 +295,27 @@ def test_second_search_without_a_hit_changes_nothing(monkeypatch, plain, retried
 
     assert list(found.axes) == plain
     assert (found.hit.cameras if found.hit else 0) == cameras
+
+
+def faint_darts(contrast):
+    """Graue Bilder ohne und mit Dart in der T20, der sich nur um `contrast` Grauwerte abhebt."""
+    before, after = {}, {}
+    for name, calibration in calibrations().items():
+        width, height = calibration.size
+        before[name] = np.full((height, width, 3), 128, np.uint8)
+        tip = calibration.project(np.array([(0.0, 102.0)]))[0]
+        tail = tip + 120 * calibration.dart_direction(tip)
+        ends = [tuple(int(v) for v in point.round()) for point in (tip, tail)]
+        after[name] = cv2.line(before[name].copy(), *ends, (128 + contrast,) * 3, 10)
+    return before, after
+
+
+@pytest.mark.parametrize(("contrast", "found"), [(21, "T20"), (20, None)])
+def test_second_search_sees_changes_above_20_grey_values(contrast, found):
+    """Der Wert ist an den Testsätzen gemessen, siehe docs/genauigkeit.md."""
+    before, after = faint_darts(contrast)
+    cameras = calibrations()
+
+    hit = recognize(before, after, before, cameras, list(cameras)).hit
+
+    assert (hit and score_at(hit.point).label) == found
