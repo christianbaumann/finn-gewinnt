@@ -18,7 +18,18 @@ Zum Ablesen, eine Ansage je Zeile:
 uv run python tools/cut_calls.py --list
 ```
 
-Spielernamen nicht aufnehmen: Die Dateien liegen im öffentlichen Repo, eine Stimme bleibt dauerhaft in der Historie.
+Spielernamen nicht aufnehmen: Die Dateien liegen im öffentlichen Repo, eine selbst gesprochene Stimme bleibt dauerhaft in der Historie.
+
+## Mit künstlicher Stimme
+
+Statt selbst zu sprechen: `tools/speak_calls.py` erzeugt die Aufnahmen lokal mit [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Gewichte unter Apache-2.0), Stimme `bm_george` (männlich, britisches Englisch).
+
+```sh
+uv run tools/speak_calls.py                  # ganze Liste -> data/ansagen/ki-alle.wav
+uv run tools/speak_calls.py 57 game-on       # einzelne Ansagen -> ki-57.wav, ki-game-on.wav
+```
+
+Danach wie unten schneiden, das Skript nennt den Befehl je Datei. Der erste Aufruf lädt die Pakete und das Modell von Hugging Face nach `data/kokoro/` (einige hundert MB, nicht in Git). Die Pakete gehören nicht zum Projekt, sie stehen im Kopf des Skripts.
 
 ## Aufnehmen
 

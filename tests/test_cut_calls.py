@@ -191,3 +191,46 @@ def test_missing_ffmpeg_is_reported(monkeypatch, out, capsys):
     assert cut(out, "a.m4a") == 1
 
     assert "ffmpeg fehlt" in capsys.readouterr().err
+
+
+_speak_spec = importlib.util.spec_from_file_location(
+    "speak_calls", Path(__file__).parents[1] / "tools" / "speak_calls.py"
+)
+speak_calls = importlib.util.module_from_spec(_speak_spec)
+_speak_spec.loader.exec_module(speak_calls)
+
+
+@pytest.fixture
+def spoken():
+    texts = []
+
+    def speak(text):
+        texts.append(text)
+        return tone(500)
+
+    speak.texts = texts
+    return speak
+
+
+@needs_ffmpeg
+def test_spoken_recordings_can_be_cut(tmp_path, out, spoken):
+    assert speak_calls.main(["180..game-on", "57", "--out", str(tmp_path)], spoken) == 0
+
+    assert spoken.texts == ["180", "Game On", "57"]
+    assert cut(out, f"{tmp_path / 'ki-180..game-on.wav'}=180..game-on") == 0
+    assert cut(out, f"{tmp_path / 'ki-57.wav'}=57") == 0
+    assert names(out) == ["180.mp3", "57.mp3", "game-on.mp3"]
+
+
+def test_speaks_the_whole_list_by_default(tmp_path, spoken):
+    assert speak_calls.main(["--out", str(tmp_path)], spoken) == 0
+
+    assert spoken.texts == [call.text for call in cut_calls.CALLS]
+    assert names(tmp_path) == ["ki-alle.wav"]
+
+
+def test_unknown_call_is_not_spoken(tmp_path, spoken, capsys):
+    assert speak_calls.main(["163", "--out", str(tmp_path)], spoken) == 1
+
+    assert "Fehler:" in capsys.readouterr().err
+    assert spoken.texts == []
