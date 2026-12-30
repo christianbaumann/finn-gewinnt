@@ -38,15 +38,15 @@ Danach in vier Runden verbessert: alle Kameras auswerten; Darts neben der Wertun
 | Würfe | Beim Werfen | Heute |
 |---|---|---|
 | 191 (erste Messung) | 175 (91,6 %) | 186 |
-| 70 | 64 (91,4 %) | 68 |
-| 86 | 76 (88,4 %) | 82 |
-| 347 gesamt | 315 (90,8 %) | 336 (96,8 %) |
+| 70 | 64 (91,4 %) | 69 |
+| 86 | 76 (88,4 %) | 85 |
+| 347 gesamt | 315 (90,8 %) | 340 (98,0 %) |
 
-Alle diese Würfe dienten zum Nachbessern, die Gegenprobe mit neuen steht aus. `evaluate` zeigt für die erste Messung 183, weil diese Aufnahmen nur die damals ausgewerteten Kameras nennen.
+Alle diese Würfe dienten zum Nachbessern, die Gegenprobe mit neuen steht aus. `evaluate` zeigt für die erste Messung 184, weil diese Aufnahmen nur die damals ausgewerteten Kameras nennen.
 
 ## Künstliche Würfe im Vergleich
 
-Alle 347 Würfe von oben mit dem Referenzdart nachgebaut, beide mit `evaluate` und denselben Kameras ausgewertet. Echt sind es damit 333 richtige statt 336, weil ältere Aufnahmen nur die damals ausgewerteten Kameras nennen.
+Alle 347 Würfe von oben mit dem Referenzdart nachgebaut, beide mit `evaluate` und denselben Kameras ausgewertet. Echt sind es damit 333 richtige statt damals 336, weil ältere Aufnahmen nur die damals ausgewerteten Kameras nennen.
 
 Nicht alles am Nachbau ist von der Erkennung unabhängig: Bei 315 unkorrigierten Würfen ist der Einstich der Punkt, den die Erkennung beim Werfen fand, an das Bild angepasst sind nur Neigung und Drehung. Bei 32 korrigierten oder ergänzten ist nur das Feld bekannt, dort ist auch der Einstich angepasst.
 
@@ -256,10 +256,11 @@ Gemessen an denselben Sätzen wie oben (Startwert 1), Kontrollsatz nicht ausgewe
 | Richtig mit "sicher", künstlich | 457 | 454 |
 | Richtig mit "sicher", echt | 212 | 213 |
 
-Der Gewinn ist klein und hängt an den beiden Werten:
+Der Gewinn ist klein:
 
-- Mit 3 oder 5 px statt 4 steigt die schwierige Quote nicht.
-- Anteil 0,08 bis 0,1 gibt dasselbe, 0,12 bis 0,15 einen echten Treffer weniger, 0,05 macht 2 echte neu falsch.
+- Echt geben 3, 4 und 5 px sowie Anteil 0,08 bis 0,1 alle 338 richtige.
+- Die schwierige künstliche Quote hängt an der Breite: Mit 3 oder 5 px statt 4 steigt sie nicht.
+- Anteil 0,12 bis 0,15 gibt einen echten Treffer weniger, 0,05 macht 2 echte neu falsch.
 - Echte Würfe mit leichtem Rauschen und `DIFF_THRESHOLD` 26 und 30 (10 Versuche): im Mittel 337,4 statt 335,4 richtig.
 
 Die bewegte Lage selbst zu schätzen lohnt kaum: Selbst mit der bekannten Lage abgezogen sind nur 37/40 stoßende Darts richtig.
