@@ -1,6 +1,6 @@
 # Übergabe
 
-Stand 2026-12-30. Phase: implement, Umfang Tasks 14 bis 21 plus 22 bis 28. Gemergt: 14 bis 20, 22 bis 27. Offen: Task 28, dann 21.
+Stand 2026-12-30. Phase: implement, Umfang Tasks 14 bis 21 plus 22 bis 28. Gemergt: 14 bis 20, 22 bis 28. Offen: Task 21.
 
 Ziele: `synthetic-throws.md#ziele-je-problemfall`.
 
@@ -24,7 +24,7 @@ Ferner:
 
 ## Nächste Schritte
 
-1. Task 28, danach Task 21 als Abnahme. Fehlen Ziele, weiter nachbessern (Task 21).
+1. Task 21 als Abnahme. Fehlen Ziele, weiter nachbessern (Task 21).
 2. Ordner abschließen nach `.claude/rules/delivery-workflow.md`: README und CLAUDE.md prüfen, PR nach `main`. Den mergt der Nutzer.
 
 ## Gut zu wissen
