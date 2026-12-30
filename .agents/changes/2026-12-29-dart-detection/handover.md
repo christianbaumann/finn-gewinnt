@@ -10,7 +10,6 @@ Released. Resume these first. To take one, delete its row, commit, push.
 
 | task | branch | worktree | done so far | next step | CI run |
 |---|---|---|---|---|---|
-| 20 | `task/2026-12-29-dart-detection-20` (`abc6520`, gepusht) | `.agents/worktrees/2026-12-29-dart-detection-20`, sauber | Generator, erste Sätze in `data/synth`, Ausgangsquote, Doku. Unabhängig geprüft: Quoten stimmen, Sätze reproduzierbar, gemergt ist nichts | Nachbesserung unten, begonnen, aber noch nichts geändert | keiner |
 
 ## Antworten des Nutzers (2026-12-30, "alle a")
 
