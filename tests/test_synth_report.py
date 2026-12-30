@@ -202,7 +202,7 @@ def test_value_on_range_boundary_belongs_to_the_upper_range():
 
 
 def test_share_per_case_counts_only_the_darts_that_make_it_up(shots, tmp_path, capsys):
-    # Drei Darts je Aufnahme: falsch sind der erste und der dritte
+    # Richtig ist nur der zweite Dart, jede verschobene Auswahl trifft einen falschen
     darts = []
     ids = {}
     for index, right in enumerate((False, True, False)):
@@ -211,7 +211,7 @@ def test_share_per_case_counts_only_the_darts_that_make_it_up(shots, tmp_path, c
         darts.append((Dart(correction=Correction(point)), shot, False))
         ids = {camera: camera for camera in calibrations}
     turns = tmp_path / "turns"
-    for name, case, marks in (("a", "eng", [False, True, True]), ("b", "rand", None)):
+    for name, case, marks in (("a", "angestoßen", [False, True, False]), ("b", "rand", None)):
         storage.save_turn(turns / name, darts, ids, shots[0][1], verified=True)
         meta_path = turns / name / "meta.json"
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
@@ -223,8 +223,8 @@ def test_share_per_case_counts_only_the_darts_that_make_it_up(shots, tmp_path, c
 
     output = _run(capsys, turns)
 
-    assert _section(output, "case") == ["eng 1/3 = 33.3%", "rand 1/3 = 33.3%"]
-    assert _section(output, "case, nur ausmachende Darts") == ["eng 1/2 = 50.0%"]
+    assert _section(output, "case") == ["angestoßen 1/3 = 33.3%", "rand 1/3 = 33.3%"]
+    assert _section(output, "case, nur ausmachende Darts") == ["angestoßen 1/1 = 100.0%"]
     assert "makes_case" not in output
 
 
