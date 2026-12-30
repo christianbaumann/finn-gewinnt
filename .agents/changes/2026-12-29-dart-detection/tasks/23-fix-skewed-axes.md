@@ -46,5 +46,5 @@ Zieht eine einzelne schiefe Achse den Einstich ins falsche Feld, entscheiden die
 ## Notes
 
 * Nur 2 der 9 Fehler "schiefe Achse" sind behoben. Schärfere Schwellen beheben weitere, machen aber echte Würfe falsch.
-* "sicher" ist strenger: 31 richtige echte und 47 künstliche Treffer sind jetzt "knapp". Milder und ebenfalls ohne falsche "sichere": 1 mm statt 2 mm Grenzabstand plus Linienabstand (250 statt 204 echte "sicher"), an denselben Würfen abgelesen. Entscheidung beim Nutzer angefragt.
+* "sicher" ist strenger: 31 richtige echte und 47 künstliche Treffer sind jetzt "knapp". Milder und ebenfalls ohne falsche "sichere": 1 mm statt 2 mm Grenzabstand plus Linienabstand (250 statt 204 echte "sicher"), an denselben Würfen abgelesen. Der Nutzer bleibt bei 2 mm.
 * Manuell offen: live beurteilen, ob das häufigere "knapp" stört.

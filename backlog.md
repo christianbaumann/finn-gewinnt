@@ -51,3 +51,15 @@ Soll: Mit leerer Scheibe `uv run finn-gewinnt live` starten und von Hand prüfen
 Ist: Nur die Bilder der letzten nicht erkannten Änderung bleiben, der erste ergänzte Treffer bekommt sie. `evaluate` rechnet ihn dann mit den Bildern des anderen Darts, der zweite hat keine.
 
 Soll: Jeder ergänzte Treffer bekommt seine eigenen Bilder.
+
+## Langzeitstatistik je Spieler
+
+Ist: Das geplante 501-Spiel zeigt Statistik nur je Spiel und speichert die Spiele.
+
+Soll: Auswertung je Spieler über alle gespeicherten Spiele, z. B. Average, höchstes Finish und Doppelquote im Verlauf.
+
+## Ansagen mit der Stimme "Nicole"
+
+Ist: Die Ansagen sind mit der männlichen britischen KI-Stimme `bm_george` (Kokoro-82M) geplant.
+
+Soll: Weibliche, hauchige Variante mit der Kokoro-Stimme `af_nicole` (amerikanisch). Zu prüfen: Verständlichkeit aus Wurfentfernung.

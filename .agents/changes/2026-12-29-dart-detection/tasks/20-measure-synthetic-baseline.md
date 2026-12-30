@@ -1,6 +1,6 @@
 ---
 id: 20
-status: in-progress
+status: done
 dependencies:
 - 16
 - 17
@@ -30,7 +30,7 @@ Für Referenzdart und Varianten steht fest, wie gut die Erkennung heute ist und 
 * [x] Leere Scheiben aus den vorhandenen Aufnahmen wählen. `data/` liegt nicht in Git: in einem Worktree den Pfad zum Hauptordner übergeben
 * [x] Beide Sätze erst nach Task 22 erzeugen: je 120 schwierige und 40 wie echt verteilte Aufnahmen
 * [x] Mit `report.py` auswerten, Fehlerbilder ansehen, Ursachen ordnen
-* [-] Mit dem Nutzer Ziele je Problemfall festlegen und Task 21 bei Bedarf je Ursache aufteilen
+* [x] Mit dem Nutzer Ziele je Problemfall festlegen und Task 21 bei Bedarf je Ursache aufteilen
 * [x] Befehle und Ergebnis dokumentieren
 
 ## Verification
@@ -43,11 +43,11 @@ Für Referenzdart und Varianten steht fest, wie gut die Erkennung heute ist und 
   **Note:** Alle 1920 Darts neu geplant und verglichen
 * [x] Quoten je Satz, Teil, Problemfall und Darteigenschaft stehen in `docs/genauigkeit.md`
   **Note:** Mit eigenem Skript unabhängig nachgerechnet
-* [-] Ziele je Problemfall stehen im Design
-  **Note:** Bis auf "eng", siehe `synthetic-throws.md#ziele-je-problemfall`
+* [x] Ziele je Problemfall stehen im Design
+  **Note:** Siehe `synthetic-throws.md#ziele-je-problemfall`
 * [x] Alle Tests und der Linter laufen fehlerfrei
 
 ## Notes
 
-* Code, Doku und Sätze sind fertig und in `2026-12-29-dart-detection` gemergt. Task 21 ist in Tasks 23 bis 26 aufgeteilt. Offen: Ziel für "eng".
+* Code, Doku und Sätze sind fertig und in `2026-12-29-dart-detection` gemergt. Task 21 ist in Tasks 23 bis 26 aufgeteilt.
 * Abweichungen vom Design: 0,5 mm Mindestabstand zur Drahtmitte für alle Darts, Kontrollsatz mit Startwert 2, `makes_case` je Dart in `synth`, je Startwert 9,6 GB.
