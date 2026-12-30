@@ -362,3 +362,56 @@ Gemessen an denselben Sätzen wie oben (Startwert 1), Kontrollsatz nicht ausgewe
 - "eng" 75/80 ist nicht robust: ohne Störung hängt es an einem Wurf und gilt von 18 bis 23, unter den 7 Störungen sind es im Mittel 74,1 und unter Rauschen in keinem der 5 Läufe 75. "Varianten wie echt" ab 114 hält in 6 von 7.
 - Ohne neuen Dart erfindet `recognize` bei blasser Bewegung neben der Scheibe (Kontrast 22 bis 27) Treffer, die es ohne zweite Suche nicht gab: bis zu 17 von 347 Versuchen (Balken in 3 Kameras, Klotz 14). Live löst das in diesen Versuchen nicht aus, weil in der Scheibe keine 250 px Änderung entstehen.
 - Rechenzeit je Dart mit zweiter Suche (CPU, ohne die 0,3 s Ruhe): im Median 0,19 s, höchstens 0,37 s. Mit Ruhe also höchstens etwa 0,67 s.
+
+## Abnahme (2026-12-31)
+
+"Vorher" ist die Ausgangsquote vor allen Änderungen an der Erkennung, "heute" der Stand nach dem letzten Abschnitt. Beide mit `evaluate` bzw. `report.py` an denselben Aufnahmen. Der Kontrollsatz wurde für die Abnahme einmal gemessen, keine Einstellung wurde an ihm vorgenommen.
+
+| Würfe | Startwert 1 vorher | heute | Ziel | Kontrollsatz vorher | heute |
+|---|---|---|---|---|---|
+| Referenz schwierig | 334/360 | 354/360 | gestiegen | 340/360 | 345/360 |
+| Varianten schwierig | 331/360 | 341/360 | gestiegen | 323/360 | 337/360 |
+| Referenz wie echt | 116/120 | 117/120 | mindestens 114 | 117/120 | 118/120 |
+| Varianten wie echt | 109/120 | 115/120 | mindestens 114 | 113/120 | 117/120 |
+| alle künstlichen | 890/960 | 927/960 | | 893/960 | 917/960 |
+| Falsch mit "sicher" | 4 | 0 | 0 | 9 | 3 |
+
+Je Problemfall, nur die Darts, die den Fall ausmachen, beide Sätze zusammen:
+
+| Fall | Startwert 1 vorher | heute | Ziel | Kontrollsatz vorher | heute |
+|---|---|---|---|---|---|
+| eng | 69/80 | 75/80 | 75 | 72/80 | 74/80 |
+| verdeckt | 34/40 | 36/40 | 35 | 36/40 | 37/40 |
+| Rand | 111/120 | 117/120 | 117 | 108/120 | 112/120 |
+| Draht | 114/120 | 117/120 | nicht sinken | 115/120 | 118/120 |
+| geneigt | 113/120 | 118/120 | 116 | 115/120 | 119/120 |
+| angestoßen | 30/40 | 36/40 | 34 | 30/40 | 29/40 |
+
+| Echte Würfe | vorher | heute | Falsch mit "sicher" |
+|---|---|---|---|
+| `data/turns` | 183/191 | 184/191 | 0 |
+| `data/turns-check` | 68/70 | 69/70 | 0 |
+| `data/turns-check2` | 82/86 | 85/86 | 0 |
+| gesamt | 333/347 | 338/347 | 0 |
+
+Kein echter Wurf ist neu falsch.
+
+### Einordnung
+
+- Mit Startwert 1 sind alle Ziele erreicht. An diesen Sätzen wurde entwickelt.
+- Auf dem Kontrollsatz ist der Gewinn kleiner: 24 Darts mehr richtig statt 37, die Fehler sinken von 67 auf 43 statt von 70 auf 33. 6 Darts sind dort neu falsch (Startwert 1: 3).
+- "angestoßen" liegt auf dem Kontrollsatz 1 unter seinem Startwert. Die Vorgabe "je Fall nicht darunter" ist damit verfehlt.
+- An den Zielwerten gemessen lägen dort eng, Rand und angestoßen darunter.
+- 3 falsche Treffer mit "sicher" bleiben: referenz-schwierig 109 Dart 2 (17 als 2), varianten-schwierig 105 Dart 3 (14 als D14) und 117 Dart 2 (D2 als 0).
+- Die Gegenprobe mit neuen echten Würfen ([Messen](#messen)) steht aus.
+
+### Live zu prüfen
+
+Die gespeicherten Aufnahmen und künstlichen Bilder decken das nicht ab, mit Kameras und Scheibe von Hand testen:
+
+- Darts in den Zahlenring werfen.
+- Neben der Scheibe bewegen, auch beim Ziehen der Darts: Erscheinen erfundene Treffer?
+- Einen steckenden Dart mit dem nächsten anstoßen.
+- Kontrastarme Darts werfen.
+- Darauf achten, ob der häufigere Status "knapp" stört.
+- `uv run python tools/record.py` kurz probieren.
