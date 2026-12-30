@@ -9,6 +9,8 @@ from finn_gewinnt.domain.board import score_at
 from finn_gewinnt.vision.dart_axis import (
     _consensus,
     _shaft_points,
+    _wide_ahead,
+    _without_wide_areas,
     disc_mask,
     find_dart_axis,
 )
@@ -216,3 +218,43 @@ def test_only_slices_close_to_the_line_support_it(beside, count):
     centers = np.vstack([np.c_[10.0 * np.arange(10), np.zeros(10)], (45, beside)])
 
     assert len(_consensus(centers)) == count
+
+
+@pytest.mark.parametrize("name", ["cam1", "cam3"])
+def test_wide_area_in_front_of_the_tail_does_not_turn_the_axis(name):
+    """Flights sitzen am Ende, was weiter vorn so breit ist, verdeckt nur den Schaft."""
+    before, calibration, spot, direction = _spot(name)
+    across = np.array([-direction[1], direction[0]])
+    after = _bar(before, spot, spot + 160 * direction, 8)
+    area = tuple(int(v) for v in (spot + 60 * direction + 40 * across).round())
+    cv2.circle(after, area, 55, DART_COLOR, -1)
+
+    tail, tip = np.array(find_dart_axis(before, after, calibration))
+
+    assert (tail - tip) @ direction / np.linalg.norm(tail - tip) > np.cos(np.radians(5))
+
+
+def _square(back: int) -> np.ndarray:
+    """Schaft von 200 px, die Spitze bei 0, mit einer breiten Stelle `back` px davor."""
+    shaft = [(x, y) for x in range(-200, 1) for y in range(-2, 3)]
+    wide = [(x, y) for x in range(-back - 20, -back + 21) for y in range(-30, 31)]
+    return np.array(shaft + wide, float)
+
+
+@pytest.mark.parametrize("back, ahead", [(110, True), (130, False), (180, False)])
+def test_wide_places_count_as_flights_only_near_the_tail(back, ahead):
+    assert _wide_ahead(_square(back), np.zeros(2), np.array([1.0, 0.0])) == ahead
+
+
+def test_shaft_without_wide_places_is_not_refitted():
+    shaft = np.array([(x, 0) for x in range(-200, 1)], float)
+
+    assert not _wide_ahead(shaft, np.zeros(2), np.array([1.0, 0.0]))
+
+
+@pytest.mark.parametrize("side, kept", [(37, True), (47, False)])
+def test_only_large_areas_are_removed(side, kept):
+    mask = np.zeros((100, 100), np.uint8)
+    mask[20 : 20 + side, 20 : 20 + side] = 1
+
+    assert _without_wide_areas(mask)[20 + side // 2, 20 + side // 2] == kept

@@ -46,6 +46,10 @@ CONSENSUS_PX = 2.5
 # Flecken ohne länglichen Kern: Stücke des Schafts so weit neben der erwarteten Richtung suchen
 MAX_SHAFT_SEARCH_DEGREES = 40
 SEARCH_STEP_DEGREES = 2
+# Flights sitzen am Ende: liegen die breiten Stellen weiter vorn, wird ohne sie angepasst
+MIN_WIDE_POSITION = 0.6  # Anteil der Länge ab der Spitze
+# Flächen ab diesem Durchmesser entfallen dabei
+WIDE_AREA_PX = 41
 # Abstand des ersten Linienpunkts vom Spitzenende
 LINE_LENGTH_PX = 60
 # Jeder wievielte Pixel für die Helligkeit zählt
@@ -271,6 +275,47 @@ def _shaft_points(centers: np.ndarray) -> np.ndarray:
     return used
 
 
+def _fit(
+    mask: np.ndarray, calibration: Calibration, disc: np.ndarray
+) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
+    """Pixel des Darts, sichtbares Spitzenende und Richtung dorthin."""
+    # Weiter außen nur, wenn innen nichts ist: neben der Wertung, dann knapp neben der Scheibe
+    found = (
+        _dart_pixels(mask, disc_mask(calibration, TIP_RADIUS_MM), calibration)
+        or _dart_pixels(mask, disc, calibration)
+        or _dart_pixels(mask, _widened(disc, EDGE_MARGIN_PX), calibration)
+    )
+    if found is None:
+        return None
+    pixels, direction = found
+    center = pixels.mean(axis=0)
+    positions, centers, widths = _slices(pixels, center, direction)
+    if np.ptp(positions) < MIN_LENGTH_PX:
+        return None
+    narrow = centers[widths <= MAX_SHAFT_WIDTH_PX]
+    if len(narrow) >= MIN_SHAFT_SLICES:
+        center, direction = _principal_axis(_shaft_points(narrow))
+    direction = _toward_tip(center, direction, calibration)
+    if direction is None:
+        return None
+    tip = center + ((pixels - center) @ direction).max() * direction
+    return pixels, tip, direction
+
+
+def _wide_ahead(pixels: np.ndarray, tip: np.ndarray, direction: np.ndarray) -> bool:
+    """Liegen die breiten Stellen vorn? Dann sind es nicht die Flights am Ende der Linie."""
+    back = (tip - pixels) @ direction
+    wide = np.abs(_across(pixels, tip, direction)) > MAX_SHAFT_WIDTH_PX / 2
+    return wide.any() and np.median(back[wide]) < MIN_WIDE_POSITION * back.max()
+
+
+def _without_wide_areas(mask: np.ndarray) -> np.ndarray:
+    """Nur Schaft und Barrel, Flights und andere Flächen fallen weg."""
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (WIDE_AREA_PX, WIDE_AREA_PX))
+    thin = mask & (1 - cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel))
+    return cv2.morphologyEx(thin, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+
+
 def find_dart_axis(
     before: np.ndarray,
     after: np.ndarray,
@@ -287,25 +332,11 @@ def find_dart_axis(
         return None
     if empty is not None:
         changed = _without_stuck_darts(changed, empty, before, disc)
-    # Weiter außen nur, wenn innen nichts ist: neben der Wertung, dann knapp neben der Scheibe
-    found = (
-        _dart_pixels(changed, disc_mask(calibration, TIP_RADIUS_MM), calibration)
-        or _dart_pixels(changed, disc, calibration)
-        or _dart_pixels(changed, _widened(disc, EDGE_MARGIN_PX), calibration)
-    )
+    found = _fit(changed, calibration, disc)
     if found is None:
         return None
-    pixels, direction = found
-    center = pixels.mean(axis=0)
-    positions, centers, widths = _slices(pixels, center, direction)
-    if np.ptp(positions) < MIN_LENGTH_PX:
-        return None
-    narrow = centers[widths <= MAX_SHAFT_WIDTH_PX]
-    if len(narrow) >= MIN_SHAFT_SLICES:
-        center, direction = _principal_axis(_shaft_points(narrow))
-    direction = _toward_tip(center, direction, calibration)
-    if direction is None:
-        return None
-    tip = center + ((pixels - center) @ direction).max() * direction
+    if _wide_ahead(*found):
+        found = _fit(_without_wide_areas(changed), calibration, disc) or found
+    _, tip, direction = found
     tail = tip - LINE_LENGTH_PX * direction
     return (float(tail[0]), float(tail[1])), (float(tip[0]), float(tip[1]))
