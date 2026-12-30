@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 
 from finn_gewinnt.domain.board import BoardPoint
+from tools.synth import dart_mesh
 from tools.synth.dart_mesh import FLIGHT_OUTLINES, SEGMENTS, build_parts, mitsuba_shapes
 from tools.synth.model import (
     FLIGHT_PATTERNS,
@@ -94,28 +95,74 @@ def rgb(color):
     return np.array([int(color[i : i + 2], 16) for i in (1, 3, 5)])
 
 
-def fin(spec):
-    return next(p for p in build_parts(spec) if p.name == "flight_0")
+def fin(spec, number=0, seed=0):
+    return next(p for p in build_parts(spec, seed) if p.name == f"flight_{number}")
+
+
+def brightness(part, spec=REFERENCE_DART):
+    """0 wie der Grund der Folie, 1 wie die Aderfarbe."""
+    base, pattern = rgb(spec.flight_color), rgb(spec.flight_pattern_color)
+    return ((part.texture.astype(float) - base) / (pattern.astype(float) - base)).mean(axis=-1)
+
+
+def vein_share(part):
+    return (brightness(part) > 0.15).mean()
 
 
 def test_marbled_flights_show_veins_on_dark_ground():
-    texture = fin(REFERENCE_DART).texture.astype(float)
-    base, pattern = rgb(REFERENCE_DART.flight_color), rgb(REFERENCE_DART.flight_pattern_color)
-    brightness = ((texture - base) / (pattern - base)).mean(axis=-1)
-
-    # Grund glänzt stellenweise und bleibt dunkel, Adern sind unterschiedlich hell
-    assert len(np.unique(texture.reshape(-1, 3), axis=0)) > 30
-    assert (texture <= pattern).all()
-    assert 0.5 < (brightness < 0.2).mean() < 0.85
-    assert np.ptp(brightness[brightness >= 0.2]) > 0.6
-
-
-def test_marbled_film_lets_light_through_between_the_veins():
     part = fin(REFERENCE_DART)
+    light = brightness(part)
 
-    assert set(np.unique(part.opacity)) == {np.float32(0.98), np.float32(1.0)}
-    assert 0.5 < (part.opacity < 1).mean() < 0.85
+    # Adern unterschiedlich hell, aber nie heller als ihre Farbe
+    assert len(np.unique(part.texture.reshape(-1, 3), axis=0)) > 30
+    assert (part.texture <= rgb(REFERENCE_DART.flight_pattern_color)).all()
+    assert 0.4 < 1 - vein_share(part) < 0.85
+    assert np.ptp(light[light >= 0.15]) > 0.5
+
+
+def test_ground_of_the_film_glints_in_patches():
+    part = fin(REFERENCE_DART)
+    # Zwischen den Adern und abseits des weichen Rands
+    ground = part.opacity == np.float32(dart_mesh.FLIGHT_OPACITY)
+
+    assert np.ptp(brightness(part)[ground]) > 0.01
+
+
+def test_veins_branch(monkeypatch):
+    dart_mesh._flight_texture.cache_clear()
+    branched = vein_share(fin(REFERENCE_DART))
+    monkeypatch.setattr(dart_mesh, "BRANCH_SHARE", 0.0)
+    dart_mesh._flight_texture.cache_clear()
+
+    assert branched > vein_share(fin(REFERENCE_DART)) + 0.02
+    dart_mesh._flight_texture.cache_clear()
+
+
+def test_fins_and_darts_have_their_own_pattern():
+    first = fin(REFERENCE_DART).texture
+
+    assert (first == fin(REFERENCE_DART, seed=0).texture).all()
+    assert (first != fin(REFERENCE_DART, number=1).texture).any()
+    assert (first != fin(REFERENCE_DART, seed=1).texture).any()
+
+
+def test_marbled_film_lets_light_through_and_fades_at_the_outline():
+    part = fin(REFERENCE_DART)
+    rows = part.opacity.shape[0]
+
+    assert np.float32(dart_mesh.FLIGHT_OPACITY) in part.opacity
+    assert part.opacity.max() == 1
+    # Die Außenkante in Zeile 0 gegen die Achse
+    assert part.opacity[-1].mean() < 0.8 < part.opacity[0, rows:].max()
     assert fin(OTHER).opacity is None
+
+
+def test_metal_is_blotched_and_knurled():
+    barrel = next(p for p in build_parts(REFERENCE_DART) if p.name == "barrel_sleeve")
+    levels = barrel.texture.astype(float).mean(axis=2)
+
+    assert np.ptp(levels.mean(axis=1)) > 10  # längs
+    assert np.ptp(levels, axis=1).max() > 10  # um den Umfang
 
 
 def test_barrel_accent_ring_and_lighter_sleeve():
@@ -193,7 +240,7 @@ def test_mitsuba_renders_specs_differently(mi):
         {"shaft_color": "#c8202a"},
         {"barrel_ring_color": "#1f62c9"},
         {"flight_pattern": "plain"},
-        {"flight_pattern_color": "#f4f4f4"},
+        {"flight_pattern_color": "#c8202a"},
     ],
     ids=lambda change: next(iter(change)),
 )
@@ -222,3 +269,19 @@ def test_several_darts_fit_into_one_scene(mi):
     scene = mi.load_dict({"type": "scene", **first, **second})
 
     assert len(scene.shapes()) == len(first) + len(second)
+
+
+def test_translucency_reaches_mitsuba(mi):
+    assert dart_mesh._bsdf(mi, fin(REFERENCE_DART))["type"] == "mask"
+    assert dart_mesh._bsdf(mi, fin(OTHER))["type"] == "twosided"
+
+
+def test_pattern_follows_the_point_of_the_dart(mi):
+    def textures(x, tilt=0.0):
+        placement = Placement(BoardPoint(x, 0), tilt, 0, 0)
+        shape = mitsuba_shapes(REFERENCE_DART, placement)["dart_flight_0"]
+        params = mi.traverse(shape.bsdf())
+        return np.array(params["opacity.data"])
+
+    assert (textures(10) == textures(10, tilt=20)).all()
+    assert (textures(10) != textures(30)).any()

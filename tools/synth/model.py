@@ -48,12 +48,12 @@ class DartSpec:
 REFERENCE_DART = DartSpec(
     tip_length=12.0,
     tip_diameter=2.3,
-    tip_color="#808080",
+    tip_color="#6c605a",
     barrel_length=47.0,
     barrel_diameter=6.8,
-    barrel_color="#4a484e",
-    barrel_ring_color="#464c74",
-    barrel_rings=5,
+    barrel_color="#4c4c46",
+    barrel_ring_color="#3c4658",
+    barrel_rings=6,
     shaft_length=39.0,
     shaft_diameter=3.4,
     shaft_color="#120605",
@@ -61,9 +61,9 @@ REFERENCE_DART = DartSpec(
     flight_width=38.0,
     flight_shape="standard",
     flight_pattern="marble",
-    flight_color="#08080a",
-    flight_pattern_color="#c4e0e2",
-    barrel_accent_color="#c29a3e",
+    flight_color="#000000",
+    flight_pattern_color="#d6f2fa",
+    barrel_accent_color="#8a7a46",
 )
 
 

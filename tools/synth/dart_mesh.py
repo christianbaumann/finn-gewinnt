@@ -3,7 +3,8 @@
 Nur `mitsuba_shapes` braucht Mitsuba (Gruppe `synth`).
 """
 
-from dataclasses import dataclass
+import zlib
+from dataclasses import dataclass, replace
 from functools import lru_cache
 
 import cv2
@@ -21,10 +22,17 @@ GROOVE_DEPTH = 0.35
 # Mit Zierringen: Anteil der Rillen an der Länge zwischen den Übergängen, dahinter ein Ring und
 # ein glatter, hellerer Abschnitt mit einem schmalen Ring vor dem Ende
 GRIP_SHARE = 0.6
-ACCENT_LENGTH = 3.5
-ACCENT_LINE_LENGTH = 1.2
+ACCENT_LENGTH = 2.2
+ACCENT_LINE_LENGTH = 0.8
 ACCENT_LINE_FROM_END = 2.5
-SLEEVE_LIGHTEN = 3.0  # Faktor in linearem Licht
+SLEEVE_LIGHTEN = 2.5  # Faktor in linearem Licht
+# Metall ist fleckig und geriffelt: Helligkeitsfaktor je Längen- und Winkelschritt
+METAL_PX_PER_MM = 4
+METAL_SECTORS = 16
+METAL_BLOTCH_MM = 2.0
+METAL_BLOTCH = 0.35  # größte Abweichung von 1 durch Flecken
+KNURL_MM = 2.2  # Abstand der Riffeln
+KNURL = 0.3
 # Schaft: zum Barrel hin verdickt
 SHAFT_FLARE = 1.4
 SHAFT_FLARE_LENGTH = 9.0
@@ -45,23 +53,30 @@ FLIGHT_OUTLINES = {
 
 TEXTURE_PX_PER_MM = 5
 VEIN_CELL_MM = 6.0
-VEIN_STRETCH = 2.2  # Zellen sind längs der Achse gestreckt
+VEIN_STRETCH = 1.4  # Zellen sind längs der Achse leicht gestreckt
+WARPS_MM = ((5.0, 1.6), (2.0, 0.7))  # (Fleckgröße, größte Verschiebung)
 # Breite schwankt längs der Fläche, Zweige sind feiner und nur stellenweise da
-VEIN_WIDTH_MM = (0.15, 0.55)
+VEIN_WIDTH_MM = (0.15, 0.65)
 BRANCH_CELL_MM = 3.8
 BRANCH_WIDTH_MM = 0.18
-BRANCH_SHARE = 0.3
-TRUNKS = 3  # durchgehende Längsadern
+BRANCH_SHARE = 0.4
+TRUNKS = 1  # durchgehende Längsadern
 TRUNK_WIDTH_MM = 0.25
 # Echte Adern sind unterschiedlich hell: Flecken dieser Größe dunkeln sie ab
 VEIN_SHADE_MM = 6.0
-VEIN_DARKEST = 0.2
+VEIN_DARKEST = 0.15
 # Glänzende Folie: Flecken, in denen auch der Grund zur Aderfarbe hin aufgehellt ist
 SHEEN_MM = 12.0
 SHEEN_MAX = 0.03
+# Jeder Flügel fängt das Licht anders: Grund bis so weit aufgehellt, Adern bis so weit abgedunkelt
+FIN_GROUND_LIFT = 0.05
+FIN_VEIN_DIM = 0.2
+# Der Rand der Folie ist auf dieser Breite durchlässiger, das macht den Umriss weich
+EDGE_SOFT_MM = 1.2
+EDGE_OPACITY = 0.7
 # Durchscheinen der gemusterten Folie zwischen den Adern
 FLIGHT_OPACITY = 0.98
-GROOVE_SHARE = 0.45  # Anteil der Rille an Rille und Steg
+GROOVE_SHARE = 0.35  # Anteil der Rille an Rille und Steg
 COLORFUL = ("#d8262c", "#f2c314", "#1e9e4a", "#1f62c9", "#e86aa6", "#f4f4f4")
 
 
@@ -100,6 +115,33 @@ def _lighten(color: str) -> str:
     linear = np.clip(np.array(_linear(color)) * SLEEVE_LIGHTEN, 0, 1)
     srgb = np.where(linear <= 0.0031308, linear * 12.92, 1.055 * linear ** (1 / 2.4) - 0.055)
     return "#" + "".join(f"{round(v * 255):02x}" for v in srgb)
+
+
+@lru_cache(maxsize=16)
+def _metal_field(length_mm: int, seed: int) -> np.ndarray:
+    """Faktor je (Länge ab Einstich, Winkel) für Flecken und Riffeln."""
+    rng = np.random.default_rng(seed)
+    rows = length_mm * METAL_PX_PER_MM
+    cells = (int(length_mm / METAL_BLOTCH_MM) + 1, METAL_SECTORS // 2)
+    blotches = cv2.resize(rng.uniform(-1, 1, cells), (METAL_SECTORS, rows))
+    z = np.arange(rows) / METAL_PX_PER_MM
+    knurls = rng.uniform(0.3, 1.0, int(length_mm / KNURL_MM) + 2)
+    wave = np.sin(2 * np.pi * z / KNURL_MM) * knurls[(z / KNURL_MM).astype(int)]
+    return 1 + METAL_BLOTCH * blotches + KNURL * wave[:, None]
+
+
+def _weathered(part: Part, spec: DartSpec, seed: int) -> Part:
+    """Gibt einem Metallteil fleckige, geriffelte Farbe."""
+    field = _metal_field(int(np.ceil(spec.length)), seed)
+    z = part.vertices[:, 2]
+    low, high = z.min(), z.max()
+    rows = max(int((high - low) * METAL_PX_PER_MM), 1)
+    start = int(low * METAL_PX_PER_MM)
+    texture = np.clip(field[start : start + rows, :, None] * _rgb(part.color), 0, 255)
+    # Gespiegelt um den Umfang, so entsteht keine Naht
+    around = np.arange(len(z)) % SEGMENTS / SEGMENTS
+    uv = np.column_stack([1 - np.abs(2 * around - 1), (z - low) / (high - low)])
+    return replace(part, uv=uv, texture=texture.round().astype(np.uint8))
 
 
 def _barrel(spec: DartSpec) -> list[Part]:
@@ -164,7 +206,16 @@ def _cell_borders(x: np.ndarray, y: np.ndarray, size: np.ndarray, cell: float, r
     return nearest[..., 1] - nearest[..., 0], squared.argmin(-1), len(seeds)
 
 
-@lru_cache(maxsize=64)  # je Dart mehrfach gebraucht und teuer zu berechnen
+def _edge_ramp(spec: DartSpec, width: int, height: int) -> np.ndarray:
+    """Faktor je Texturpunkt, zum Umriss hin von 1 bis EDGE_OPACITY."""
+    u, reach = np.array(FLIGHT_OUTLINES[spec.flight_shape]).T
+    edge = np.interp((np.arange(width) + 0.5) / width, u, reach)
+    out = (np.arange(height) + 0.5) / height
+    inside = np.clip((edge - out[:, None]) * spec.flight_width / 2 / EDGE_SOFT_MM, 0, 1)
+    return EDGE_OPACITY + (1 - EDGE_OPACITY) * inside
+
+
+@lru_cache(maxsize=256)  # je Dart mehrfach gebraucht und teuer zu berechnen
 def _flight_texture(spec: DartSpec, seed: int) -> tuple[np.ndarray | None, np.ndarray | None]:
     """Muster eines Flügels und seine Deckkraft: Spalten längs der Achse, Zeilen nach außen."""
     if spec.flight_pattern not in FLIGHT_PATTERNS:
@@ -175,9 +226,10 @@ def _flight_texture(spec: DartSpec, seed: int) -> tuple[np.ndarray | None, np.nd
     width, height = (int(v) for v in size * TEXTURE_PX_PER_MM)
     y, x = (np.mgrid[0:height, 0:width] / TEXTURE_PX_PER_MM).astype(np.float32)
     rng = np.random.default_rng(seed)
-    # Verzerrung, damit die Adern nicht gerade verlaufen
-    x = x + 0.5 * np.sin(y * 0.8 + seed) + 0.06 * np.sin(y * 3.1)
-    y = y + 0.5 * np.sin(x * 0.6 + seed) + 0.06 * np.sin(x * 2.7)
+    # Verzerrung in zwei Größen, damit die Adern wie gewachsen verlaufen
+    for spot, shift in WARPS_MM:
+        x = x + shift * (2 * _smooth(size, spot, (width, height), rng) - 1)
+        y = y + shift * (2 * _smooth(size, spot, (width, height), rng) - 1)
     stretched, long = x / VEIN_STRETCH, size / (VEIN_STRETCH, 1)
     border, cell, cells = _cell_borders(stretched, y, long, VEIN_CELL_MM, rng)
     if spec.flight_pattern == "colorful":
@@ -192,14 +244,16 @@ def _flight_texture(spec: DartSpec, seed: int) -> tuple[np.ndarray | None, np.nd
     shade = _smooth(size, VEIN_SHADE_MM, (width, height), rng)[..., None]
     shade = VEIN_DARKEST + (1 - VEIN_DARKEST) * shade
     sheen = SHEEN_MAX * _smooth(size, SHEEN_MM, (width, height), rng)[..., None] ** 2
+    sheen = sheen + rng.uniform(0, FIN_GROUND_LIFT)
+    shade = shade * rng.uniform(1 - FIN_VEIN_DIM, 1)
     base = _rgb(spec.flight_color).astype(float)
     step = _rgb(spec.flight_pattern_color) - base
     texture = base + np.where(vein[..., None], shade, sheen) * step
-    opacity = np.where(vein, 1.0, FLIGHT_OPACITY)
+    opacity = np.where(vein, 1.0, FLIGHT_OPACITY) * _edge_ramp(spec, width, height)
     return texture.round().astype(np.uint8), opacity.astype(np.float32)
 
 
-def _flights(spec: DartSpec) -> list[Part]:
+def _flights(spec: DartSpec, seed: int) -> list[Part]:
     start = spec.tip_length + spec.barrel_length + spec.shaft_length
     outline = np.array(FLIGHT_OUTLINES[spec.flight_shape])
     u = outline[:, 0]
@@ -215,7 +269,7 @@ def _flights(spec: DartSpec) -> list[Part]:
     for fin in range(FINS):
         angle = fin * 2 * np.pi / FINS
         vertices = np.column_stack([radius * np.cos(angle), radius * np.sin(angle), np.tile(z, 2)])
-        texture, opacity = _flight_texture(spec, fin)
+        texture, opacity = _flight_texture(spec, seed * FINS + fin)
         parts.append(
             Part(
                 f"flight_{fin}", vertices, faces, "flight", spec.flight_color, uv, texture, opacity
@@ -224,8 +278,11 @@ def _flights(spec: DartSpec) -> list[Part]:
     return parts
 
 
-def build_parts(spec: DartSpec) -> list[Part]:
-    """Körper aus Spitze, Barrel, Schaft und 4 Flights, Einstich im Ursprung."""
+def build_parts(spec: DartSpec, seed: int = 0) -> list[Part]:
+    """Körper aus Spitze, Barrel, Schaft und 4 Flights, Einstich im Ursprung.
+
+    `seed` bestimmt Muster und Flecken, nicht die Form.
+    """
     tip_end = spec.tip_length
     shaft_start = tip_end + spec.barrel_length
     flight_start = shaft_start + spec.shaft_length
@@ -239,10 +296,12 @@ def build_parts(spec: DartSpec) -> list[Part]:
         (flight_start + spec.flight_length / 3, 0.0),
     ]
     return [
-        _solid("tip", tip, "metal", spec.tip_color),
-        *_barrel(spec),
+        *(
+            _weathered(p, spec, seed)
+            for p in [_solid("tip", tip, "metal", spec.tip_color), *_barrel(spec)]
+        ),
         _solid("shaft", shaft, "plastic", spec.shaft_color),
-        *_flights(spec),
+        *_flights(spec, seed),
     ]
 
 
@@ -259,8 +318,8 @@ def _bsdf(mi, part: Part) -> dict:
     # Mehr Glanz bei Kunststoff hellt Schwarz sichtbar auf, die echten Schäfte sind fast schwarz
     metallic, roughness, specular = {
         "metal": (0.85, 0.18, 0.5),
-        "plastic": (0.0, 0.4, 0.025),
-        "flight": (0.0, 0.35, 0.02),
+        "plastic": (0.0, 0.4, 0.012),
+        "flight": (0.0, 0.35, 0.005),
     }[part.material]
     bsdf = {
         "type": "principled",
@@ -286,12 +345,15 @@ def _bsdf(mi, part: Part) -> dict:
 def mitsuba_shapes(spec: DartSpec, placement: Placement, name: str = "dart") -> dict:
     """Formen für `mi.load_dict`, in Scheiben-mm. `name` trennt mehrere Darts einer Szene.
 
+    Muster und Flecken folgen dem Einstich: je Dart verschieden, vorher wie nachher gleich.
+
     Vorher muss die Mitsuba-Variante gesetzt sein (`mi.set_variant`).
     """
     import mitsuba as mi
 
     shapes = {}
-    for part in build_parts(spec):
+    seed = zlib.crc32(f"{placement.point.x:.1f} {placement.point.y:.1f}".encode())
+    for part in build_parts(spec, seed):
         key = f"{name}_{part.name}"
         mesh = mi.Mesh(key, face_normals=True)
         uv = np.zeros((0, 2)) if part.uv is None else part.uv

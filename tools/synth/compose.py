@@ -42,8 +42,8 @@ SKY_SIZE = (64, 128)  # Zeilen, Spalten
 # Kamera: Unschärfe und Rauschen wie in den Aufnahmen
 DART_BLUR_PX = 0.8
 # Die Kameras sind unterschiedlich scharf, Faktor auf DART_BLUR_PX. Gemessen an den Kantenbreiten
-# echter Darts
-CAMERA_BLUR = {"cam1": 1.05, "cam2": 0.85, "cam3": 1.35}
+# echter Darts am bisherigen Aufbau, die Namen binden an cam1 bis cam3; andere bekommen Faktor 1
+CAMERA_BLUR = {"cam1": 0.95, "cam2": 0.8, "cam3": 1.25}
 # Schwarz erscheint in den Fotos aufgehellt und bläulich. Die Darts bekommen denselben Schwarzpunkt,
 # je Kanal aus diesem Perzentil des Fotos. Die Grenze greift bei Fotos ohne dunkle Stellen
 BLACK_PERCENTILE = 2

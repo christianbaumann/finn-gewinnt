@@ -193,6 +193,39 @@ def test_black_of_the_dart_is_the_black_of_the_photo(mi, monkeypatch):
     assert lift == pytest.approx((48, 18, 28), abs=4)
 
 
+def test_black_of_the_photo_ignores_what_was_cut_off():
+    photo = np.zeros((720, 1280, 3), np.uint8)
+    photo[100:600, 200:1000] = 200
+    photo[100:140, 200:1000] = (40, 20, 30)
+
+    assert compose._black_point(photo) == pytest.approx((40, 20, 30))
+
+
+def test_bright_parts_are_lifted_less_than_dark_ones(mi, monkeypatch):
+    monkeypatch.setattr(compose, "NOISE_STD", 0.0)
+    monkeypatch.setattr(compose, "SHADOW_STRENGTH", 0.0)
+    white = replace(REFERENCE_DART, flight_pattern="plain", flight_color="#ffffff")
+
+    def image(black):
+        photos = dict.fromkeys(CALIBRATIONS, plain_photo(black))
+        rendered = render_throw(photos, CALIBRATIONS, [dart(50, 10, spec=white)], seed=1)
+        return rendered["cam1"][100:].reshape(-1, 3).astype(int)
+
+    neutral, violet = image((1, 1, 1)), image((50, 20, 30))
+    bright = (neutral[:, 0] > 215) & (np.abs(neutral - 200).max(axis=1) > 5)
+
+    assert bright.sum() > 100
+    assert (violet - neutral)[bright, 0].mean() < 10
+
+
+def test_unknown_camera_name_gets_the_plain_blur(mi):
+    photos = {"links": EMPTY["cam1"]}
+
+    result = render_throw(photos, {"links": CALIBRATIONS["cam1"]}, [dart(50, 10)], seed=1)
+
+    assert (result["links"] != photos["links"]).any()
+
+
 def test_each_camera_has_its_own_blur(mi, monkeypatch):
     monkeypatch.setattr(compose, "NOISE_STD", 0.0)
     monkeypatch.setattr(compose, "SHADOW_STRENGTH", 0.0)
