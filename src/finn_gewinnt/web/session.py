@@ -231,11 +231,13 @@ class LiveSession:
             self._finish_turn()
             self._confirmed.clear()
             self._game = game
+            self._calls.clear()
             self._calls.add(GAME_ON)
 
     def end_game(self) -> None:
         with self._lock:
             self._game = None
+            self._calls.clear()
 
     def undo(self) -> None:
         """Holt die vorige Aufnahme mit ihren Darts zurück, unter einer neuen Nummer."""
@@ -319,6 +321,7 @@ class LiveSession:
         finally:
             # Auch bei einem Fehler: die Änderung kann schon erfolgt sein
             if self._game and (self._game, self._turn.darts) != (game, darts):
+                self._calls.drop_pending()
                 old = game.standing(darts)
                 self._calls.add(*announce(old, self._game.standing(self._turn.darts)))
 
@@ -390,7 +393,7 @@ class LiveSession:
                     **_game_state(self._game, self._turn.darts),
                     "undoable": bool(self._game.turns) and not self._undo_blocked(),
                 },
-                "calls": self._calls.state(),
+                **self._calls.state(),
             }
 
     def image(self, name: str) -> np.ndarray | None:

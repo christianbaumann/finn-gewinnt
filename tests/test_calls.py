@@ -150,12 +150,58 @@ def test_without_a_game_nothing_is_announced(tmp_path):
 
 def test_only_the_last_calls_are_kept(tmp_path):
     session = live(tmp_path)
-    for _ in range(KEPT_CALLS + 2):
-        session.start_game(Game(("Anna",), 1))
+    session.start_game(Game(("Anna",), 1))
+    turn = session.snapshot()["turn"]
+    enter(session, T20, T20, S1)
+    for count in range(KEPT_CALLS):
+        session.correct(turn, 2, BoardPoint(*(S5 if count % 2 == 0 else S1)))
 
-    calls = session.snapshot()["calls"]
+    state = session.snapshot()
 
-    assert [call["number"] for call in calls] == list(range(3, KEPT_CALLS + 3))
+    assert [call["number"] for call in state["calls"]] == list(range(3, KEPT_CALLS + 3))
+    assert state["calls_last"] == KEPT_CALLS + 2
+
+
+def rest_141(tmp_path):
+    """Nach dem Wechsel steht die Ansage des Rests an."""
+    session = live(tmp_path)
+    session.start_game(Game(("Anna",), 1))
+    for _ in range(2):
+        enter(session, T20, T20, T20)
+        session.next_turn()
+    assert files(session)[-2:] == ["du-brauchst.mp3", "141.mp3"]
+    return session
+
+
+def test_next_change_drops_the_pending_rest(tmp_path):
+    session = rest_141(tmp_path)
+
+    enter(session, S1)
+
+    assert files(session) == ["game-on.mp3", "180.mp3", "180.mp3"]
+    assert session.snapshot()["calls_last"] == 5
+
+
+def test_ending_the_game_and_rematch_drop_all_calls(tmp_path):
+    session = rest_141(tmp_path)
+
+    session.end_game()
+
+    assert files(session) == []
+    assert session.snapshot()["calls_last"] == 5
+
+    session.start_game(Game(("Anna",), 1))
+    enter(session, T20, T20, T20)
+    session.start_game(Game(("Anna",), 1))
+
+    assert files(session) == ["game-on.mp3"]
+
+
+def test_every_server_has_its_own_id(tmp_path):
+    first, second = live(tmp_path), live(tmp_path)
+
+    assert first.snapshot()["calls_id"] == first.snapshot()["calls_id"]
+    assert first.snapshot()["calls_id"] != second.snapshot()["calls_id"]
 
 
 def test_pulling_and_recalibration_announce_the_next_rest(tmp_path):
@@ -166,11 +212,10 @@ def test_pulling_and_recalibration_announce_the_next_rest(tmp_path):
     for _ in range(2):
         enter(session, T20, T20, T20)
         session.next_turn()
-    count = len(files(session))
 
     play(session, source, throw(1, "after"), throw(1, "before"))  # D20, Rest 101
 
-    assert files(session)[count:] == ["du-brauchst.mp3", "101.mp3"]
+    assert files(session)[-2:] == ["du-brauchst.mp3", "101.mp3"]
 
     enter(session, S1)
     session.recalibrate(calibrations(), {})

@@ -1,5 +1,6 @@
 """Ansagen: welche Änderung am Spielstand was sagt. Der Browser spielt nur ab."""
 
+import uuid
 from collections import deque
 from dataclasses import dataclass
 
@@ -15,6 +16,7 @@ KEPT_CALLS = 10  # der Browser fragt oft genug ab, je Änderung entstehen höchs
 class Call:
     name: str  # wie in tools/cut_calls.py
     delay_ms: int = 0
+    pending: bool = False  # überholt, sobald sich am Spiel wieder etwas ändert
 
     @property
     def file(self) -> str:
@@ -53,23 +55,41 @@ def _need(standing: Standing) -> tuple[Call, ...]:
     rest = next(p.rest for p in standing.players if p.name == standing.thrower)
     if not suggest_checkout(rest):
         return ()
-    return Call("du-brauchst", NEED_DELAY_MS), Call(str(rest))
+    return (
+        Call("du-brauchst", NEED_DELAY_MS, pending=True),
+        Call(str(rest), pending=True),
+    )
 
 
 class CallLog:
-    """Die letzten Ansagen, fortlaufend nummeriert, damit keine doppelt läuft."""
+    """Die letzten Ansagen, fortlaufend nummeriert, damit keine doppelt läuft.
+
+    Der Browser spielt nur, was noch in der Liste steht.
+    """
 
     def __init__(self) -> None:
         self._calls: deque[tuple[int, Call]] = deque(maxlen=KEPT_CALLS)
         self._number = 0
+        self._id = uuid.uuid4().hex  # nach einem Neustart zählt die Nummer wieder ab 1
 
     def add(self, *calls: Call) -> None:
         for call in calls:
             self._number += 1
             self._calls.append((self._number, call))
 
-    def state(self) -> list[dict]:
-        return [
-            {"number": number, "file": call.file, "delay_ms": call.delay_ms}
-            for number, call in self._calls
-        ]
+    def drop_pending(self) -> None:
+        kept = [entry for entry in self._calls if not entry[1].pending]
+        self._calls = deque(kept, maxlen=KEPT_CALLS)
+
+    def clear(self) -> None:
+        self._calls.clear()
+
+    def state(self) -> dict:
+        return {
+            "calls_id": self._id,
+            "calls_last": self._number,
+            "calls": [
+                {"number": number, "file": call.file, "delay_ms": call.delay_ms}
+                for number, call in self._calls
+            ],
+        }
