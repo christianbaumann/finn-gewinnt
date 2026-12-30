@@ -236,3 +236,30 @@ Gemessen an denselben Sätzen wie oben (Startwert 1), Kontrollsatz nicht ausgewe
 | Falsch mit "sicher", künstlich und echt | 0 | 0 |
 
 Ungelöst bleibt der Blick längs auf den Dart: Von den 7 Fehlern "Flights statt Schaft" ist keiner behoben. Die Fälle mit Linie auf einem Flügel zu verwerfen, hätte echte Würfe falsch gemacht.
+
+## Angestoßene Darts (2026-12-30)
+
+Wird beim Wurf ein Zehntel der Pixel steckender Darts frei (dort sieht man wieder die leere Scheibe), hat der neue Dart einen bewegt. Dann entfällt auch, was sich bis 4 px neben den steckenden Darts verändert hat.
+
+Gemessen an denselben Sätzen wie oben (Startwert 1), Kontrollsatz nicht ausgewertet.
+
+| Würfe | vorher | nachher |
+|---|---|---|
+| Referenz schwierig | 346/360 | 345/360 |
+| Varianten schwierig | 336/360 | 339/360 |
+| Referenz wie echt | 117/120 | 117/120 |
+| Varianten wie echt | 113/120 | 113/120 |
+| angestoßen, stoßende Darts | 34/40 | 36/40 |
+| Echt | 336/347 | 338/347 |
+| Echt mit allen Kameras | 338/347 | 340/347 |
+| Falsch mit "sicher", künstlich und echt | 0 | 0 |
+| Richtig mit "sicher", künstlich | 457 | 454 |
+| Richtig mit "sicher", echt | 212 | 213 |
+
+Der Gewinn ist klein und hängt an den beiden Werten:
+
+- Mit 3 oder 5 px statt 4 steigt die schwierige Quote nicht.
+- Anteil 0,08 bis 0,1 gibt dasselbe, 0,12 bis 0,15 einen echten Treffer weniger, 0,05 macht 2 echte neu falsch.
+- Echte Würfe mit leichtem Rauschen und `DIFF_THRESHOLD` 26 und 30 (10 Versuche): im Mittel 337,4 statt 335,4 richtig.
+
+Die bewegte Lage selbst zu schätzen lohnt kaum: Selbst mit der bekannten Lage abgezogen sind nur 37/40 stoßende Darts richtig.

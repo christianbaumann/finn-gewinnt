@@ -4,7 +4,7 @@ Darterkennung für eine Steeldart-Scheibe mit 3 USB-Kameras, ohne KI.
 
 ![Live-Anzeige mit 3 erkannten Darts](docs/images/live.png)
 
-Stand: 97,4 % richtige Felder bei 347 Würfen, die auch zum Nachbessern dienten. Die Gegenprobe zum Ziel von 95 % mit neuen Würfen steht aus ([Genauigkeit](docs/genauigkeit.md)).
+Stand: 98,0 % richtige Felder bei 347 Würfen, die auch zum Nachbessern dienten. Die Gegenprobe zum Ziel von 95 % mit neuen Würfen steht aus ([Genauigkeit](docs/genauigkeit.md)).
 
 ## So funktioniert es
 
