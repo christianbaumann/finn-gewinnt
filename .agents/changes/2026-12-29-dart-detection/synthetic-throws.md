@@ -113,9 +113,11 @@ Die echten Würfe mit bestätigter Position werden mit dem Referenzdart nachgere
 
 Weiter geht es, wenn (Startwerte):
 
-- der Nutzer echte und künstliche Bilder nebeneinander für gleichwertig hält
+- der Nutzer die künstlichen Bilder für gut genug zur Fehlersuche hält (zuvor: für gleichwertig)
 - der Anteil der Würfe mit 3 Dartachsen höchstens 10 Prozentpunkte vom echten abweicht (79 %)
 - die Quote höchstens 3 Prozentpunkte von der echten abweicht (96 %)
+
+Ergebnis: Beide Grenzen sind eingehalten, die Darts aber als künstlich erkennbar, und nur 6 der 14 echten Fehler treten auch künstlich auf. Der Nutzer entschied am 2026-12-30, weiterzumachen und parallel das Aussehen nachzubessern. Künstliche Quoten zeigen Schwachstellen, belegen aber keine 95 % im echten Spiel.
 
 ## Struktur
 

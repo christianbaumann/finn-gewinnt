@@ -1,5 +1,6 @@
 ---
 id: 19
+status: done
 dependencies:
 - 15
 ---
@@ -19,16 +20,25 @@ Es ist belegt, ob künstliche Würfe den echten so weit gleichen, dass sich Verb
 
 ## Work
 
-* [ ] Echte Aufnahmen mit bestätigter Position nachrendern, Neigung und Drehung je Wurf an die Bilder anpassen. `data/` liegt nicht in Git: in einem Worktree den Pfad zum Hauptordner übergeben
-* [ ] Anteil mit 3 Dartachsen und Quote für echte und nachgebaute Würfe gegenüberstellen, auf denselben Würfen
-* [ ] Bildpaare echt und künstlich für den Nutzer, darunter die 14 falsch erkannten
-* [ ] Bei Abweichung Modell, Kameralage oder Licht nachbessern
-* [ ] Ergebnis in `docs/genauigkeit.md`
+* [x] Echte Aufnahmen mit bestätigter Position nachrendern, Neigung und Drehung je Wurf an die Bilder anpassen. `data/` liegt nicht in Git: in einem Worktree den Pfad zum Hauptordner übergeben
+* [x] Anteil mit 3 Dartachsen und Quote für echte und nachgebaute Würfe gegenüberstellen, auf denselben Würfen
+* [x] Bildpaare echt und künstlich für den Nutzer, darunter die 14 falsch erkannten
+* [x] Bei Abweichung Modell, Kameralage oder Licht nachbessern
+* [x] Ergebnis in `docs/genauigkeit.md`
 
 ## Verification
 
-* [ ] Anteil mit 3 Dartachsen weicht höchstens 10 Prozentpunkte vom echten ab
-* [ ] Quote weicht höchstens 3 Prozentpunkte von der echten ab
-* [ ] (manual testing required) Der Nutzer hält die Bildpaare für gleichwertig
-* [ ] Bei verfehlten Grenzen: Ursachen dokumentiert, Abbruch oder Nachbessern mit dem Nutzer entschieden
-* [ ] Alle Tests und der Linter laufen fehlerfrei
+* [x] Anteil mit 3 Dartachsen weicht höchstens 10 Prozentpunkte vom echten ab
+  **Note:** 274 statt 273 von 347, unabhängig nachgerechnet
+* [x] Quote weicht höchstens 3 Prozentpunkte von der echten ab
+  **Note:** 330 statt 333 von 347, 95-%-Intervall der Abweichung -3,3 bis +1,6 Punkte
+* [x] (manual testing required) Der Nutzer hält die Bildpaare für gleichwertig
+  **Note:** Künstliche Darts sind erkennbar. Der Nutzer entschied am 2026-12-30: für die Fehlersuche weitermachen, Aussehen parallel nachbessern (Task 22)
+* [x] Bei verfehlten Grenzen: Ursachen dokumentiert, Abbruch oder Nachbessern mit dem Nutzer entschieden
+  **Note:** Grenzen eingehalten
+* [x] Alle Tests und der Linter laufen fehlerfrei
+
+## Notes
+
+* Zahlen und Belastbarkeit: `docs/genauigkeit.md`
+* Bei 2 von 26 angestoßenen Darts bewegt sich im Nachbau ein Dart, der echt stehen blieb. Beide Würfe werden trotzdem richtig erkannt.
