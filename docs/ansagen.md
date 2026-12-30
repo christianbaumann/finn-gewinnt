@@ -1,6 +1,18 @@
-# Ansagen aufnehmen
+# Ansagen
 
 `tools/cut_calls.py` schneidet lange Sprachaufnahmen an den Pausen zu den Dateien in `src/finn_gewinnt/web/static/ansagen/`. Dafür ist `ffmpeg` nötig (`brew install ffmpeg`, Windows: `winget install ffmpeg`), zum Spielen nicht.
+
+## Installieren
+
+Die MP3-Dateien sind nicht in Git, nach einem Klon fehlt der Ordner. `live` spielt, was in `src/finn_gewinnt/web/static/ansagen/` liegt, fehlende Dateien bleiben still.
+
+- Neu erzeugen: [mit künstlicher Stimme](#mit-künstlicher-stimme), dann [schneiden](#schneiden).
+- Schon geschnittene Dateien, z. B. in `data/ansagen/mp3/`, kopieren:
+
+```sh
+mkdir src/finn_gewinnt/web/static/ansagen
+cp data/ansagen/mp3/*.mp3 src/finn_gewinnt/web/static/ansagen/
+```
 
 ## Sprechliste
 
@@ -18,7 +30,7 @@ Zum Ablesen, eine Ansage je Zeile:
 uv run python tools/cut_calls.py --list
 ```
 
-Spielernamen nicht aufnehmen: Die Dateien liegen im öffentlichen Repo, eine selbst gesprochene Stimme bleibt dauerhaft in der Historie.
+Spielernamen nicht aufnehmen. Vor einem Commit der MP3-Dateien bedenken: Das Repo ist öffentlich, eine selbst gesprochene Stimme bleibt dauerhaft in der Historie.
 
 ## Mit künstlicher Stimme
 
