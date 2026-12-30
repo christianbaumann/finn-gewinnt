@@ -376,3 +376,14 @@ def test_dart_that_is_wide_everywhere_is_still_found(name):
     _, tip = find_dart_axis(before, after, calibration)
 
     assert tip == pytest.approx(spot, abs=12)
+
+
+def test_refit_without_wide_areas_keeps_the_search_range():
+    """Der breite Fleck in der Scheibe fällt beim zweiten Anpassen weg, die Weite bleibt."""
+    before, after, calibration, end = _dart_above_board(20)
+    center = calibration.project(np.array([(0.0, 0.0)]))[0]
+    after = _flights(after, center, calibration.dart_direction(center))
+
+    _, tip = find_dart_axis(before, after, calibration)
+
+    assert np.linalg.norm(np.subtract(tip, center)) < 60
