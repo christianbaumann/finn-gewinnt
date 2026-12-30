@@ -289,12 +289,12 @@ def test_larger_piece_behind_flights_does_not_give_the_axis(name):
     flights = spot + 80 * direction
     ahead, behind = _rotated(-direction, -20), _rotated(-direction, 25)
     after = _flights(before, flights, direction)
-    after = _bar(after, flights + 60 * ahead, flights + 85 * ahead, 7)
+    after = _bar(after, flights + 75 * ahead, flights + 100 * ahead, 7)
     after = _spot_on(after, flights - 200 * behind, 15)
 
     _, tip = find_dart_axis(before, after, calibration)
 
-    assert tip == pytest.approx(flights + 85 * ahead, abs=10)
+    assert tip == pytest.approx(flights + 100 * ahead, abs=10)
 
 
 @pytest.mark.parametrize("name", CAMERAS)
