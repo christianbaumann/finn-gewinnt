@@ -278,3 +278,9 @@ class Game:
 - **Decision:** Eine Datei je Spiel unter `data/`.
 - **Reason:** Wie Kalibrierung und Aufnahmen, keine neue Abhängigkeit.
 - **Trade-offs:** Langzeitstatistik muss später alle Dateien lesen.
+
+### Nachtrag: künstliche Stimme
+
+- **Decision:** Die Ansagen spricht Kokoro-82M `bm_george` (männlich, britisch, Apache-2.0) über `tools/speak_calls.py`, nicht der Nutzer. Ersetzt "Eigene Ansagen im Repo" bei der Herkunft der Aufnahmen. Die vierte Wortansage heißt "You require" (Datei weiter `du-brauchst.mp3`).
+- **Reason:** Wunsch des Nutzers (2026-12-30).
+- **Trade-offs:** Die eigene Stimme wird nicht öffentlich. Die Variante `af_nicole` steht im Backlog.
