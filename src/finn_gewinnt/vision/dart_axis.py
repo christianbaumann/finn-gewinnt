@@ -40,6 +40,9 @@ SLICE_PX = 4
 MAX_SHAFT_WIDTH_PX = 30
 MIN_SHAFT_SLICES = 5
 OUTLIER_PX = 3.0
+# Flecken ohne länglichen Kern: Stücke des Schafts so weit neben der erwarteten Richtung suchen
+MAX_SHAFT_SEARCH_DEGREES = 40
+SEARCH_STEP_DEGREES = 2
 # Abstand des ersten Linienpunkts vom Spitzenende
 LINE_LENGTH_PX = 60
 # Jeder wievielte Pixel für die Helligkeit zählt
@@ -143,6 +146,34 @@ def _toward_tip(
     return direction if match > 0 else -direction
 
 
+def _with_fragments(
+    blob: np.ndarray, parts: list[np.ndarray], calibration: Calibration
+) -> tuple[np.ndarray, np.ndarray]:
+    """Fleck ohne länglichen Kern, etwa Flights: dazu die Stücke des Schafts davor.
+
+    Ist der Schaft teils verdeckt, gibt die Richtung mit den meisten Stücken die Achse vor.
+    """
+    center = blob.mean(axis=0)
+    expected = -calibration.dart_direction(center)
+    found = []
+    degrees = range(-MAX_SHAFT_SEARCH_DEGREES, MAX_SHAFT_SEARCH_DEGREES + 1, SEARCH_STEP_DEGREES)
+    for angle in np.radians(degrees):
+        turn = np.array([[np.cos(angle), -np.sin(angle)], [np.sin(angle), np.cos(angle)]])
+        direction = turn @ expected
+        ahead = [
+            part
+            for part in parts
+            if part is not blob
+            and (part.mean(axis=0) - center) @ direction > 0
+            and np.median(np.abs(_across(part, center, direction))) <= JOIN_DISTANCE_PX
+        ]
+        found.append((sum(len(part) for part in ahead), ahead, direction))
+    size, ahead, direction = max(found, key=lambda f: f[0])
+    if not size:
+        return blob, _principal_axis(blob)[1]
+    return np.vstack([blob, *ahead]), direction
+
+
 def _dart_pixels(
     mask: np.ndarray, target: np.ndarray, calibration: Calibration
 ) -> tuple[np.ndarray, np.ndarray] | None:
@@ -179,6 +210,8 @@ def _dart_pixels(
         ]
         pixels = np.vstack([pixels for pixels, _ in members])
         if len(pixels) >= MIN_DART_PX and any(hits for _, hits in members):
+            if not spines:
+                pixels, direction = _with_fragments(spine, [p for p, _ in parts], calibration)
             groups.append((pixels, direction))
     return max(groups, key=lambda g: len(g[0]), default=None)
 

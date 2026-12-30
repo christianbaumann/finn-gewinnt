@@ -155,3 +155,28 @@ def test_broken_shaft_is_found_beside_impossible_change(name):
     _, tip = find_dart_axis(before, after, calibration)
 
     assert tip == pytest.approx(spot, abs=10)
+
+
+def _rotated(direction, degrees):
+    angle = np.radians(degrees)
+    turn = np.array([[np.cos(angle), -np.sin(angle)], [np.sin(angle), np.cos(angle)]])
+    return turn @ direction
+
+
+@pytest.mark.parametrize("name", CAMERAS)
+@pytest.mark.parametrize("degrees", [-38, 0, 38, -55, 55])
+def test_shaft_pieces_beyond_flights_give_the_axis(degrees, name):
+    """Stücke zu kurz für eine eigene Richtung, etwa zwischen steckenden Darts."""
+    before, calibration, spot, direction = _spot(name)
+    flights = spot + 170 * direction
+    toward_tip = _rotated(-direction, degrees)
+    after = cv2.circle(before.copy(), tuple(int(v) for v in flights.round()), 30, DART_COLOR, -1)
+    for start in (60, 125):
+        after = _bar(after, flights + start * toward_tip, flights + (start + 25) * toward_tip, 7)
+    end = flights + 150 * toward_tip
+
+    axis = find_dart_axis(before, after, calibration)
+
+    # So weit neben der erwarteten Richtung wird nicht mehr gesucht
+    found = axis is not None and np.linalg.norm(np.array(axis[1]) - end) < 10
+    assert found == (abs(degrees) < 40)
