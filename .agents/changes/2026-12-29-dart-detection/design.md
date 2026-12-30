@@ -303,9 +303,9 @@ Startwerte, werden an den Testwürfen angepasst:
 
 ### Suche in Stufen
 
-- **Decision:** Zuerst zählt, was in die Wertung reicht (186 mm), dann die ganze Scheibe, zuletzt 10 px über ihren Rand hinaus.
+- **Decision:** Zuerst zählt, was in die Wertung reicht (186 mm), dann die ganze Scheibe, zuletzt 10 px über ihren Rand hinaus, bei freier Scheibe 30 px. Zwei Linien mit Schnittpunkt in der Wertung zählen nicht, wenn eine weiter als 30 mm neben der Scheibe endet.
 - **Reason:** Darts im Zahlenring und solche, deren Ende im Bild frei neben der Scheibe steht, lieferten keine Achse. Am Rand ragt bewegter Hintergrund hinein, deshalb geht die Wertung vor.
-- **Trade-offs:** Ohne Dart in der Wertung kann Hintergrund eine falsche Linie liefern. Verworfen: sofort auf der ganzen Scheibe suchen (verdrängt echte Darts), 25 px (kein Gewinn, mehr Risiko).
+- **Trade-offs:** Ohne Dart in der Wertung kann Hintergrund eine falsche Linie liefern, mit 30 px eher als mit 10. Verworfen: sofort auf der ganzen Scheibe suchen (verdrängt echte Darts), immer 25 px oder mehr (ein enger Wurf wird falsch).
 
 ### Parallele Linien bis 30 mm Spitzenabstand
 
