@@ -48,6 +48,7 @@ Werfen, Ergebnis prüfen, korrigieren, "Aufnahme bestätigen", Darts ziehen. Det
 | Thema | Ort |
 |---|---|
 | Korrigieren, verrutschte Kamera, alle Befehle, Testwürfe | [docs/bedienung.md](docs/bedienung.md) |
+| Ansagen aufnehmen und schneiden | [docs/ansagen.md](docs/ansagen.md) |
 | Messverfahren und Ergebnisse | [docs/genauigkeit.md](docs/genauigkeit.md) |
 | Konzept | [docs/brainstorm/index.html](docs/brainstorm/index.html) |
 | Offene Punkte | [backlog.md](backlog.md) |
