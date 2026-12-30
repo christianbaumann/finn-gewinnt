@@ -241,7 +241,7 @@ class LiveSession:
 
     def undo(self) -> None:
         """Holt die vorige Aufnahme mit ihren Darts zurück, unter einer neuen Nummer."""
-        with self._lock:
+        with self._lock, self._announcing():
             if not self._game:
                 raise NoGameError("Es läuft kein Spiel.")
             if self._undo_blocked():
