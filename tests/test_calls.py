@@ -6,6 +6,7 @@ from test_session import Source, hit, play
 from finn_gewinnt.domain.board import BoardPoint
 from finn_gewinnt.domain.game import Game
 from finn_gewinnt.domain.turn import Dart
+from finn_gewinnt.game_storage import GameStorage
 from finn_gewinnt.web.calls import KEPT_CALLS, announce
 from finn_gewinnt.web.session import LiveSession
 
@@ -180,6 +181,31 @@ def test_next_change_drops_the_pending_rest(tmp_path):
 
     assert files(session) == ["game-on.mp3", "180.mp3", "180.mp3"]
     assert session.snapshot()["calls_last"] == 5
+
+
+def test_undo_drops_the_pending_rest_and_says_nothing(tmp_path):
+    session = rest_141(tmp_path)
+
+    session.undo()
+
+    assert files(session) == ["game-on.mp3", "180.mp3", "180.mp3"]
+    assert session.snapshot()["calls_last"] == 5
+
+
+def test_a_resumed_game_says_nothing(tmp_path):
+    store = GameStorage(tmp_path)
+    ids = {name: name for name in calibrations()}
+    before = LiveSession(Source(), calibrations(), tmp_path / "turns", ids, store=store)
+    before.start_game(Game(("Anna",), 1))
+    enter(before, T20, T20, T20)
+    before.next_turn()
+    source = Source()
+    resumed = LiveSession(source, calibrations(), tmp_path / "turns", ids, store=store)
+
+    play(resumed, source, throw(1, "before"))
+
+    assert resumed.snapshot()["game"]["players"][0]["rest"] == 321
+    assert files(resumed) == []
 
 
 def test_ending_the_game_and_rematch_drop_all_calls(tmp_path):
