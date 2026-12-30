@@ -303,9 +303,9 @@ Startwerte, werden an den Testwürfen angepasst:
 
 ### Suche in Stufen
 
-- **Decision:** Zuerst zählt, was in die Wertung reicht (186 mm), dann die ganze Scheibe, zuletzt 10 px über ihren Rand hinaus.
+- **Decision:** Zuerst zählt, was in die Wertung reicht (186 mm), dann die ganze Scheibe, zuletzt 10 px über ihren Rand hinaus, bei freier Scheibe 30 px. Zwei Linien mit Schnittpunkt in der Wertung zählen nicht, wenn eine weiter als 30 mm neben der Scheibe endet.
 - **Reason:** Darts im Zahlenring und solche, deren Ende im Bild frei neben der Scheibe steht, lieferten keine Achse. Am Rand ragt bewegter Hintergrund hinein, deshalb geht die Wertung vor.
-- **Trade-offs:** Ohne Dart in der Wertung kann Hintergrund eine falsche Linie liefern. Verworfen: sofort auf der ganzen Scheibe suchen (verdrängt echte Darts), 25 px (kein Gewinn, mehr Risiko).
+- **Trade-offs:** Ohne Dart in der Wertung kann Hintergrund eine falsche Linie liefern, mit 30 px eher als mit 10. Verworfen: sofort auf der ganzen Scheibe suchen (verdrängt echte Darts), immer 25 px oder mehr (ein enger Wurf wird falsch).
 
 ### Parallele Linien bis 30 mm Spitzenabstand
 
@@ -318,6 +318,12 @@ Startwerte, werden an den Testwürfen angepasst:
 - **Decision:** Liegt eine der drei Linien über 3 mm neben dem Schnittpunkt, zählt ein Paar, dessen Schnittpunkt im Mittel weniger als halb so weit von den Spitzenenden liegt.
 - **Reason:** Eine schiefe Achse zog den Einstich ins falsche Feld, teils mit Status "sicher".
 - **Trade-offs:** Mehr richtige Treffer sind nur "knapp". Verworfen: nur die Grenze von 6 mm senken und Linien nach Spitzenabstand gewichten (echte Würfe werden falsch).
+
+### Längs blickende Kamera verwerfen
+
+- **Decision:** Aus zwei Linien und den geschätzten Kameraorten folgt die Dartachse im Raum. Schaut die dritte Kamera unter 20 Grad darauf und widerspricht ihre Linie, zählt das Paar als "knapp". Bleibt das Feld gleich, ändert sich nichts.
+- **Reason:** Beim Blick längs auf den Dart ist seine Richtung im Bild ungenau, die Linie liegt oft viele mm daneben.
+- **Trade-offs:** Ab 25 Grad werden Würfe falsch. Mit drei Kameras hilft es nur, wenn die anderen beiden gut sehen.
 
 ### Schaft statt Flights
 

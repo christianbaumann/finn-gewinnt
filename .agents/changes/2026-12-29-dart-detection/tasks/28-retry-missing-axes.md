@@ -39,3 +39,4 @@ Liefert eine Kamera wegen geringen Kontrasts keine Achse, sucht die Erkennung do
 
 * Prototyp mit Schwelle 20 statt 28: 5 künstliche neu richtig, 0 neu falsch, echt unverändert. Stand vor Task 26 gemessen, danach neu messen.
 * "eng" 75/80 hängt am Prototyp an einem einzigen Wurf (referenz-schwierig 005 Dart 2) und nur bei Schwelle 18 bis 22.
+* Bewegung neben der Scheibe erzeugt mit der weiten Randsuche (Task 26) leichter Linien. Prüfen, dass die empfindlichere Suche das nicht verstärkt.
