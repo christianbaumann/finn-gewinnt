@@ -319,6 +319,12 @@ Startwerte, werden an den Testwürfen angepasst:
 - **Reason:** Eine schiefe Achse zog den Einstich ins falsche Feld, teils mit Status "sicher".
 - **Trade-offs:** Mehr richtige Treffer sind nur "knapp". Verworfen: nur die Grenze von 6 mm senken und Linien nach Spitzenabstand gewichten (echte Würfe werden falsch).
 
+### Längs blickende Kamera verwerfen
+
+- **Decision:** Aus zwei Linien und den geschätzten Kameraorten folgt die Dartachse im Raum. Schaut die dritte Kamera unter 20 Grad darauf und widerspricht ihre Linie, zählt das Paar als "knapp". Bleibt das Feld gleich, ändert sich nichts.
+- **Reason:** Beim Blick längs auf den Dart ist seine Richtung im Bild ungenau, die Linie liegt oft viele mm daneben.
+- **Trade-offs:** Ab 25 Grad werden Würfe falsch. Mit drei Kameras hilft es nur, wenn die anderen beiden gut sehen.
+
 ### Schaft statt Flights
 
 - **Decision:** Fehlt ein länglicher Kern, geben die Schaftstücke vor den Flights die Richtung vor. Stützen wenige Stellen die Linie, zählt die Gerade durch die meisten. Liegen breite Flächen vorn, wird ohne sie neu angepasst.
