@@ -13,6 +13,7 @@ from finn_gewinnt.domain.board import BoardPoint, boundary_distance, polar, scor
 from finn_gewinnt.domain.turn import Dart
 from finn_gewinnt.vision.calibration import Calibration
 from finn_gewinnt.vision.scene import Shot, recognize
+from tools.synth import throws as planning
 from tools.synth.model import REFERENCE_DART, Placement
 from tools.synth.throws import (
     CASES,
@@ -85,6 +86,39 @@ def test_wire_darts_are_next_to_a_wire_but_not_on_it():
     for throw in planned("draht"):
         for placement in throw.placements:
             assert 0.5 <= boundary_distance(placement.point) <= 2
+
+
+@pytest.mark.parametrize("case", CASES)
+def test_no_case_puts_a_dart_on_the_wire_itself(case):
+    for seed in range(60):
+        throw = plan_case(case, REFERENCE_DART, CAMERAS, seed)
+        for placement in (*throw.placements, *throw.poses(3)):
+            assert boundary_distance(placement.point) >= 0.5
+
+
+def test_real_like_throws_move_darts_off_the_wire_but_keep_the_field():
+    # 0,1 mm außen am Triple-Ring von 20, 6 und 3
+    real = [tuple(RealDart(polar(107.1, degrees), 25, 30) for degrees in (0, 90, 180))]
+
+    for seed in SEEDS:
+        for placement, dart in zip(
+            plan_real(real, REFERENCE_DART, seed).placements, real[0], strict=True
+        ):
+            assert 0.5 <= boundary_distance(placement.point) < 1
+            assert score_at(placement.point) == score_at(dart.point)
+
+
+def test_a_real_dart_on_the_wire_that_cannot_be_moved_is_not_used(monkeypatch):
+    # Ohne Streuung bleibt der echte Punkt, hier 0,1 mm vom Draht
+    monkeypatch.setattr(planning, "POINT_JITTER_MM", 0.0)
+    real = [
+        tuple(RealDart(polar(radius, degrees), 25, 30) for degrees in (0, 90, 180))
+        for radius in (107.1, 120.0)
+    ]
+
+    for seed in SEEDS:
+        for placement in plan_real(real, REFERENCE_DART, seed).placements:
+            assert boundary_distance(placement.point) >= 0.5
 
 
 def test_steep_darts_are_tilted_more_than_usual_in_every_direction():
@@ -246,10 +280,11 @@ def test_real_like_throws_stay_close_to_a_real_one():
 
 
 def test_real_like_throws_keep_the_distance_to_the_wire():
-    # Außen am Triple-Ring von 20, 6 und 3, je 0,3 bis 1,8 mm vom Draht
+    # Außen am Triple-Ring von 20, 6 und 3, je 0,7 bis 1,8 mm vom Draht
+    # Die Neigung verrät, aus welcher Aufnahme gestreut wurde
     real = [
-        tuple(RealDart(polar(107 + d, degrees), 25, 30) for degrees in (0, 90, 180))
-        for d in (0.3, 0.7, 1.2, 1.8)
+        tuple(RealDart(polar(107 + d, degrees), tilt, 30) for degrees in (0, 90, 180))
+        for d, tilt in ((0.7, 10), (1.2, 30), (1.8, 50))
     ]
 
     def step(point):
@@ -258,10 +293,10 @@ def test_real_like_throws_keep_the_distance_to_the_wire():
     moved = 0
     for seed in range(100):
         throw = plan_real(real, REFERENCE_DART, seed)
-        source = min(itertools.chain(*real), key=lambda dart: distance(dart, throw.placements[0]))
-        for placement in throw.placements:
-            assert step(placement.point) == step(source.point)
-            moved += distance(placement, source) > 0.1
+        source = min(real, key=lambda turn: abs(turn[0].tilt - throw.placements[0].tilt))
+        for placement, dart in zip(throw.placements, source, strict=True):
+            assert step(placement.point) == step(dart.point)
+            moved += distance(placement, dart) > 0.1
     # Gestreut wird trotzdem, etwa entlang des Drahts
     assert moved > 250
 

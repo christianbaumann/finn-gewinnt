@@ -33,8 +33,9 @@ HIDDEN_REACH_MM = 45.0  # Abstand zu einem steckenden Dart, in dem gesucht wird
 # rand: Abstand zur Mitte, vom Double-Ring bis in den Zahlenring
 EDGE_MIN_RADIUS = board.DOUBLE_INNER_RADIUS
 EDGE_MAX_RADIUS = board.BOARD_RADIUS - 5.0
-# draht: Abstand zur Drahtmitte, näher ist der Draht selbst und kein Feld
+# Kein Dart näher an der Drahtmitte, dort ist der Draht selbst und kein Feld
 WIRE_MIN_MM = 0.5
+# draht: höchster Abstand zur Drahtmitte
 WIRE_MM = 2.0
 # geneigt: Grad gegen die Scheibennormale, echte Darts bleiben meist unter 35
 STEEP_TILT = (35.0, 50.0)
@@ -241,6 +242,10 @@ def _draw(rng: np.random.Generator, case: str, earlier: list[Placement]) -> Plac
     return _placement(rng, _ring_point(rng, 0.0, anywhere))
 
 
+def _off_wire(point: BoardPoint) -> bool:
+    return boundary_distance(point) >= WIRE_MIN_MM
+
+
 def _fits(
     spec: DartSpec,
     case: str,
@@ -248,7 +253,8 @@ def _fits(
     earlier: list[Placement],
     cameras: Sequence[np.ndarray],
 ) -> bool:
-    if not _on_board(candidate.point) or not _free(spec, candidate, earlier):
+    point = candidate.point
+    if not (_on_board(point) and _off_wire(point) and _free(spec, candidate, earlier)):
         return False
     if case == "verdeckt" and len(earlier) == DARTS - 1:
         return any(
@@ -417,12 +423,14 @@ def _wire_step(point: BoardPoint) -> int:
 def _jitter(rng: np.random.Generator, point: BoardPoint) -> BoardPoint:
     """Gestreut, aber im selben Feld und bei gleicher Stufe des Abstands zum Draht.
 
-    Echte Darts stecken selten am Draht, freies Streuen würde das verwischen.
+    Echte Darts stecken selten am Draht, freies Streuen würde das verwischen. Wer näher als
+    WIRE_MIN_MM steckt, rückt in die erste erlaubte Stufe.
     """
+    step = max(_wire_step(point), int(WIRE_MIN_MM // WIRE_STEP_MM))
     for _ in range(ATTEMPTS):
         x, y = rng.normal((point.x, point.y), POINT_JITTER_MM)
         moved = BoardPoint(float(x), float(y))
-        if score_at(moved) == score_at(point) and _wire_step(moved) == _wire_step(point):
+        if score_at(moved) == score_at(point) and _wire_step(moved) == step:
             return moved
     return point
 
@@ -451,7 +459,9 @@ def plan_real(real: RealTurns, spec: DartSpec, seed: int) -> PlannedThrow:
             # Zuerst mit der eigenen Neigung, passt sie nicht, mit anderen echten
             for own in (True, False):
                 candidate = _first_fitting(
-                    partial(draw, dart, own), lambda c: _free(spec, c, placements)
+                    partial(draw, dart, own),
+                    # _jitter gibt ohne Fund den echten Punkt zurück, auch einen am Draht
+                    lambda c: _off_wire(c.point) and _free(spec, c, placements),
                 )
                 if candidate:
                     break
