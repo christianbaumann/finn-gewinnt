@@ -12,8 +12,9 @@
 
 Es gibt keine CI, alles läuft lokal.
 
-- Je Task, im Task-Worktree: `uv run pytest`, `uv run ruff check`, `uv run ruff format --check`, dazu Prüfung durch einen zweiten Agenten
-- Vor dem PR dasselbe im Feature-Worktree, Ergebnis in die PR-Beschreibung
+- Immer nur die Tests laufen lassen, die für die Änderung relevant sind (Testdateien der geänderten Module und ihrer Aufrufer), z. B. `uv run pytest tests/test_game.py`
+- Je Task, im Task-Worktree: relevante Tests, `uv run ruff check`, `uv run ruff format --check`, dazu Prüfung durch einen zweiten Agenten
+- Vor dem PR dasselbe im Feature-Worktree für alles, was der Branch berührt, Ergebnis in die PR-Beschreibung
 - `data/` liegt nicht in Git: im Worktree den Pfad zum Haupt-Checkout übergeben
 
 ## Merge
