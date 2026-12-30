@@ -19,6 +19,7 @@ uv run pytest -k <Teil des Testnamens>
 - `web/static/`: nur `live.js` fragt `/api/state` ab und meldet jeden Stand als Ereignis `state`, weitere Skripte (`game.js`) hören darauf, `players.js` pflegt die gespeicherten Spieler
 - `storage.py` speichert Kalibrierung und Aufnahmen so, dass `ReplaySource` sie liest; `accuracy.py` wertet sie erneut aus
 - `game_storage.py`: Spieler und Spiele als JSON unter `data/`; jede Zuweisung an `LiveSession._game` speichert das Spiel
+- Ansagen: `web/calls.py` leitet sie aus altem und neuem `Standing` ab (`LiveSession._announcing` um jede Änderung am Spiel), `static/calls.js` spielt sie nur ab
 - `web/app.py` (Kalibrierung) läuft allein (`web`) und in `live` zur Neukalibrierung einzelner Kameras; `web/server.py` verdrahtet
 
 ## Hinweise

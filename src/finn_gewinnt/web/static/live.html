@@ -35,6 +35,8 @@
     #setup li span { display: inline-block; min-width: 10rem; }
     #setup input[type="number"] { width: 4rem; }
     #setup-notice { color: #b00020; }
+    #sound { background: #fff2cc; padding: 0.5rem 1rem; }
+    #sound button { margin: 0 0 0 1rem; padding: 0.4rem 1rem; }
     .bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
            gap: 1rem; font-size: 1.8rem; }
     .bar button { margin: 0; }
@@ -56,6 +58,9 @@
   <p id="connection" role="alert" hidden></p>
   <p id="storage-error" role="alert" hidden></p>
   <div id="moved" role="alert"></div>
+  <p id="sound" role="alert" hidden>
+    Der Browser sperrt den Ton der Ansagen. <button id="unmute" type="button">Ton einschalten</button>
+  </p>
   <details id="setup">
     <summary>501 spielen</summary>
     <form id="add-player">
@@ -125,5 +130,6 @@
   <script src="game.js"></script>
   <script src="players.js"></script>
   <script src="result.js"></script>
+  <script src="calls.js"></script>
 </body>
 </html>
