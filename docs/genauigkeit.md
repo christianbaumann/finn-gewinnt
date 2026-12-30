@@ -33,14 +33,14 @@ Hauptursachen:
 - Die verbleibenden zwei Linien sind fast parallel oder eine ist falsch, weil Flights den Schaft verdecken.
 - 5 Fehler sind Darts neben dem Double-Ring.
 
-Danach in vier Runden verbessert: alle Kameras auswerten; Darts neben der Wertung und knapp neben der Scheibe suchen; angestoßene steckende Darts ausblenden; Linien verwerfen, die ein steckender Dart aus Sicht der Kamera nicht haben kann. "Heute": dieselben Bilder mit dem aktuellen Stand und allen Kameras.
+Danach in vier Runden verbessert: alle Kameras auswerten; Darts neben der Wertung und knapp neben der Scheibe suchen; angestoßene steckende Darts ausblenden; Linien verwerfen, die ein steckender Dart aus Sicht der Kamera nicht haben kann. Weitere Änderungen stehen in den Abschnitten am Ende. "Heute": dieselben Bilder mit dem aktuellen Stand und allen Kameras.
 
 | Würfe | Beim Werfen | Heute |
 |---|---|---|
-| 191 (erste Messung) | 175 (91,6 %) | 186 |
+| 191 (erste Messung) | 175 (91,6 %) | 188 |
 | 70 | 64 (91,4 %) | 69 |
 | 86 | 76 (88,4 %) | 85 |
-| 347 gesamt | 315 (90,8 %) | 340 (98,0 %) |
+| 347 gesamt | 315 (90,8 %) | 342 (98,6 %) |
 
 Alle diese Würfe dienten zum Nachbessern, die Gegenprobe mit neuen steht aus. `evaluate` zeigt für die erste Messung 184, weil diese Aufnahmen nur die damals ausgewerteten Kameras nennen.
 
@@ -324,3 +324,32 @@ Gemessen an denselben Sätzen wie oben (Startwert 1), Kontrollsatz nicht ausgewe
 - Ins Bild gemalte Bewegung 10 bis 40 px neben der Scheibe (Balken oder Fleck in 1 oder 3 Kameras) sowie Rauschen und `DIFF_THRESHOLD` 26 und 30: echt ändert sich kein Wurf. Bei den 145 künstlichen Darts mit Soll 0 samt den 4 neuen ging an diesen Störpositionen keiner verloren, je Versuch kamen 3 bis 4 dazu.
 - An anderen Störpositionen wurden in 870 Versuchen 2 künstliche Randdarts verdrängt (referenz-schwierig 055 Dart 1, varianten-schwierig 053 Dart 1), gegen 4 bis 5 gewonnene je Versuch.
 - Ohne neuen Dart erfindet `recognize` bei Bewegung neben der Scheibe in 2 oder 3 Kameras öfter einen Treffer als vorher: Balken in 3 Kameras 143 statt 49 von 330, Fleck in 3 Kameras 36 statt 1. Live ruft `Scene` die Erkennung erst ab 250 px Änderung in der Scheibe auf.
+
+## Kontrastarme Darts (2026-12-30)
+
+Kameras ohne Dartachse werden ein zweites Mal durchsucht, mit `DIFF_THRESHOLD` 20 statt 28. Ergibt das zusammen mit den vorhandenen Achsen einen Treffer, zählt er, Status "knapp". Sonst bleibt es beim ersten Ergebnis. `detect` und `tools/record.py` verfahren ebenso.
+
+Gemessen an denselben Sätzen wie oben (Startwert 1), Kontrollsatz nicht ausgewertet. "Falsches Feld" und "kein Treffer" zählen alle 960 künstlichen oder 347 echten Darts.
+
+| Würfe | vorher | nachher |
+|---|---|---|
+| Referenz schwierig | 351/360 | 354/360 |
+| Varianten schwierig | 341/360 | 341/360 |
+| Referenz wie echt | 117/120 | 117/120 |
+| Varianten wie echt | 113/120 | 115/120 |
+| eng | 74/80 | 75/80 |
+| geneigt | 117/120 | 118/120 |
+| verdeckt, angestoßen | je 36/40 | je 36/40 |
+| Rand, Draht | je 117/120 | je 117/120 |
+| Echt | 338/347 | 338/347 |
+| Echt mit allen Kameras | 340/347 | 342/347 |
+| Falsches Feld, künstlich / echt | 20 / 7 | 19 / 7 |
+| Kein Treffer, künstlich / echt | 18 / 2 | 14 / 2 |
+| Falsch mit "sicher", künstlich und echt | 0 | 0 |
+| Richtig mit "sicher", künstlich / echt | 464 / 213 | 464 / 213 |
+
+- 5 künstliche Würfe sind neu richtig, keiner neu falsch. Ein Wurf zeigt ein falsches Feld statt keines Treffers (varianten-wie-echt 036 Dart 1, D20 wird 0).
+- Schwelle: 20, 23 und 24 machen keinen Wurf neu falsch, 21 und 22 einen echten, 12 bis 19 und 26 künstliche. "eng" 75/80 gilt nur von 18 bis 23 und hängt an einem Wurf.
+- 20 statt 23, weil der Gewinn bei Störungen besser hält: Rauschen, `DIFF_THRESHOLD` 26 und 30 sowie ins Bild gemalte Bewegung (9 Versuche, 497 Darts: echt und künstlich mit Soll 0 samt den neuen) verlieren keinen richtigen Wurf, künstlich kommen je Versuch 3 bis 5 dazu, mit 23 sind es 1 bis 5 bei einem Verlust.
+- Ohne neuen Dart erfindet die zweite Suche bei gemalter Bewegung oder Rauschen keinen zusätzlichen Treffer.
+- Laufzeit mit zweiter Suche: im Median 0,36 s, höchstens 0,89 s je Dart.
