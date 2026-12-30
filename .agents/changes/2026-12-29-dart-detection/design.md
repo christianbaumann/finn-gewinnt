@@ -319,6 +319,12 @@ Startwerte, werden an den Testwürfen angepasst:
 - **Reason:** Eine schiefe Achse zog den Einstich ins falsche Feld, teils mit Status "sicher".
 - **Trade-offs:** Mehr richtige Treffer sind nur "knapp". Verworfen: nur die Grenze von 6 mm senken und Linien nach Spitzenabstand gewichten (echte Würfe werden falsch).
 
+### Schaft statt Flights
+
+- **Decision:** Fehlt ein länglicher Kern, geben die Schaftstücke vor den Flights die Richtung vor. Stützen wenige Stellen die Linie, zählt die Gerade durch die meisten. Liegen breite Flächen vorn, wird ohne sie neu angepasst.
+- **Reason:** Flights und Reste steckender Darts zogen die Achse schief, auch bei echten Würfen.
+- **Trade-offs:** 6 weitere Schwellwerte, an bekannten Würfen gewählt. Der Blick längs auf den Dart bleibt ungelöst. Verworfen: Linien auf einem Flügel verwerfen und die neue Anpassung immer nutzen (echte Würfe werden falsch).
+
 ### Steckende Darts abziehen
 
 - **Decision:** Die Achsensuche bekommt das Bild der leeren Scheibe. Pixel, auf denen vorher schon ein Dart war, zählen nicht als Änderung. Sie werden genau abgezogen, nicht geweitet.
