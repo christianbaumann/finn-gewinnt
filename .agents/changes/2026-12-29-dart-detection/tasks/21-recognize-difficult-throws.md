@@ -1,12 +1,17 @@
 ---
 id: 21
+status: todo
 dependencies:
 - 20
+- 23
+- 24
+- 25
+- 26
 ---
 
 # Task 21: Schwierige Würfe und andere Darts besser erkennen
 
-Die Erkennung trifft bei engen, verdeckten und randnahen Darts sowie bei anderen Dartsätzen öfter das richtige Feld. Bei Bedarf nach Task 20 je Ursache aufteilen.
+Die Erkennung trifft bei engen, verdeckten und randnahen Darts sowie bei anderen Dartsätzen öfter das richtige Feld. Die Ursachen beheben Tasks 23 bis 26 nacheinander, hier folgt die Abnahme.
 
 ## References
 
@@ -21,8 +26,9 @@ Die Erkennung trifft bei engen, verdeckten und randnahen Darts sowie bei anderen
 
 ## Work
 
-* [ ] 5 bis 10 typische Fälle zugeschnitten und ohne Personen als Fixtures
-* [ ] Je Ursache: Test, der den Fehler zeigt, dann beheben, ein Commit je Ursache
+* [ ] 5 bis 10 typische Fälle zugeschnitten und ohne Personen als Fixtures, samt denen aus Tasks 24 bis 26
+* [ ] Werden Ziele verfehlt: zerfallende Änderungen (wenig Kontrast) angehen, sonst nicht
+* [ ] Kontrollsatz einmal messen, nicht daran einstellen
 * [ ] Nach jeder Änderung beide künstlichen Sätze und die 347 echten Würfe neu auswerten. `data/` liegt nicht in Git: in einem Worktree den Pfad zum Hauptordner übergeben
 * [ ] Quoten vorher und nachher in `docs/genauigkeit.md`
 

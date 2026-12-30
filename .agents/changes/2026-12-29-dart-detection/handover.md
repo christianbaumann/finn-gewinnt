@@ -1,6 +1,6 @@
 # Übergabe
 
-Stand 2026-12-30. Phase: implement, Umfang Tasks 14 bis 21 plus 22. Gemergt: 14 bis 20, 22. Offen: Ziel für "eng" (Task 20), danach Task 21.
+Stand 2026-12-30. Phase: implement, Umfang Tasks 14 bis 21 plus 22 bis 26. Gemergt: 14 bis 20, 22. Offen: Ziel für "eng" (Task 20), Tasks 23 bis 26, dann 21.
 
 Ziele: `synthetic-throws.md#ziele-je-problemfall`. Beim Nutzer angefragt: 75/80 oder 71/80 für "eng".
 
@@ -24,7 +24,7 @@ Ferner:
 ## Nächste Schritte
 
 1. Ziel für "eng" ins Design, Task 20 auf `done`.
-2. Task 21 je Ursache in Task-Dateien aufteilen. Alle ändern `dart_axis.py` oder `locate.py`, also nacheinander. Task 21 bleibt der Abschluss: Fixtures, Kontrollsatz, Ziele, Doku.
+2. Tasks 23 bis 26 nacheinander (alle ändern die Achsensuche oder den Schnitt), danach Task 21 als Abnahme.
 3. Ordner abschließen nach `.claude/rules/delivery-workflow.md`: README und CLAUDE.md prüfen, PR nach `main`. Den mergt der Nutzer.
 
 ## Gut zu wissen

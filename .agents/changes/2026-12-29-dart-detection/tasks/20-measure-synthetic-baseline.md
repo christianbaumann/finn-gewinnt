@@ -49,5 +49,5 @@ Für Referenzdart und Varianten steht fest, wie gut die Erkennung heute ist und 
 
 ## Notes
 
-* Code, Doku und Sätze sind fertig und in `2026-12-29-dart-detection` gemergt. Offen: Ziel für "eng", danach Task 21 je Ursache aufteilen.
+* Code, Doku und Sätze sind fertig und in `2026-12-29-dart-detection` gemergt. Task 21 ist in Tasks 23 bis 26 aufgeteilt. Offen: Ziel für "eng".
 * Abweichungen vom Design: 0,5 mm Mindestabstand zur Drahtmitte für alle Darts, Kontrollsatz mit Startwert 2, `makes_case` je Dart in `synth`, je Startwert 9,6 GB.
