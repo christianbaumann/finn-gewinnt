@@ -303,3 +303,24 @@ def test_coinciding_view_planes_give_no_dart_axis():
     ]
 
     assert locate(lines, cameras) == locate(lines)
+
+
+def reaching_out(end: float, at: float):
+    """Zwei Linien, die sich at mm neben der Mitte schneiden, eine endet erst bei end mm."""
+    point, far = board.polar(at, 0), board.polar(end, 0)
+    return [line(far, 0), line(point, 90)]
+
+
+# Grenzen: Ende 255,5 mm, Schnittpunkt 186 mm von der Mitte
+@pytest.mark.parametrize(
+    ("end", "at", "found"),
+    [(255, 150, True), (256, 150, False), (256, 185, False), (256, 187, True)],
+)
+def test_pair_ending_far_off_the_board_gives_no_hit_in_the_scoring(end, at, found):
+    assert (locate(reaching_out(end, at)) is not None) == found
+
+
+def test_one_far_end_among_three_matching_lines_counts():
+    lines = [*reaching_out(256, 150), line(board.polar(150, 0), 45)]
+
+    assert locate(lines).cameras == 3

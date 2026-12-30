@@ -269,10 +269,6 @@ Die bewegte Lage selbst zu schätzen lohnt kaum: Selbst mit der bekannten Lage a
 
 Aus zwei Linien und den Orten ihrer Kameras folgt die Dartachse im Raum. Schaut die dritte Kamera unter 20 Grad darauf und liegt ihre Linie über 3 mm neben dem Schnittpunkt des Paars, zählt das Paar, Status "knapp". Das gilt nur, wenn die Spitzenenden des Paars im Mittel höchstens 30 mm vom Schnittpunkt liegen, und ändert nur etwas, wenn sich das Feld ändert. Die Kameraorte sind aus der Kalibrierung geschätzt.
 
-## Darts am Scheibenrand (2026-12-30)
-
-Liegt in der Scheibe kein Fleck ab 120 px, darf der Dart im Bild 30 px statt 10 px neben ihr enden. Liegt dort einer, bleibt es bei 10 px.
-
 Gemessen an denselben Sätzen wie oben (Startwert 1), Kontrollsatz nicht ausgewertet.
 
 | Würfe | vorher | nachher |
@@ -293,18 +289,36 @@ Gemessen an denselben Sätzen wie oben (Startwert 1), Kontrollsatz nicht ausgewe
 - Echte Würfe mit leichtem Rauschen und `DIFF_THRESHOLD` 26, 28 und 30 (6 Versuche): kein Wurf ändert sein Feld zum Guten oder Schlechten.
 - Ohne Rauschen mit `DIFF_THRESHOLD` 30 statt 28 wird ein echter Wurf durch die Regel falsch (turns-check 20261229-160407-010 Dart 1, T1 wird 1): Der Schnittpunkt des Paars liegt auf der Feldgrenze (0,02 mm). Bei 26 ändert die Regel nichts.
 
-| Referenz schwierig | 345/360 | 347/360 |
+## Darts am Scheibenrand (2026-12-30)
+
+Zwei Änderungen:
+
+- Liegt in der Scheibe kein Fleck ab 120 px, darf der Dart im Bild 30 px statt 10 px neben ihr enden. Liegt dort einer, bleibt es bei 10 px.
+- Zwei Linien ergeben keinen Treffer, wenn ihr Schnittpunkt höchstens 186 mm von der Mitte liegt und eine von ihnen erst weiter als 255,5 mm (Scheibenradius plus 30 mm) endet.
+
+Gemessen an denselben Sätzen wie oben (Startwert 1), Kontrollsatz nicht ausgewertet. "Falsches Feld" und "kein Treffer" zählen alle 960 künstlichen Darts.
+
+| Würfe | vorher | nachher |
+|---|---|---|
+| Referenz schwierig | 349/360 | 351/360 |
 | Varianten schwierig | 339/360 | 341/360 |
 | Referenz wie echt | 117/120 | 117/120 |
 | Varianten wie echt | 113/120 | 113/120 |
 | Rand | 113/120 | 117/120 |
+| eng | 74/80 | 74/80 |
+| verdeckt, angestoßen | je 36/40 | je 36/40 |
+| geneigt, Draht | je 117/120 | je 117/120 |
 | Echt | 338/347 | 338/347 |
 | Echt mit allen Kameras | 340/347 | 340/347 |
+| Falsches Feld, künstlich / echt | 20 / 7 | 20 / 7 |
+| Kein Treffer, künstlich / echt | 22 / 2 | 18 / 2 |
 | Falsch mit "sicher", künstlich und echt | 0 | 0 |
-| Richtig mit "sicher", künstlich | 454 | 464 |
+| Richtig mit "sicher", künstlich / echt | 454 / 213 | 464 / 213 |
 
-- Alle 4 gewonnenen Darts haben Soll 0, vorher ohne Treffer.
-- 3 andere Darts zeigen jetzt ein falsches Feld ("knapp") statt keines Treffers.
-- 25 und 30 px geben dasselbe Ergebnis. Ab 35 px wird ein Wurf neu falsch, mit 20 px sind nur 2 der 4 gewonnen.
-- Die Grenze von 120 px für den Fleck ist eng: 107 bis 121 px geben dasselbe Ergebnis, mit 100 oder 122 px ist ein Dart weniger richtig.
-- Bei den echten Würfen ändert sich keine Achse. Mit einem künstlichen Balken 20 px neben der Scheibe in jedem Kamerabild geht kein richtiger Treffer verloren, ein Wurf ohne Treffer bekommt ein falsches Feld.
+- Alle 4 neu richtigen Würfe haben Soll 0 und hatten vorher keinen Treffer.
+- Ohne die Regel für zwei Linien zeigen 3 weitere Darts ein falsches Feld statt keines Treffers. Allein ändert die Regel an diesen Sätzen nichts.
+- Weite: 25 und 30 px geben dieselben richtigen Würfe, 25 px 2 weniger mit "sicher". 20 px gewinnt nur 2 der 4, ab 35 px wird ein Wurf neu falsch.
+- Fleckgrenze: eng. 108 bis 121 px geben dasselbe Ergebnis, mit 107 oder 122 px ist ein Dart weniger richtig.
+- Ende der Linie: 236 bis 257 mm verlieren keinen richtigen Wurf, unter 236 mm geht einer verloren, ab 258 mm kommt ein falsches Feld zurück. Der Wert liegt nah an der oberen Grenze.
+- Schnittpunkt: 176 bis 200 mm geben dasselbe.
+- Ins Bild gemalte Bewegung 10 bis 40 px neben der Scheibe (Balken oder Fleck in 1 oder 3 Kameras) sowie Rauschen und `DIFF_THRESHOLD` 26 und 30: echt ändert sich kein Wurf, bei den 145 künstlichen Darts mit Soll 0 samt den 4 neuen geht keiner verloren, je Versuch kommen 3 bis 4 dazu.

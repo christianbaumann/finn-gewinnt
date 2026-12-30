@@ -11,6 +11,7 @@ from finn_gewinnt.domain import board
 from finn_gewinnt.domain.board import BoardPoint
 from finn_gewinnt.domain.turn import Confidence
 from finn_gewinnt.vision.calibration import BoardLine
+from finn_gewinnt.vision.dart_axis import TIP_RADIUS_MM
 
 MIN_LINES = 2
 # Flachere Schnitte verstärken Messfehler zu stark
@@ -31,6 +32,8 @@ SURE_CAMERAS = 3
 MAX_LENGTHWISE_DEGREES = 20.0
 # Liegen die Spitzenenden des Paars im Mittel weiter von seinem Schnittpunkt, zählt es nicht
 MAX_PAIR_TIP_DISTANCE_MM = 30.0
+# So weit neben der Scheibe darf eine Linie enden, die mit nur einer zweiten in die Wertung zeigt
+MAX_END_RADIUS_MM = board.BOARD_RADIUS + MAX_TIP_GAP_MM
 
 
 @dataclass(frozen=True)
@@ -83,6 +86,13 @@ def _on_board(point: np.ndarray | None) -> bool:
     return point is not None and np.linalg.norm(point) <= board.BOARD_RADIUS
 
 
+def _ends_too_far_out(pair: Sequence[_Line], point: np.ndarray) -> bool:
+    """Von einem Dart in der Wertung ist mehr zu sehen als ein Stück weit neben der Scheibe."""
+    return bool(np.linalg.norm(point) <= TIP_RADIUS_MM) and any(
+        np.linalg.norm(line.tip) > MAX_END_RADIUS_MM for line in pair
+    )
+
+
 @dataclass(frozen=True)
 class _Candidate:
     point: np.ndarray
@@ -96,7 +106,7 @@ def _best(lines: list[_Line], size: int) -> _Candidate | None:
     found = []
     for subset in combinations(lines, size):
         point = _estimate(list(subset))
-        if not _on_board(point):
+        if not _on_board(point) or (size == MIN_LINES and _ends_too_far_out(subset, point)):
             continue
         widest = max(line.distance(point) for line in subset)
         if size == MIN_LINES or widest <= MAX_LINE_DISTANCE_MM:
