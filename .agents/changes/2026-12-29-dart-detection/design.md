@@ -327,7 +327,7 @@ Startwerte, werden an den Testwürfen angepasst:
 
 ### Steckende Darts abziehen
 
-- **Decision:** Die Achsensuche bekommt das Bild der leeren Scheibe. Pixel, auf denen vorher schon ein Dart war, zählen nicht als Änderung. Sie werden genau abgezogen, nicht geweitet.
+- **Decision:** Die Achsensuche bekommt das Bild der leeren Scheibe. Pixel, auf denen vorher schon ein Dart war, zählen nicht als Änderung. Sie werden genau abgezogen. Nur wenn der neue Dart einen steckenden bewegt hat (ein Zehntel von dessen Pixeln wird frei), entfällt auch ein Saum von 4 px.
 - **Reason:** Angestoßene alte Darts lieferten sonst die Achse, einmal in allen 3 Kameras und damit fälschlich "sicher".
 - **Trade-offs:** Verdeckt ein alter Dart den neuen, fehlen dessen Pixel: 7 Würfe werden richtig, 3 falsch. Verworfen: 5 px geweitet (328/347), ganze Flecken verwerfen (höchstens 330/347), erst in `locate` aussortieren.
 

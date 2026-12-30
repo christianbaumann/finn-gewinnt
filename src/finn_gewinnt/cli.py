@@ -16,6 +16,7 @@ from finn_gewinnt.cameras.source import (
 )
 from finn_gewinnt.domain.board import score_at
 from finn_gewinnt.domain.turn import Confidence
+from finn_gewinnt.game_storage import GameStorage
 from finn_gewinnt.image_file import write_image
 from finn_gewinnt.measure import CameraStats, summarize
 from finn_gewinnt.vision.calibration import match_cameras
@@ -153,7 +154,10 @@ def _live(args: argparse.Namespace) -> int:
         camera_ids = {name: ids[key] for name, key in assignment.items()}
         storage.save_camera_ids(args.data, camera_ids)
         source = Renamed(cameras, {key: name for name, key in assignment.items()})
-        serve_live(args.port, source, calibrations, references, args.data, args.turns, camera_ids)
+        store = GameStorage(DATA_DIR)
+        serve_live(
+            args.port, source, calibrations, references, args.data, args.turns, store, camera_ids
+        )
     return 0
 
 

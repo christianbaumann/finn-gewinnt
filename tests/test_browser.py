@@ -1,10 +1,13 @@
 """Bedienung der Kalibrierseite im echten Browser mit gespeicherten Bildern."""
 
 import contextlib
+import io
 import re
+import shutil
 import socket
 import threading
 import time
+import wave
 from contextlib import contextmanager
 
 import cv2
@@ -15,6 +18,9 @@ from conftest import FIXTURE
 from sequence import Clock, calibrations, throw
 
 from finn_gewinnt import storage
+from finn_gewinnt.domain.board import SECTOR_DEGREES, SECTORS, BoardPoint, polar
+from finn_gewinnt.domain.game import Game
+from finn_gewinnt.game_storage import GameStorage
 from finn_gewinnt.vision.calibration import click_points
 from finn_gewinnt.web.app import create_app
 from finn_gewinnt.web.cameras import ReplayCatalog
@@ -150,6 +156,424 @@ def test_live_page_shows_darts_and_lost_connection(page, tmp_path):
         session.stop()
 
     expect(page.locator("#connection")).to_contain_text("Keine Verbindung")
+
+
+class Board:
+    """Kameras, deren Bild der Test während des Laufs wechselt."""
+
+    def __init__(self, images):
+        self.images, self.clock = images, Clock()
+
+    def read(self):
+        time.sleep(0.01)
+        return next(self.clock.frames(self.images))
+
+
+def test_two_players_start_a_game_and_throw(page, tmp_path):
+    board = Board(throw(1, "before"))
+    ids = {name: name for name in calibrations()}
+    store = GameStorage(tmp_path)
+    session = LiveSession(board, calibrations(), tmp_path / "turns", ids, store=store)
+    with serve(create_live_app(session)) as server_url:
+        session.start()
+        expect = sync_api.expect
+        page.goto(server_url)
+        # Ohne Zusatz wie ", Bewegung": erst dann ist die leere Scheibe als Vergleichsbild erfasst
+        expect(page.locator("#status")).to_have_text("0/3 Darts")
+        expect(page.locator("#scoreboard")).to_be_hidden()
+
+        page.get_by_text("501 spielen").click()
+        for count, name in enumerate(("Ben", "Caro", "Anna"), start=1):
+            page.fill("#name", name)
+            page.press("#name", "Enter")
+            expect(page.locator("#names li")).to_have_count(count)
+        page.fill("#name", "Anna")
+        page.press("#name", "Enter")
+        expect(page.locator("#setup-notice")).to_contain_text("nur einmal")
+        expect(page.locator("#names li")).to_have_count(3)
+
+        page.get_by_role("button", name="Caro abwählen").click()
+        page.get_by_role("button", name="Anna nach oben").click()
+        expect(page.locator("#names li span")).to_have_text(["Anna", "Ben"])
+        page.click("#start")
+
+        players = page.locator("#players li")
+        expect(players).to_have_count(2)
+        expect(page.locator("#setup")).to_be_hidden()
+        expect(players.first).to_have_class("thrower")
+        expect(players.first.locator(".rest")).to_have_text("501")
+        expect(page.locator("#legs")).to_have_text("Leg 1, Gewinn-Legs 1")
+        expect(page.locator("#lead")).to_have_text("Rückstand/Vorsprung: 0")
+
+        board.images = throw(1, "after")
+        expect(players.first.locator(".rest")).to_have_text("461")
+        expect(players.first).to_have_class("thrower")
+
+        board.images = throw(1, "before")
+        expect(players.nth(1)).to_have_class("thrower")
+        expect(players.first.locator(".rest")).to_have_text("461")
+        expect(players.first).to_contain_text("zuletzt 40")
+        expect(players.first).to_contain_text("Ø 40,0")
+        expect(page.locator("#lead")).to_have_text("Rückstand/Vorsprung: -40")
+
+        # Der zweite Klick eines Doppelklicks darf den Nächsten nicht mit 0 werten
+        page.click("#next")
+        expect(players.first).to_have_class("thrower")
+        page.locator("#next").dispatch_event("click", {"detail": 2})
+        page.wait_for_timeout(500)
+        expect(players.first).to_have_class("thrower")
+        expect(players.first).to_contain_text("zuletzt 40")
+
+        # Zurück zur ersten Aufnahme, ein Doppelklick geht nur eine zurück
+        undo = page.get_by_role("button", name="Rückgängig")
+        undo.click()
+        expect(players.nth(1)).to_have_class("thrower")
+        undo.dispatch_event("click", {"detail": 2})
+        page.wait_for_timeout(500)
+        expect(players.nth(1)).to_have_class("thrower")
+        undo.click()
+        expect(page.locator("#darts tr").first).to_contain_text("D20")
+        expect(players.first.locator(".rest")).to_have_text("461")
+        expect(page.locator("#confirm")).to_be_disabled()
+        expect(undo).to_be_disabled()
+
+        # Treffer ins Bull korrigieren, dann ist das Zurückholen gesperrt
+        page.locator("#darts tr").first.click()
+        page.locator("#board").click()
+        expect(players.first.locator(".rest")).to_have_text("451")
+        expect(undo).to_be_disabled()
+        page.click("#next")
+        expect(players.nth(1)).to_have_class("thrower")
+        expect(players.first).to_contain_text("zuletzt 50")
+        expect(undo).to_be_enabled()
+
+        page.click("#end")
+        expect(page.locator("#scoreboard")).to_be_hidden()
+        expect(page.locator("#setup")).to_be_visible()
+        session.stop()
+
+
+def throw_by_hand(session, *fields):
+    """Eine Aufnahme ohne Kameras, noch nicht gewertet. Felder als (Zahl, Radius)."""
+    turn = session.snapshot()["turn"]
+    for number, radius in fields:
+        session.add(turn, polar(radius, SECTORS.index(number) * SECTOR_DEGREES))
+
+
+def test_result_after_the_last_finish_offers_rematch_and_new_game(page, tmp_path):
+    ids = {name: name for name in calibrations()}
+    store = GameStorage(tmp_path)
+    board = Board(throw(1, "before"))
+    session = LiveSession(board, calibrations(), tmp_path / "turns", ids, store=store)
+    t20, t19, d12 = (20, 102), (19, 102), (12, 165)
+
+    # Der Zweite gewinnt, damit sich Startreihenfolge und Rangliste unterscheiden
+    def play_to_the_finish():
+        for _ in range(2):
+            session.next_turn()  # Anna wirft 0
+            throw_by_hand(session, t20, t20, t20)  # Ben
+            session.next_turn()
+        session.next_turn()
+        throw_by_hand(session, t20, t19, d12)
+
+    fetched = serve_calls(page)
+    with serve(create_live_app(session)) as server_url:
+        session.start()
+        expect = sync_api.expect
+        page.goto(server_url)
+        # Vor dem ersten Stand gestartet gälte "Game On" als alte Ansage
+        sync_api.expect(page.locator("#status")).to_contain_text("Darts")
+        page.get_by_text("501 spielen").click()
+        for name in ("Anna", "Ben"):
+            page.fill("#name", name)
+            page.press("#name", "Enter")
+        # Erst mit beiden Namen in der Aufstellung starten, sie kommen vom Server
+        expect(page.locator("#names li")).to_have_count(2)
+        page.click("#start")
+        players = page.locator("#players li")
+        expect(players).to_have_count(2)
+
+        play_to_the_finish()
+        # Bis zum Ziehen ist das Finish nur eine Vorschau
+        expect(page.locator("#message")).to_have_text("Ben gewinnt")
+        expect(page.locator("#result")).to_be_hidden()
+
+        session.next_turn()
+        expect(page.locator("#result")).to_be_visible()
+        rows = page.locator("#statistics tbody tr")
+        expect(rows.nth(0).locator("td")).to_have_text(
+            ["1", "Ben", "167,0", "167,0", "180", "0", "1", "2", "141", "100 %"]
+        )
+        expect(rows.nth(1).locator("td")).to_have_text(
+            ["2", "Anna", "0,0", "0,0", "0", "0", "0", "0", "-", "-"]
+        )
+
+        # Auch nach dem Spielende lässt sich die letzte Aufnahme zurückholen
+        page.get_by_role("button", name="Rückgängig").click()
+        expect(page.locator("#result")).to_be_hidden()
+        session.next_turn()
+        expect(page.locator("#result")).to_be_visible()
+
+        assert fetched.count("game-on") == 1
+        page.click("#rematch")
+        expect(page.locator("#result")).to_be_hidden()
+        expect(page.locator("#players .rest")).to_have_text(["501", "501"])
+        expect(page.locator("#players .name")).to_have_text(["Anna", "Ben"])
+        rematch = store.load_running_game()[1]
+        assert (rematch.players, rematch.turns) == (("Anna", "Ben"), ())
+        for _ in range(200):
+            if fetched.count("game-on") == 2:
+                break
+            page.wait_for_timeout(100)
+        assert fetched.count("game-on") == 2
+
+        play_to_the_finish()
+        session.next_turn()
+        page.click("#new")
+        expect(page.locator("#result")).to_be_hidden()
+        expect(page.locator("#scoreboard")).to_be_hidden()
+        expect(page.locator("#name")).to_be_visible()
+        expect(page.locator("#names li span")).to_have_text(["Anna", "Ben"])
+
+        # Allein gibt es keine Rangliste und damit keinen Platz
+        page.get_by_role("button", name="Ben abwählen").click()
+        page.click("#start")
+        expect(players).to_have_count(1)
+        for _ in range(2):
+            throw_by_hand(session, t20, t20, t20)
+            session.next_turn()
+        throw_by_hand(session, t20, t19, d12)
+        session.next_turn()
+        expect(page.locator("#statistics th:visible").first).to_have_text("Spieler")
+        expect(page.locator("#statistics tbody td").first).to_have_text("Anna")
+        session.stop()
+
+
+def test_saved_players_are_offered_as_text(page, tmp_path):
+    name = "Jörg <img src=x> & A/B?#"
+    store = GameStorage(tmp_path)
+    store.add_player(name)
+    ids = {n: n for n in calibrations()}
+    board = Board(throw(1, "before"))
+    session = LiveSession(board, calibrations(), tmp_path / "turns", ids, store=store)
+    with serve(create_live_app(session)) as server_url:
+        session.start()
+        expect = sync_api.expect
+        page.goto(server_url)
+        page.get_by_text("501 spielen").click()
+        expect(page.locator("#saved li span")).to_have_text([name])
+        expect(page.locator("#names li")).to_have_count(0)
+
+        choose = page.get_by_role("button", name=f"{name} auswählen")
+        choose.click()
+        expect(page.locator("#names li span")).to_have_text([name])
+        expect(choose).to_be_disabled()
+        page.click("#start")
+        expect(page.locator("#players .name")).to_have_text([name])
+        expect(page.locator("#players img, #saved img")).to_have_count(0)
+        expect(page.locator("#storage-error")).to_be_hidden()
+
+        page.click("#end")
+        page.get_by_role("button", name=f"{name} entfernen").click()
+        expect(page.locator("#saved li")).to_have_count(0)
+        expect(page.locator("#names li")).to_have_count(0)
+        assert store.players() == []
+
+        # Ein Schreibfehler wird gemeldet, das Spiel läuft trotzdem
+        (tmp_path / "players.json").unlink()
+        (tmp_path / "players.json").mkdir()
+        shutil.rmtree(tmp_path / "games")
+        (tmp_path / "games").write_text("im Weg", encoding="utf-8")
+        page.fill("#name", "Anna")
+        page.press("#name", "Enter")
+        expect(page.locator("#setup-notice")).to_contain_text("players.json")
+        expect(page.locator("#names li span")).to_have_text(["Anna"])
+        page.click("#start")
+        expect(page.locator("#players .name")).to_have_text(["Anna"])
+        expect(page.locator("#storage-error")).to_contain_text("games")
+        session.stop()
+
+
+def tone(seconds=0.05):
+    """Kurze stille Tondatei, der Browser erkennt das Format am Inhalt."""
+    content = io.BytesIO()
+    with wave.open(content, "wb") as file:
+        file.setnchannels(1)
+        file.setsampwidth(2)
+        file.setframerate(8000)
+        file.writeframes(bytes(2 * round(8000 * seconds)))
+    return content.getvalue()
+
+
+def serve_calls(page, missing=(), long=()):
+    """Stellt erzeugte Tondateien bereit und sammelt die abgerufenen Namen."""
+    fetched = []
+
+    def answer(route):
+        name = route.request.url.rsplit("/", 1)[1]
+        fetched.append(name.removesuffix(".mp3"))
+        if fetched[-1] in missing:
+            route.fulfill(status=404)
+        else:
+            seconds = 60 if fetched[-1] in long else 0.05
+            route.fulfill(body=tone(seconds), content_type="audio/wav")
+
+    page.route("**/ansagen/*", answer)
+    return fetched
+
+
+def enter_turn(session, *positions):
+    for position in positions:
+        session.add(session.snapshot()["turn"], BoardPoint(*position))
+    session.next_turn()
+
+
+def wait_for(page, fetched, names):
+    for _ in range(200):
+        if len(fetched) >= len(names):
+            break
+        page.wait_for_timeout(100)
+    assert fetched == names
+
+
+T20, S20 = (0, 102), (0, 135)
+
+
+def test_calls_play_one_after_another_and_not_again_after_reload(page, tmp_path):
+    ids = {name: name for name in calibrations()}
+    store = GameStorage(tmp_path)  # ohne ihn gibt es keine Spielerrouten
+    session = LiveSession(Board(throw(1, "before")), calibrations(), tmp_path, ids, store=store)
+    fetched = serve_calls(page, missing=("game-on",))
+    with serve(create_live_app(session)) as server_url:
+        session.start()
+        page.goto(server_url)
+        # Vor dem ersten Stand gestartet gälte "Game On" als alte Ansage
+        sync_api.expect(page.locator("#status")).to_contain_text("Darts")
+        page.get_by_text("501 spielen").click()
+        page.fill("#name", "Anna")
+        page.press("#name", "Enter")
+        sync_api.expect(page.locator("#names li")).to_have_count(1)
+        page.click("#start")
+        wait_for(page, fetched, ["game-on"])
+
+        enter_turn(session, T20, T20, T20)
+        enter_turn(session, T20, T20, T20)
+        expected = ["game-on", "180", "180", "du-brauchst", "141"]
+        wait_for(page, fetched, expected)
+
+        page.reload()
+        sync_api.expect(page.locator("#players li")).to_have_count(1)
+        page.wait_for_timeout(500)
+        assert fetched == expected
+
+        enter_turn(session, S20)
+        wait_for(page, fetched, [*expected, "du-brauchst", "121"])
+        sync_api.expect(page.locator("#sound")).to_be_hidden()
+        session.stop()
+
+
+# Wie ein Browser, der Ton erst nach einem Klick erlaubt
+BLOCK_SOUND = """
+window.played = [];
+window.addEventListener("click", () => (window.clicked = true), true);
+HTMLMediaElement.prototype.play = function () {
+  if (!window.clicked) return Promise.reject(new DOMException("", "NotAllowedError"));
+  window.played.push(this.src.split("/").pop());
+  setTimeout(() => this.onended?.());
+  return Promise.resolve();
+};
+"""
+
+
+def test_blocked_sound_shows_a_button(page, tmp_path):
+    ids = {name: name for name in calibrations()}
+    session = LiveSession(Board(throw(1, "before")), calibrations(), tmp_path, ids)
+    session.start_game(Game(("Anna",), 1))
+    page.add_init_script(BLOCK_SOUND)
+    with serve(create_live_app(session)) as server_url:
+        session.start()
+        expect = sync_api.expect
+        page.goto(server_url)
+        expect(page.locator("#players li")).to_have_count(1)
+        expect(page.locator("#sound")).to_be_hidden()
+
+        for position in (T20, T20, T20):
+            session.add(session.snapshot()["turn"], BoardPoint(*position))
+        expect(page.locator("#sound")).to_contain_text("sperrt den Ton")
+
+        page.get_by_role("button", name="Ton einschalten").click()
+        expect(page.locator("#sound")).to_be_hidden()
+        page.wait_for_function("window.played.includes('180.mp3')")
+
+        # Läuft der Ton nach einem anderen Klick wieder, verschwindet der Hinweis
+        page.evaluate("document.getElementById('sound').hidden = false")
+        page.click("#next")
+        expect(page.locator("#turn")).to_have_text("Aufnahme 2")
+        for position in (T20, T20, T20):
+            session.add(session.snapshot()["turn"], BoardPoint(*position))
+        expect(page.locator("#sound")).to_be_hidden()
+        session.stop()
+
+
+def test_only_a_new_server_starts_the_numbers_again(page, tmp_path):
+    ids = {name: name for name in calibrations()}
+    session = LiveSession(Board(throw(1, "before")), calibrations(), tmp_path, ids)
+    fetched = serve_calls(page)
+    state = {}
+
+    def announce(server, *numbers):
+        calls = [{"number": n, "file": f"{n}.mp3", "delay_ms": 0} for n in numbers]
+        state.update(calls_id=server, calls=calls, calls_last=max(numbers))
+        for _ in range(2):  # mindestens eine Antwort mit diesem Stand ist verarbeitet
+            with page.expect_response("**/api/state"):
+                pass
+
+    page.route("**/api/state", lambda route: route.fulfill(json={**session.snapshot(), **state}))
+    with serve(create_live_app(session)) as server_url:
+        state.update(calls_id="a", calls=[], calls_last=3)
+        page.goto(server_url)
+        announce("a", 1, 2, 3)
+        announce("a", 1, 2, 3, 4)
+        announce("a", 1, 2)  # überholte Antwort
+        announce("a", 1, 2, 3, 4)
+        wait_for(page, fetched, ["4"])
+
+        announce("b", 1)
+        wait_for(page, fetched, ["4", "1"])
+
+
+def test_ended_game_drops_the_pending_rest(page, tmp_path):
+    ids = {name: name for name in calibrations()}
+    session = LiveSession(Board(throw(1, "before")), calibrations(), tmp_path, ids)
+    fetched = serve_calls(page)
+    session.start_game(Game(("Anna",), 1))
+    with serve(create_live_app(session)) as server_url:
+        page.goto(server_url)
+        sync_api.expect(page.locator("#players li")).to_have_count(1)
+        enter_turn(session, T20, T20, T20)
+        enter_turn(session, T20, T20, T20)
+        wait_for(page, fetched, ["180", "180"])
+
+        page.click("#end")
+        page.wait_for_timeout(3000)
+
+        assert fetched == ["180", "180"]
+
+
+def test_paused_sound_does_not_stop_the_following(page, tmp_path):
+    ids = {name: name for name in calibrations()}
+    session = LiveSession(Board(throw(1, "before")), calibrations(), tmp_path, ids)
+    fetched = serve_calls(page, long=("game-on",))
+    with serve(create_live_app(session)) as server_url:
+        page.goto(server_url)
+        sync_api.expect(page.locator("#status")).to_contain_text("Darts")
+        session.start_game(Game(("Anna",), 1))
+        page.wait_for_function("!player.paused && player.currentTime > 0")
+
+        page.evaluate("player.pause()")
+        enter_turn(session, T20, T20, T20)
+
+        wait_for(page, fetched, ["game-on", "180"])
 
 
 def test_moved_camera_warning_leads_to_recalibration(page, tmp_path):

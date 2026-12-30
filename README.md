@@ -1,6 +1,6 @@
 # finn-gewinnt
 
-Darterkennung für eine Steeldart-Scheibe mit 3 USB-Kameras, ohne KI.
+Darterkennung für eine Steeldart-Scheibe mit 3 USB-Kameras, ohne KI, mit 501 für 1 bis 4 Spieler.
 
 ![Live-Anzeige mit 3 erkannten Darts](docs/images/live.png)
 
@@ -41,15 +41,23 @@ Scheibe leeren, 3 Kameras wählen, "Bilder aufnehmen", je Kamera 4 Drahtkreuzung
 
 ## Spielen
 
-Werfen, Ergebnis prüfen, korrigieren, "Aufnahme bestätigen", Darts ziehen. Details: [Bedienung](docs/bedienung.md).
+Werfen, Ergebnis prüfen, bei Bedarf korrigieren und "Aufnahme bestätigen" (speichert die Bilder), Darts ziehen.
+
+Für 501 vorher "501 spielen" aufklappen, Spieler und Gewinn-Legs wählen, "Spiel starten". Mit dem Ziehen der Darts wird gewertet und der Nächste ist dran, "Rückgängig" holt die vorige Aufnahme zurück. Am Ende stehen Rangliste und Statistik. Spieler und laufendes Spiel bleiben nach einem Neustart erhalten.
+
+![501 zu viert: Reste, Checkout-Vorschlag und erkannter Dart](docs/images/spiel.png)
+
+Angesagt wird mit einer mitgelieferten künstlichen Stimme ([Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) `bm_george`, Apache-2.0). Details: [Bedienung](docs/bedienung.md).
 
 ## Mehr
 
 | Thema | Ort |
 |---|---|
 | Korrigieren, verrutschte Kamera, alle Befehle, Testwürfe | [docs/bedienung.md](docs/bedienung.md) |
+| Ansagen erzeugen, aufnehmen, ersetzen | [docs/ansagen.md](docs/ansagen.md) |
 | Messverfahren und Ergebnisse | [docs/genauigkeit.md](docs/genauigkeit.md) |
 | Konzept | [docs/brainstorm/index.html](docs/brainstorm/index.html) |
+| iPad, Android, iPhone: was geht | [docs/plattformen.md](docs/plattformen.md) |
 | Offene Punkte | [backlog.md](backlog.md) |
 
 ## Entwicklung

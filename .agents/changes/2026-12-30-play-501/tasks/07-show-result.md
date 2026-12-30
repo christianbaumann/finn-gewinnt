@@ -1,6 +1,6 @@
 ---
 id: 07
-status: todo
+status: done
 dependencies:
 - 04
 ---
@@ -19,15 +19,19 @@ dependencies:
 
 ## Work
 
-* [ ] Werte laut Design aus `Game` berechnen, Tests zuerst
-* [ ] Rangliste nach Legs und Rest, bei "bis alle fertig sind" nach Reihenfolge der Finishes
-* [ ] Ergebnis im Zustand, sobald das Spiel zu Ende ist. Allein entfällt die Rangliste
-* [ ] "Revanche" startet mit denselben Spielern und Einstellungen, "Neues Spiel" führt zum Spielstart
+* [x] Werte laut Design aus `Game` berechnen, Tests zuerst
+* [x] Rangliste nach Legs und Rest, bei "bis alle fertig sind" nach Reihenfolge der Finishes
+* [x] Ergebnis im Zustand, sobald das Spiel zu Ende ist. Allein entfällt die Rangliste
+* [x] "Revanche" startet mit denselben Spielern und Einstellungen, "Neues Spiel" führt zum Spielstart
 
 ## Verification
 
-* [ ] Beispielspiel mit von Hand gerechneten Werten: Average, höchste Aufnahme, 100+, 140+, 180, höchstes Finish und Doppelquote stimmen
-* [ ] Doppelquote: Darts bei Rest 50 und geradem Rest bis 40 zählen, auch beim Überwerfen. Ohne solchen Dart steht ein Strich statt 0 %
-* [ ] Eine Aufnahme mit 180 zählt nicht zusätzlich als 100+ oder 140+
-* [ ] Browsertest: Ergebnis erscheint nach dem letzten Finish, Revanche beginnt bei 501
-* [ ] Alle Tests und der Linter laufen fehlerfrei
+* [x] Beispielspiel mit von Hand gerechneten Werten: Average, höchste Aufnahme, 100+, 140+, 180, höchstes Finish und Doppelquote stimmen
+* [x] Doppelquote: Darts bei Rest 50 und geradem Rest bis 40 zählen, auch beim Überwerfen. Ohne solchen Dart steht ein Strich statt 0 %
+* [x] Eine Aufnahme mit 180 zählt nicht zusätzlich als 100+ oder 140+
+* [x] Browsertest: Ergebnis erscheint nach dem letzten Finish, Revanche beginnt bei 501
+* [x] Alle Tests und der Linter laufen fehlerfrei
+
+**Note:** Verifiziert über `tests/test_statistics.py`, `tests/test_session.py`, `tests/test_browser.py`, Zweitprüfung. Commits `5371922 d1afe26`.
+
+**Auslegungen:** Bei gleichen Legs und Rest bleibt die Startreihenfolge. "100+" ist 100 bis 139, "140+" 140 bis 179. Fehlende Darts zählen in der Doppelquote beim Rest nach der Aufnahme (Näherung).

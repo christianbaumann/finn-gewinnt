@@ -164,6 +164,19 @@ def save_turn(
         raise RecordingError(f"Speichern nach {folder} fehlgeschlagen: {error}") from error
 
 
+def revoke_turn(folder: Path) -> None:
+    """Die Aufnahme gilt nicht mehr als geprüft, Bilder und Ergebnisse bleiben."""
+    path = folder / META_FILE
+    try:
+        meta = json.loads(path.read_text(encoding="utf-8"))
+        meta["verified"] = False
+        draft = path.with_name(f"{path.name}.tmp")
+        draft.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+        draft.replace(path)
+    except (OSError, ValueError, TypeError) as error:
+        raise RecordingError(f"Speichern nach {path} fehlgeschlagen: {error}") from error
+
+
 @dataclass(frozen=True)
 class SavedDart:
     field: str | None  # bestätigtes Ergebnis, None: blieb unklar

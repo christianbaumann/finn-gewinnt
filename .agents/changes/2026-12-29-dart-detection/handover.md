@@ -1,6 +1,6 @@
 # Übergabe
 
-Stand 2026-12-30. Phase: implement, Umfang Tasks 14 bis 21 plus 22 bis 26. Gemergt: 14 bis 20, 22 bis 24. Offen: Tasks 25 und 26, dann 21.
+Stand 2026-12-30. Phase: implement, Umfang Tasks 14 bis 21 plus 22 bis 28. Gemergt: 14 bis 20, 22 bis 25. Offen: Tasks 26 bis 28, dann 21.
 
 Ziele: `synthetic-throws.md#ziele-je-problemfall`.
 
@@ -24,7 +24,7 @@ Ferner:
 
 ## Nächste Schritte
 
-1. Tasks 25 und 26 nacheinander (alle ändern die Achsensuche oder den Schnitt), danach Task 21 als Abnahme. Fehlen Ziele, weiter nachbessern (Task 21).
+1. Tasks 26 und 27 (parallel möglich), dann 28, danach Task 21 als Abnahme. Fehlen Ziele, weiter nachbessern (Task 21).
 2. Ordner abschließen nach `.claude/rules/delivery-workflow.md`: README und CLAUDE.md prüfen, PR nach `main`. Den mergt der Nutzer.
 
 ## Gut zu wissen
@@ -32,10 +32,12 @@ Ferner:
 - Nicht live nach `data/turns` speichern, solange Sätze neu erzeugt werden könnten: Neue Aufnahmen ändern die wie-echt-Würfe (Doku, "Stand der Daten").
 - `drjit.set_thread_count(1)` hängt, mindestens 2. `metal_ad_rgb` ist nicht wiederholbar.
 - Mitsuba-Tests werden ohne `--group synth` übersprungen, ein grüner Lauf ohne die Gruppe sagt darüber nichts.
-- Volle Suite: Testdateien in 4 parallelen Prozessen, etwa 2 statt 5 Minuten. Fertiges Skript, solange der Ordner besteht: `/private/tmp/claude-501/s/476632256672/scratchpad/gate.sh <Worktree>`.
+- Je Task nur relevante Tests, die volle Suite läuft unter Windows in GitHub Actions bei Push auf den Feature-Branch (`gh run list`).
+- Volle Suite am Mac: Testdateien in 4 parallelen Prozessen, etwa 2 statt 5 Minuten. Fertiges Skript, solange der Ordner besteht: `/private/tmp/claude-501/s/476632256672/scratchpad/gate.sh <Worktree>`.
 - Dort auch die Fehlerbilder (`task20/fehler/`) und Prüfskripte (`verify20/`).
 - `data/synth` belegt rund 19 GB.
 - Fixtures erzeugen: `/private/tmp/claude-501/s/476632256672/scratchpad/task24/make_fixture.py`.
+- Verbliebene Fehler nach Ursache und Prototypen (Stand Task 25): `/private/tmp/claude-501/s/476632256672/scratchpad/rest/`.
 
 ## Gescheitert
 
