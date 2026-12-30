@@ -28,7 +28,7 @@ uv run pytest -k <Teil des Testnamens>
 - `resources/`: fremde Projekte als Referenz, nicht Teil dieses Codes
 - Sprache in Code-Kommentaren, Meldungen, Doku und Commits: Deutsch, Bezeichner Englisch
 - Design und Tasks: `.agents/changes/`
-- Ansage-Namen kommen aus `CALLS` in `tools/cut_calls.py`, `web/calls.py` verwendet dieselben; die MP3 in `web/static/ansagen/` sind nicht in Git ([docs/ansagen.md](docs/ansagen.md))
+- Ansage-Namen kommen aus `CALLS` in `tools/cut_calls.py`, `web/calls.py` verwendet dieselben; die MP3 in `web/static/ansagen/` liegen in Git, Stimme `bm_george` ([docs/ansagen.md](docs/ansagen.md))
 - `tools/speak_calls.py` hat eigene Abhängigkeiten im Skriptkopf: `uv run tools/speak_calls.py` (ohne `python`)
 - Tests laufen ohne Kameras: `ReplaySource` mit `tests/fixtures/`, Fake-Capture für `LiveCameras`
 - Fehler für den Nutzer: Unterklassen von `CameraError`, die CLI gibt sie ohne Stacktrace aus

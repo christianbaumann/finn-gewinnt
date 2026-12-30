@@ -47,14 +47,14 @@ Für 501 vorher "501 spielen" aufklappen, Spieler und Gewinn-Legs wählen, "Spie
 
 ![501 zu viert: Reste, Checkout-Vorschlag und erkannter Dart](docs/images/spiel.png)
 
-Angesagt wird mit künstlicher Stimme, die Tondateien liegen nicht im Repo: [erzeugen oder kopieren](docs/ansagen.md). Ohne sie bleibt es still. Details: [Bedienung](docs/bedienung.md).
+Angesagt wird mit einer mitgelieferten künstlichen Stimme ([Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) `bm_george`, Apache-2.0). Details: [Bedienung](docs/bedienung.md).
 
 ## Mehr
 
 | Thema | Ort |
 |---|---|
 | Korrigieren, verrutschte Kamera, alle Befehle, Testwürfe | [docs/bedienung.md](docs/bedienung.md) |
-| Ansagen erzeugen, aufnehmen, installieren | [docs/ansagen.md](docs/ansagen.md) |
+| Ansagen erzeugen, aufnehmen, ersetzen | [docs/ansagen.md](docs/ansagen.md) |
 | Messverfahren und Ergebnisse | [docs/genauigkeit.md](docs/genauigkeit.md) |
 | Konzept | [docs/brainstorm/index.html](docs/brainstorm/index.html) |
 | iPad, Android, iPhone: was geht | [docs/plattformen.md](docs/plattformen.md) |

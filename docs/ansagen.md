@@ -2,17 +2,11 @@
 
 `tools/cut_calls.py` schneidet lange Sprachaufnahmen an den Pausen zu den Dateien in `src/finn_gewinnt/web/static/ansagen/`. Dafür ist `ffmpeg` nötig (`brew install ffmpeg`, Windows: `winget install ffmpeg`), zum Spielen nicht.
 
-## Installieren
+## Mitgeliefert
 
-Die MP3-Dateien sind nicht in Git, nach einem Klon fehlt der Ordner. `live` spielt, was in `src/finn_gewinnt/web/static/ansagen/` liegt, fehlende Dateien bleiben still.
+Die 176 MP3-Dateien liegen im Repo, nach einem Klon ist nichts zu installieren. Gesprochen sind sie mit [Kokoro-82M](#mit-künstlicher-stimme), Stimme `bm_george` (Apache-2.0). `live` spielt, was in `src/finn_gewinnt/web/static/ansagen/` liegt, fehlende Dateien bleiben still.
 
-- Neu erzeugen: [mit künstlicher Stimme](#mit-künstlicher-stimme), dann [schneiden](#schneiden).
-- Schon geschnittene Dateien, z. B. in `data/ansagen/mp3/`, kopieren:
-
-```sh
-mkdir src/finn_gewinnt/web/static/ansagen
-cp data/ansagen/mp3/*.mp3 src/finn_gewinnt/web/static/ansagen/
-```
+Andere Stimme: [künstlich erzeugen](#mit-künstlicher-stimme) oder [selbst aufnehmen](#aufnehmen), dann [schneiden](#schneiden). Das Schneiden überschreibt die mitgelieferten Dateien.
 
 ## Sprechliste
 
