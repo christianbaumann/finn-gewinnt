@@ -302,3 +302,25 @@ def test_a_worker_keeps_to_its_threads():
     finally:
         dr.set_thread_count(before[0])
         cv2.setNumThreads(before[1])
+
+
+def test_every_process_of_the_pool_is_limited(tmp_path, monkeypatch):
+    seen = {}
+
+    class Pool:
+        def __init__(self, jobs, **options):
+            seen.update(options, jobs=jobs)
+
+        def __enter__(self):
+            return SimpleNamespace(map=map)
+
+        def __exit__(self, *_):
+            return False
+
+    monkeypatch.setattr(rebuild, "ProcessPoolExecutor", Pool)
+    monkeypatch.setattr(rebuild, "combined", lambda folders: None)
+    monkeypatch.setattr(rebuild, "compare", lambda real, rebuilt: "")
+
+    rebuild.main([str(tmp_path), "--out", str(tmp_path / "out"), "--jobs", "6"])
+
+    assert seen == {"jobs": 6, "initializer": rebuild._limit_threads, "initargs": (2,)}
