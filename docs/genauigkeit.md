@@ -219,7 +219,7 @@ Von den 9 Fehlern mit der Ursache "schiefe Achse" sind 2 behoben. Bei den übrig
 
 Drei Änderungen an der Achsanpassung:
 
-- Ein Fleck ohne länglichen Kern nimmt die Stücke des Schafts davor dazu, die Richtung mit den meisten davon gilt (bis 40 Grad neben der erwarteten).
+- Ein Fleck ohne länglichen Kern nimmt die Stücke des Schafts davor dazu, es gilt die Richtung mit den meisten Pixeln (bis 40 Grad neben der erwarteten, Lücke höchstens 150 px).
 - Ruht die Anpassung auf weniger als 14 Scheibchen, zählt die Gerade, auf der die meisten schmalen liegen.
 - Liegen die breiten Stellen vorn statt am Ende der Linie, wird ohne Flächen ab 41 px Durchmesser neu angepasst.
 
@@ -231,7 +231,8 @@ Gemessen an denselben Sätzen wie oben (Startwert 1), Kontrollsatz nicht ausgewe
 | Varianten schwierig | 334/360 | 336/360 |
 | Referenz wie echt | 116/120 | 117/120 |
 | Varianten wie echt | 110/120 | 113/120 |
-| Echt | 333/347 | 337/347 |
+| Echt | 333/347 | 336/347 |
+| Echt mit allen Kameras | 335/347 | 338/347 |
 | Falsch mit "sicher", künstlich und echt | 0 | 0 |
 
 Ungelöst bleibt der Blick längs auf den Dart: Von den 7 Fehlern "Flights statt Schaft" ist keiner behoben. Die Fälle mit Linie auf einem Flügel zu verwerfen, hätte echte Würfe falsch gemacht.
