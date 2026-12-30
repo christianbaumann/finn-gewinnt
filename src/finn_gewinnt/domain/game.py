@@ -8,6 +8,8 @@ from finn_gewinnt.domain.turn import MAX_DARTS, Dart
 START_REST = 501
 MAX_PLAYERS = 4
 MIN_PLAY_ON_PLAYERS = 3
+# Als Teil einer URL fallen sie weg, der Spieler ließe sich nicht mehr entfernen
+RESERVED_NAMES = (".", "..")
 
 
 class GameError(Exception):
@@ -19,6 +21,10 @@ class PlayerCountError(GameError):
 
 
 class EmptyNameError(GameError):
+    pass
+
+
+class ReservedNameError(GameError):
     pass
 
 
@@ -118,8 +124,8 @@ class Game:
             raise PlayerCountError(f"Es spielen 1 bis {MAX_PLAYERS} Spieler.")
         names = tuple(name.strip() for name in self.players)
         object.__setattr__(self, "players", names)
-        if not all(names):
-            raise EmptyNameError("Jeder Spieler braucht einen Namen.")
+        for name in names:
+            check_name(name)
         if len(set(names)) < len(names):
             raise DuplicatePlayerError("Jeder Name darf nur einmal vorkommen.")
         if self.legs_to_win < 1:
@@ -284,6 +290,13 @@ class _Replay:
         self.thrower = (self.thrower + 1) % len(self.scores)
         while self.scores[self.thrower].name in self.finishes:
             self.thrower = (self.thrower + 1) % len(self.scores)
+
+
+def check_name(name: str) -> None:
+    if not name:
+        raise EmptyNameError("Jeder Spieler braucht einen Namen.")
+    if name in RESERVED_NAMES:
+        raise ReservedNameError(f'"{name}" geht nicht als Name.')
 
 
 def average(points: int, darts: int) -> float:

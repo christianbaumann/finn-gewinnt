@@ -3,13 +3,16 @@
 import json
 import logging
 import threading
+from datetime import datetime, timedelta
 from enum import Enum
 from pathlib import Path
 
 from finn_gewinnt.cameras.source import RecordingError
 from finn_gewinnt.domain.board import BoardPoint
-from finn_gewinnt.domain.game import DuplicatePlayerError, EmptyNameError, Game, GameError
+from finn_gewinnt.domain.game import DuplicatePlayerError, Game, GameError, check_name
 from finn_gewinnt.domain.turn import Confidence, Correction, Dart
+
+NAME_FORMAT = "%Y%m%d-%H%M%S-%f"
 
 log = logging.getLogger(__name__)
 
@@ -70,6 +73,13 @@ class GameStorage:
         self._players = folder / "players.json"
         self._lock = threading.Lock()  # Anfragen laufen nebeneinander
 
+    def new_game_name(self) -> str:
+        """Die Zeit, falls vergeben eine Mikrosekunde später: die Sortierung bleibt."""
+        moment = datetime.now()
+        while (self._games / f"{moment:{NAME_FORMAT}}.json").exists():
+            moment += timedelta(microseconds=1)
+        return f"{moment:{NAME_FORMAT}}"
+
     def save_game(self, name: str, game: Game, status: Status) -> None:
         content = {
             "status": status.value,
@@ -112,8 +122,7 @@ class GameStorage:
 
     def add_player(self, name: str) -> list[str]:
         name = name.strip()
-        if not name:
-            raise EmptyNameError("Jeder Spieler braucht einen Namen.")
+        check_name(name)
         with self._lock:
             names = self.players()
             if name in names:

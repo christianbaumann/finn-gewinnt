@@ -1,13 +1,20 @@
 import json
+from datetime import datetime
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 from sequence import calibrations
 
+from finn_gewinnt import game_storage
 from finn_gewinnt.cameras.source import RecordingError
 from finn_gewinnt.domain.board import SECTOR_DEGREES, SECTORS, BoardPoint, polar
-from finn_gewinnt.domain.game import DuplicatePlayerError, EmptyNameError, Game
+from finn_gewinnt.domain.game import (
+    DuplicatePlayerError,
+    EmptyNameError,
+    Game,
+    ReservedNameError,
+)
 from finn_gewinnt.domain.turn import Confidence, Correction, Dart
 from finn_gewinnt.game_storage import GameStorage, Status
 from finn_gewinnt.web.live_app import create_live_app
@@ -86,6 +93,29 @@ def test_failed_write_keeps_the_old_file(store, monkeypatch):
     assert store.load_running_game()[1].players == ("Anna",)
 
 
+@pytest.mark.parametrize("name", [".", ".."])
+def test_game_rejects_names_that_cannot_be_removed(name):
+    with pytest.raises(ReservedNameError):
+        Game((name,), 1)
+
+
+def test_new_game_never_takes_the_name_of_a_saved_one(store, monkeypatch):
+    class Clock(datetime):
+        @classmethod
+        def now(cls):
+            return cls(2026, 1, 1, 12, 0, 0)
+
+    monkeypatch.setattr(game_storage, "datetime", Clock)
+    names = []
+    for player in ("Anna", "Ben", "Caro"):
+        names.append(store.new_game_name())
+        store.save_game(names[-1], Game((player,), 1), Status.RUNNING)
+
+    assert len(files(store)) == 3
+    assert names == sorted(names)
+    assert store.load_running_game()[1].players == ("Caro",)
+
+
 def test_players_are_kept(store):
     assert store.players() == []
 
@@ -98,9 +128,15 @@ def test_players_are_kept(store):
 
 
 @pytest.mark.parametrize(
-    ("name", "error"), [(" ", EmptyNameError), ("Anna ", DuplicatePlayerError)]
+    ("name", "error"),
+    [
+        (" ", EmptyNameError),
+        ("Anna ", DuplicatePlayerError),
+        (".", ReservedNameError),
+        (" .. ", ReservedNameError),
+    ],
 )
-def test_empty_and_duplicate_players_are_rejected(store, name, error):
+def test_unusable_players_are_rejected(store, name, error):
     store.add_player("Anna")
 
     with pytest.raises(error):
@@ -160,6 +196,19 @@ def test_game_continues_after_a_restart(store, tmp_path):
     assert state["game"] == before
     assert (state["darts"], state["storage_error"]) == ([], None)
     assert len(files(store)) == 1
+
+
+def test_turn_after_a_restart_updates_the_same_file(store, tmp_path):
+    client = client_for(store, tmp_path)
+    start(client, "Anna", "Ben")
+    take(client, T20)
+    (saved,) = files(store)
+
+    take(client_for(store, tmp_path), T19)
+
+    assert files(store) == [saved]
+    turns = json.loads(saved.read_text(encoding="utf-8"))["turns"]
+    assert [[dart["field"] for dart in darts] for darts in turns] == [["T20"], ["T19"]]
 
 
 def test_new_game_continues_after_a_restart_before_the_first_turn(store, tmp_path):
