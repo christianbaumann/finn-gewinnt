@@ -217,8 +217,8 @@ Startwerte, werden an den Testwürfen angepasst:
 
 | Status | Bedingung |
 |---|---|
-| sicher | 3 Kameras und mindestens 2 mm bis zur Feldgrenze |
-| knapp | nur 2 Kameras oder weniger als 2 mm |
+| sicher | 3 Kameras und mindestens 2 mm bis zur Feldgrenze, zuzüglich des größten Abstands einer Linie zum Einstich |
+| knapp | nur 2 Kameras oder näher an der Feldgrenze |
 | unklar | weniger als 2 Kameras: keine Punkte, Eingabe von Hand |
 
 ## Key Decisions
@@ -307,11 +307,17 @@ Startwerte, werden an den Testwürfen angepasst:
 - **Reason:** Darts im Zahlenring und solche, deren Ende im Bild frei neben der Scheibe steht, lieferten keine Achse. Am Rand ragt bewegter Hintergrund hinein, deshalb geht die Wertung vor.
 - **Trade-offs:** Ohne Dart in der Wertung kann Hintergrund eine falsche Linie liefern. Verworfen: sofort auf der ganzen Scheibe suchen (verdrängt echte Darts), 25 px (kein Gewinn, mehr Risiko).
 
-### Parallele Linien bis 20 mm Spitzenabstand
+### Parallele Linien bis 30 mm Spitzenabstand
 
-- **Decision:** Zwei fast parallele Linien ergeben einen Treffer, wenn ihre Spitzenenden höchstens 20 statt 4 mm auseinander liegen.
+- **Decision:** Zwei fast parallele Linien ergeben einen Treffer, wenn ihre Spitzenenden höchstens 30 mm auseinander liegen (zuerst 4, dann 20).
 - **Reason:** Sieht eine Kamera die Spitze nicht, liegt ihr Linienende weiter hinten.
 - **Trade-offs:** Statt "unklar" kann ein falsches Feld erscheinen, höchstens als "knapp".
+
+### Schiefe Achsen aussortieren
+
+- **Decision:** Liegt eine der drei Linien über 3 mm neben dem Schnittpunkt, zählt ein Paar, dessen Schnittpunkt im Mittel weniger als halb so weit von den Spitzenenden liegt.
+- **Reason:** Eine schiefe Achse zog den Einstich ins falsche Feld, teils mit Status "sicher".
+- **Trade-offs:** Mehr richtige Treffer sind nur "knapp". Verworfen: nur die Grenze von 6 mm senken und Linien nach Spitzenabstand gewichten (echte Würfe werden falsch).
 
 ### Steckende Darts abziehen
 
