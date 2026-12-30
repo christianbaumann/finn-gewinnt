@@ -104,6 +104,28 @@ def test_contradicting_lines_without_better_pair_are_all_used():
     assert locate([shifted(T20, d, 5) for d in (0, 120, 240)]).cameras == 3
 
 
+def contradicting_lines(across: float, off: float, third: float):
+    """Alle drei liegen across mm neben T20. Die Spitzen der ersten beiden enden off mm neben
+    ihrem Schnittpunkt, die der dritten third mm vor T20.
+    """
+    corner = math.sqrt(3) * across + off
+    lines = []
+    for degrees, along in ((0, -corner), (120, corner), (240, third)):
+        offset = board.polar(along, degrees)
+        lines.append(shifted(BoardPoint(T20.x + offset.x, T20.y + offset.y), degrees, across))
+    return lines
+
+
+# third 10 und 30: das Paar liegt den Spitzenenden etwa 1,5-mal und 2,2-mal näher
+@pytest.mark.parametrize(("third", "cameras"), [(10, 3), (30, 2)])
+def test_pair_has_to_be_clearly_closer_to_its_tips(third, cameras):
+    assert locate(contradicting_lines(4, 10, third)).cameras == cameras
+
+
+def test_lines_within_consistent_distance_are_all_used():
+    assert locate(contradicting_lines(2.8, 1, 20)).cameras == 3
+
+
 def test_contradiction_raises_distance_needed_for_sure():
     """4 mm von der Grenze reichen bei stimmigen Linien, nicht bei 3 mm Widerspruch."""
     point = board.polar(board.TRIPLE_OUTER_RADIUS - 4, 0)
@@ -139,10 +161,10 @@ def test_nearly_parallel_lines_with_one_hidden_tip_are_close():
 
 
 @pytest.mark.parametrize("degrees", [5, 185], ids=["gleiche Richtung", "gegenläufig"])
-def test_nearly_parallel_lines_with_tips_a_field_width_apart_are_close(degrees):
-    hit = locate([line(T20, 0), line(BoardPoint(T20.x, T20.y + 24), degrees)])
+def test_nearly_parallel_lines_with_tips_close_to_the_limit_are_close(degrees):
+    hit = locate([line(T20, 0), line(BoardPoint(T20.x, T20.y + 28), degrees)])
 
-    assert distance(hit.point, BoardPoint(T20.x, T20.y + 12)) < 0.01
+    assert distance(hit.point, BoardPoint(T20.x, T20.y + 14)) < 0.01
 
 
 def test_near_boundary_is_close():
@@ -156,7 +178,7 @@ def test_near_boundary_is_close():
     [
         [],
         [line(T20, 0)],
-        [line(T20, 0), line(BoardPoint(T20.x, T20.y - 40), 5)],
+        [line(T20, 0), line(BoardPoint(T20.x, T20.y - 32), 5)],
         [line(T20, 90), line(BoardPoint(T20.x, T20.y + 40), 270)],
         [line(BoardPoint(0, 400), 0), line(BoardPoint(0, 400), 90)],
     ],
