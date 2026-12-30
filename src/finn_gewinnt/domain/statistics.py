@@ -3,7 +3,8 @@
 from dataclasses import dataclass
 
 from finn_gewinnt.domain.board import BULL_POINTS
-from finn_gewinnt.domain.game import Game, Standing, TurnResult, average
+from finn_gewinnt.domain.game import START_REST, Game, Standing, TurnResult, average
+from finn_gewinnt.domain.turn import MAX_DARTS
 
 TON = 100
 HIGH_TON = 140
@@ -43,7 +44,7 @@ def _player(name: str, standing: Standing) -> PlayerStatistics:
     turns = [turn for turn in standing.turns if turn.player == name]
     points = [turn.points for turn in turns]
     finishes = [turn.rests[0] for turn in turns if turn.finish]
-    doubles = sum(_at_double(rest) for turn in turns for rest in turn.rests)
+    doubles = _darts_at_double(turns)
     legs = sorted({turn.leg for turn in turns})
     return PlayerStatistics(
         name,
@@ -60,6 +61,19 @@ def _player(name: str, standing: Standing) -> PlayerStatistics:
 
 def _average_of(turns: list[TurnResult]) -> float:
     return average(sum(turn.points for turn in turns), sum(turn.dart_count for turn in turns))
+
+
+def _darts_at_double(turns: list[TurnResult]) -> int:
+    """Fehlende Darts zählen als Fehlwürfe beim Rest nach der Aufnahme."""
+    count = 0
+    rests = {}  # je Leg
+    for turn in turns:
+        rest = rests.get(turn.leg, START_REST) - turn.points
+        rests[turn.leg] = rest
+        count += sum(map(_at_double, turn.rests))
+        if not (turn.bust or turn.finish):
+            count += (MAX_DARTS - len(turn.rests)) * _at_double(rest)
+    return count
 
 
 def _at_double(rest: int) -> bool:

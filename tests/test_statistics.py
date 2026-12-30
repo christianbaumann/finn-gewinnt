@@ -80,6 +80,15 @@ def test_without_a_dart_at_a_double_there_is_no_rate(turn, rate):
     assert anna.double_rate == rate
 
 
+def test_missing_darts_count_as_misses_at_a_double():
+    # "T20 T20 9" lässt Rest 12 ohne Dart auf ein Double, die leere Aufnahme sind 3 Fehlwürfe
+    turns = ("T20 T20 T20", "T20 T20 T20", "T20 T20 9", "", "D6")
+
+    (anna,) = statistics(play(Game(("Anna",), 1), *turns))
+
+    assert anna.double_rate == pytest.approx(1 / 4)
+
+
 def test_new_game_has_empty_values():
     (anna,) = statistics(Game(("Anna",), 1))
 
@@ -94,7 +103,7 @@ def names(game: Game) -> list[str]:
 def test_ranking_follows_the_rest_at_equal_legs():
     maximum, finish = NINE_DARTER[0], NINE_DARTER[2]
     game = Game(("Ben", "Anna", "Caro"), 1)
-    # Ben Rest 441, Caro Rest 321, Anna checkt
+    # Ben Rest 380, Caro Rest 320, Anna checkt
     turns = ("20 20 20", maximum, "T20 T20 T20", "20 20 20", maximum, "1", "1", finish)
 
     assert names(play(game, *turns)) == ["Anna", "Caro", "Ben"]
