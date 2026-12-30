@@ -105,7 +105,24 @@ Problemfälle:
 5. stark geneigt
 6. steckender Dart angestoßen
 
-Quoten getrennt nach Teil und Problemfall. "Wie echt" prüft das 95-%-Ziel. Für die schwierigen gibt es noch kein Ziel: Erst die Ausgangsquote messen, dann je Problemfall festlegen.
+Quoten getrennt nach Teil und Problemfall. "Wie echt" prüft das 95-%-Ziel, für die schwierigen gelten die Ziele unten.
+
+Kein Dart steckt näher als 0,5 mm an der Drahtmitte, dort ist das Soll beliebig. Ein Kontrollsatz mit anderem Startwert wird nur gemessen, nie daran eingestellt.
+
+### Ziele je Problemfall
+
+Vom Nutzer am 2026-12-30 festgelegt, vor dem Neuerzeugen der Sätze. Beide Sätze zusammen, nur die Darts, die den Fall ausmachen. Quoten und Ursachen: [docs/genauigkeit.md](../../../docs/genauigkeit.md).
+
+| Fall | Start | Ziel |
+|---|---|---|
+| eng | 69/80 | offen: 71/80 galt bei Start 64/80 |
+| verdeckt | 34/40 | 35/40 |
+| Rand | 111/120 | 117/120 |
+| Draht | 114/120 | nicht sinken |
+| geneigt | 113/120 | 116/120 |
+| angestoßen | 30/40 | 34/40 |
+| wie echt, je Satz | Referenz 116/120, Varianten 109/120 | mindestens 114/120 |
+| falsch, aber "sicher" | 4 | 0 |
 
 ## Echte Würfe nachbauen
 
@@ -162,7 +179,7 @@ def render_throw(photos: Images, calibrations: Mapping[str, Calibration], darts:
 ```
 
 - Speichern über `storage.save_turn`, dadurch laufen `evaluate` und `recognize` unverändert.
-- `generate.py` ergänzt danach je Aufnahme in `meta.json`: `"synth": {"part", "case", "spec", "seed"}`. `part` ist `schwierig` oder `wie-echt`, `case` der Problemfall oder `null`, `spec` der `DartSpec` als Objekt. `report.py` liest nur das.
+- `generate.py` ergänzt danach je Aufnahme in `meta.json`: `"synth": {"part", "case", "spec", "seed", "makes_case", "source"}`. `part` ist `schwierig` oder `wie-echt`, `case` der Problemfall oder `null`, `spec` der `DartSpec` als Objekt, `makes_case` je Dart, ob er den Problemfall ausmacht, `source` die Aufnahme der leeren Scheibe. `report.py` liest nur das.
 
 ## Echte Gegenprobe
 
