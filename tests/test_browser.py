@@ -382,18 +382,18 @@ def test_saved_players_are_offered_as_text(page, tmp_path):
         session.stop()
 
 
-def tone():
+def tone(seconds=0.05):
     """Kurze stille Tondatei, der Browser erkennt das Format am Inhalt."""
     content = io.BytesIO()
     with wave.open(content, "wb") as file:
         file.setnchannels(1)
         file.setsampwidth(2)
         file.setframerate(8000)
-        file.writeframes(bytes(800))
+        file.writeframes(bytes(2 * round(8000 * seconds)))
     return content.getvalue()
 
 
-def serve_calls(page, missing=()):
+def serve_calls(page, missing=(), long=()):
     """Stellt erzeugte Tondateien bereit und sammelt die abgerufenen Namen."""
     fetched = []
 
@@ -403,7 +403,8 @@ def serve_calls(page, missing=()):
         if fetched[-1] in missing:
             route.fulfill(status=404)
         else:
-            route.fulfill(body=tone(), content_type="audio/wav")
+            seconds = 60 if fetched[-1] in long else 0.05
+            route.fulfill(body=tone(seconds), content_type="audio/wav")
 
     page.route("**/ansagen/*", answer)
     return fetched
@@ -496,6 +497,67 @@ def test_blocked_sound_shows_a_button(page, tmp_path):
             session.add(session.snapshot()["turn"], BoardPoint(*position))
         expect(page.locator("#sound")).to_be_hidden()
         session.stop()
+
+
+def test_only_a_new_server_starts_the_numbers_again(page, tmp_path):
+    ids = {name: name for name in calibrations()}
+    session = LiveSession(Board(throw(1, "before")), calibrations(), tmp_path, ids)
+    fetched = serve_calls(page)
+    state = {}
+
+    def announce(server, *numbers):
+        calls = [{"number": n, "file": f"{n}.mp3", "delay_ms": 0} for n in numbers]
+        state.update(calls_id=server, calls=calls, calls_last=max(numbers))
+        for _ in range(2):  # mindestens eine Antwort mit diesem Stand ist verarbeitet
+            with page.expect_response("**/api/state"):
+                pass
+
+    page.route("**/api/state", lambda route: route.fulfill(json={**session.snapshot(), **state}))
+    with serve(create_live_app(session)) as server_url:
+        state.update(calls_id="a", calls=[], calls_last=3)
+        page.goto(server_url)
+        announce("a", 1, 2, 3)
+        announce("a", 1, 2, 3, 4)
+        announce("a", 1, 2)  # überholte Antwort
+        announce("a", 1, 2, 3, 4)
+        wait_for(page, fetched, ["4"])
+
+        announce("b", 1)
+        wait_for(page, fetched, ["4", "1"])
+
+
+def test_ended_game_drops_the_pending_rest(page, tmp_path):
+    ids = {name: name for name in calibrations()}
+    session = LiveSession(Board(throw(1, "before")), calibrations(), tmp_path, ids)
+    fetched = serve_calls(page)
+    session.start_game(Game(("Anna",), 1))
+    with serve(create_live_app(session)) as server_url:
+        page.goto(server_url)
+        sync_api.expect(page.locator("#players li")).to_have_count(1)
+        enter_turn(session, T20, T20, T20)
+        enter_turn(session, T20, T20, T20)
+        wait_for(page, fetched, ["180", "180"])
+
+        page.click("#end")
+        page.wait_for_timeout(3000)
+
+        assert fetched == ["180", "180"]
+
+
+def test_paused_sound_does_not_stop_the_following(page, tmp_path):
+    ids = {name: name for name in calibrations()}
+    session = LiveSession(Board(throw(1, "before")), calibrations(), tmp_path, ids)
+    fetched = serve_calls(page, long=("game-on",))
+    with serve(create_live_app(session)) as server_url:
+        page.goto(server_url)
+        sync_api.expect(page.locator("#status")).to_contain_text("Darts")
+        session.start_game(Game(("Anna",), 1))
+        page.wait_for_function("!player.paused && player.currentTime > 0")
+
+        page.evaluate("player.pause()")
+        enter_turn(session, T20, T20, T20)
+
+        wait_for(page, fetched, ["game-on", "180"])
 
 
 def test_moved_camera_warning_leads_to_recalibration(page, tmp_path):
