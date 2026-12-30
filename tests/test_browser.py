@@ -178,7 +178,8 @@ def test_two_players_start_a_game_and_throw(page, tmp_path):
         session.start()
         expect = sync_api.expect
         page.goto(server_url)
-        expect(page.locator("#status")).to_contain_text("0/3 Darts")
+        # Ohne Zusatz wie ", Bewegung": erst dann ist die leere Scheibe als Vergleichsbild erfasst
+        expect(page.locator("#status")).to_have_text("0/3 Darts")
         expect(page.locator("#scoreboard")).to_be_hidden()
 
         page.get_by_text("501 spielen").click()
