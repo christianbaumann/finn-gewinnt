@@ -158,7 +158,8 @@ def _with_fragments(
 ) -> tuple[np.ndarray, np.ndarray]:
     """Fleck ohne länglichen Kern, etwa Flights: dazu die Stücke des Schafts davor.
 
-    Ist der Schaft teils verdeckt, gibt die Richtung mit den meisten Stücken die Achse vor.
+    Ist der Schaft teils verdeckt, gibt die Richtung die Achse vor, in der die meisten Pixel
+    liegen.
     """
     center = blob.mean(axis=0)
     expected = -calibration.dart_direction(center)
@@ -170,9 +171,10 @@ def _with_fragments(
         ahead = [
             part
             for part in parts
-            if part is not blob
-            and (part.mean(axis=0) - center) @ direction > 0
+            if (part.mean(axis=0) - center) @ direction > 0
             and np.median(np.abs(_across(part, center, direction))) <= JOIN_DISTANCE_PX
+            and _extent(part, center, direction)[0] - _extent(blob, center, direction)[1]
+            <= MAX_GAP_PX
         ]
         found.append((sum(len(part) for part in ahead), ahead, direction))
     size, ahead, direction = max(found, key=lambda f: f[0])
@@ -303,7 +305,7 @@ def _fit(
 
 
 def _wide_ahead(pixels: np.ndarray, tip: np.ndarray, direction: np.ndarray) -> bool:
-    """Liegen die breiten Stellen vorn? Dann sind es nicht die Flights am Ende der Linie."""
+    """Liegt, was weit neben der Linie ist, vorn? Dann sind es nicht die Flights an ihrem Ende."""
     back = (tip - pixels) @ direction
     wide = np.abs(_across(pixels, tip, direction)) > MAX_SHAFT_WIDTH_PX / 2
     return wide.any() and np.median(back[wide]) < MIN_WIDE_POSITION * back.max()

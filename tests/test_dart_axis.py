@@ -258,3 +258,74 @@ def test_only_large_areas_are_removed(side, kept):
     mask[20 : 20 + side, 20 : 20 + side] = 1
 
     assert _without_wide_areas(mask)[20 + side // 2, 20 + side // 2] == kept
+
+
+def _spot_on(image, center, radius):
+    return cv2.circle(image.copy(), tuple(int(v) for v in center.round()), radius, DART_COLOR, -1)
+
+
+def _flights(image, center, direction):
+    """Unförmiger Fleck, dessen Achse in `direction` zeigt."""
+    return _bar(image, center - 10 * direction, center + 10 * direction, 45)
+
+
+@pytest.mark.parametrize("name", CAMERAS)
+@pytest.mark.parametrize("distance, tip_at", [(180, 187), (200, 104)], ids=["nah", "fern"])
+def test_piece_far_ahead_of_flights_does_not_join(distance, tip_at, name):
+    before, calibration, spot, direction = _spot(name)
+    flights = spot + 170 * direction
+    after = _flights(before, flights, direction)
+    after = _bar(after, flights - 75 * direction, flights - 100 * direction, 7)
+    after = _spot_on(after, flights - distance * direction, 7)
+
+    _, tip = find_dart_axis(before, after, calibration)
+
+    assert (flights - tip) @ direction == pytest.approx(tip_at, abs=8)
+
+
+@pytest.mark.parametrize("name", CAMERAS)
+def test_larger_piece_behind_flights_does_not_give_the_axis(name):
+    before, calibration, spot, direction = _spot(name)
+    flights = spot + 80 * direction
+    ahead, behind = _rotated(-direction, -20), _rotated(-direction, 25)
+    after = _flights(before, flights, direction)
+    after = _bar(after, flights + 60 * ahead, flights + 85 * ahead, 7)
+    after = _spot_on(after, flights - 200 * behind, 15)
+
+    _, tip = find_dart_axis(before, after, calibration)
+
+    assert tip == pytest.approx(flights + 85 * ahead, abs=10)
+
+
+@pytest.mark.parametrize("name", CAMERAS)
+def test_flights_without_shaft_pieces_keep_their_own_axis(name):
+    before, calibration, spot, direction = _spot(name)
+    own = _rotated(direction, 30)
+    after = _bar(before, spot, spot + 45 * own, 45)
+
+    tail, tip = np.array(find_dart_axis(before, after, calibration))
+
+    assert (tail - tip) @ own / np.linalg.norm(tail - tip) > np.cos(np.radians(8))
+
+
+@pytest.mark.parametrize(
+    "centers",
+    [
+        np.c_[4.0 * np.arange(5), np.zeros(5)],
+        50 * np.array([_rotated(np.array([1.0, 0.0]), d) for d in range(0, 360, 45)]),
+    ],
+    ids=["zu dicht", "keine Gerade"],
+)
+def test_all_slices_stay_without_a_reliable_line(centers):
+    assert np.array_equal(_consensus(centers), centers)
+
+
+@pytest.mark.parametrize("name", CAMERAS)
+def test_dart_that_is_wide_everywhere_is_still_found(name):
+    """Ohne die breiten Flächen bleibt nichts, dann gilt die erste Linie."""
+    before, calibration, spot, direction = _spot(name)
+    after = _bar(before, spot + 25 * direction, spot + 200 * direction, 46)
+
+    _, tip = find_dart_axis(before, after, calibration)
+
+    assert tip == pytest.approx(spot, abs=12)
