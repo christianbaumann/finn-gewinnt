@@ -1,6 +1,6 @@
 # Übergabe
 
-Stand 2026-12-30. Phase: implement, Umfang Tasks 14 bis 21 plus 22 bis 28. Gemergt: 14 bis 20, 22 bis 28. Offen: Task 21.
+Stand 2026-12-30. Phase: implement, Umfang Tasks 14 bis 21 plus 22 bis 28. Gemergt: 14 bis 20, 22 bis 28, dazu die Abnahme aus 21. Offen: Rückfrage zum Kontrollsatz, dann PR.
 
 Ziele: `synthetic-throws.md#ziele-je-problemfall`.
 
@@ -24,7 +24,7 @@ Ferner:
 
 ## Nächste Schritte
 
-1. Task 21 als Abnahme. Fehlen Ziele, weiter nachbessern (Task 21).
+1. Antwort des Nutzers zu "angestoßen" im Kontrollsatz (29 statt 30 von 40) abwarten, dann Task 21 auf `done`. Am Kontrollsatz nicht einstellen.
 2. Ordner abschließen nach `.claude/rules/delivery-workflow.md`: README und CLAUDE.md prüfen, PR nach `main`. Den mergt der Nutzer.
 
 ## Gut zu wissen
@@ -44,4 +44,4 @@ Ferner:
 - Künstliche Darts ununterscheidbar machen: zwei Blindproben, je 20 von 20 richtig zugeordnet. Keine weitere Runde, für die Fehlersuche genügt es.
 - Pi: Server `aikeys.maibornwolff.de` war nicht erreichbar.
 
-Blockiert, offene Fragen, nicht committete Änderungen: keine.
+Offene Frage: PR trotz "angestoßen" 29 statt 30 von 40 im Kontrollsatz? Blockiert, nicht committete Änderungen: keine.
