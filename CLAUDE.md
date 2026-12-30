@@ -31,7 +31,7 @@ uv run pytest -k <Teil des Testnamens>
 - `vision/scene.py`: Schwellwerte sind an `tests/fixtures/dart-*` gemessen, die Folgen baut `tests/sequence.py`
 - `dart_axis.py`: am Scheibenrand ragt bewegter Hintergrund ins Bild, daher zuerst bis `TIP_RADIUS_MM` suchen, nur ohne Fund auf der ganzen Scheibe und zuletzt knapp daneben (`EDGE_MARGIN_PX`)
 - Windows: Auflisten und Öffnen über DSHOW (MSMF fehlt in `opencv-python-headless`), MJPG erst nach der Bildgröße setzen, sonst öffnet die dritte Kamera nicht
-- Bilder nur über `image_file.py` lesen und schreiben, `cv2.imread`/`imwrite` scheitern unter Windows an Umlauten im Pfad
+- Bilder nur über `image_file.py` lesen und schreiben, `cv2.imread`/`imwrite` scheitern unter Windows an Umlauten im Pfad; Ruff verbietet beide (`TID251`)
 - Kameras immer über die unique ID ansprechen, nie den Index vorgeben oder speichern
 - Welche Kamera welche Kalibrierung hat, entscheidet der Bildabgleich (`match_cameras`), nicht die gespeicherte ID; dessen Schwellwerte sind an `tests/fixtures/dart-*` gemessen
 - Scheibenmaße meinen die Drahtmitte (gemessen), nicht die Normmaße; Änderungen gegen `tests/fixtures/throw-01/calibration.json` prüfen
