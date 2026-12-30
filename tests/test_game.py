@@ -20,6 +20,8 @@ RADII = {"S": 130, "T": 102, "D": 165}
 def dart(label: str) -> Dart:
     if label == "BULL":
         return Dart(polar(0, 0))
+    if label == "25":
+        return Dart(polar(12, 0))
     ring, number = (label[0], label[1:]) if label[0] in "TD" else ("S", label)
     return Dart(polar(RADII[ring], SECTORS.index(int(number)) * SECTOR_DEGREES))
 
@@ -49,7 +51,7 @@ def duo(legs: int = 2) -> Game:
 
 
 def test_helper_hits_the_named_fields():
-    labels = "T20 D16 9 1 BULL"
+    labels = "T20 D16 9 1 25 BULL"
 
     assert [d.score.label for d in darts(labels)] == labels.split()
 
@@ -83,6 +85,13 @@ def test_bust_scores_nothing_and_counts_three_darts(turn):
     assert (anna.rest, anna.last_turn, anna.darts_leg) == (32, 0, 12)
     assert standing.turns[-1].bust
     assert not standing.turns[-1].finish
+
+
+def test_outer_bull_is_no_double():
+    standing = solo(MAXIMUM, MAXIMUM, "T20 T16 D4", "25").standing()
+
+    assert standing.turns[-1].bust
+    assert standing.players[0].rest == 25
 
 
 def test_double_finishes_the_leg():
@@ -165,6 +174,7 @@ def test_preview_of_the_last_finish_shows_the_winner():
     standing = solo(*TO_32, legs=1).standing(darts("D16"))
 
     assert (standing.winner, standing.over) == ("Anna", True)
+    assert standing.thrower == "Anna"  # noch nicht gezogen
 
 
 def test_last_needed_leg_ends_the_game():
@@ -224,6 +234,34 @@ def test_play_on_skips_finished_players_and_ends_with_one_left():
     assert standing.finishes == ("Anna", "Ben")
     assert [p.rest for p in standing.players] == [0, 0, 501]
     assert [p.legs for p in standing.players] == [1, 0, 0]
+
+
+def test_play_on_skips_two_finished_players_in_a_row():
+    game = Game(("Anna", "Ben", "Caro", "David"), 1, play_on=True)
+    game = play(game, *(MAXIMUM, MAXIMUM, "", "") * 2, "T20 T19 D12", "T20 T19 D12")
+
+    game = play(game, "", "")
+
+    assert game.standing().thrower == "Caro"
+    assert game.standing().finishes == ("Anna", "Ben")
+
+
+def test_preview_of_a_finish_with_play_on_keeps_the_game_running():
+    game = Game(("Anna", "Ben", "Caro"), 1, play_on=True)
+    game = play(game, *(MAXIMUM, MAXIMUM, "") * 2)
+
+    standing = game.standing(darts("T20 T19 D12"))
+
+    assert (standing.finish, standing.over, standing.winner) == (True, False, None)
+    assert (standing.thrower, standing.leg_winner) == ("Anna", "Anna")
+    assert (standing.players[0].rest, standing.players[0].legs) == (0, 1)
+
+
+def test_names_are_stored_without_surrounding_blanks():
+    game = Game((" Anna", "Ben "), 1)
+
+    assert game.players == ("Anna", "Ben")
+    assert game.standing().thrower == "Anna"
 
 
 @pytest.mark.parametrize("ending", [1, 2], ids=["Leg-Ende", "Spielende"])

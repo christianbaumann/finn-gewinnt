@@ -70,10 +70,14 @@ class PlayerStanding:
 
 @dataclass(frozen=True)
 class Standing:
-    """Stand im angezeigten Leg. Nach dem Spielende bleibt das letzte Leg stehen."""
+    """Stand im angezeigten Leg. Nach dem Spielende bleibt das letzte Leg stehen.
+
+    Ist ein Leg gewertet und das Spiel nicht zu Ende, steht schon das nächste da:
+    `leg_winner` und `finishes` sind dann leer.
+    """
 
     leg: int
-    thrower: str | None  # ohne Werfer ist das Spiel zu Ende
+    thrower: str | None  # None erst, wenn auch die letzte Aufnahme gewertet ist
     players: tuple[PlayerStanding, ...]
     finishes: tuple[str, ...]  # in diesem Leg, in der Reihenfolge des Finishs
     winner: str | None
@@ -104,7 +108,8 @@ class Game:
     def __post_init__(self) -> None:
         if not 1 <= len(self.players) <= MAX_PLAYERS:
             raise PlayerCountError(f"Es spielen 1 bis {MAX_PLAYERS} Spieler.")
-        names = [name.strip() for name in self.players]
+        names = tuple(name.strip() for name in self.players)
+        object.__setattr__(self, "players", names)
         if not all(names):
             raise EmptyNameError("Jeder Spieler braucht einen Namen.")
         if len(set(names)) < len(names):
@@ -212,7 +217,7 @@ class _Replay:
         winner = self.finishes[0] if self.over else None
         return Standing(
             self.leg,
-            None if self.over else self.game.players[self.thrower],
+            None if self.over and not current else self.game.players[self.thrower],
             tuple(score.standing() for score in self.scores),
             tuple(self.finishes),
             winner,
