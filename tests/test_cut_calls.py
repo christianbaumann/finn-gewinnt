@@ -234,3 +234,9 @@ def test_unknown_call_is_not_spoken(tmp_path, spoken, capsys):
 
     assert "Fehler:" in capsys.readouterr().err
     assert spoken.texts == []
+
+
+def test_delivered_calls_match_the_list():
+    delivered = {p.name for p in cut_calls.TARGET.glob("*.mp3") if p.stat().st_size}
+
+    assert delivered == {f"{call.name}.mp3" for call in cut_calls.CALLS}
