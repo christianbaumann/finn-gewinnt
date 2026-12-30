@@ -240,6 +240,24 @@ def test_contradicting_line_of_lengthwise_camera_is_dropped(third):
     assert (hit.cameras, hit.confidence) == (2, Confidence.CLOSE)
 
 
+def test_order_of_pair_does_not_matter():
+    """Vertauscht zeigt die berechnete Dartachse in die Gegenrichtung."""
+    lines, cameras = lengthwise_throw(tip=NEAR_WIRE)
+    for items in (lines, cameras):
+        items[0], items[1] = items[1], items[0]
+
+    assert locate(lines, cameras).cameras == 2
+
+
+def test_rule_needs_exactly_three_cameras():
+    lines, cameras = lengthwise_throw(tip=NEAR_WIRE)
+    lines.append(lines[0])
+    cameras.append(cameras[0])
+
+    assert locate(lines, cameras) == locate(lines)
+    assert locate(lines[:2], cameras[:2]) == locate(lines[:2])
+
+
 @pytest.mark.parametrize(("degrees", "cameras_used"), [(19, 2), (21, 3)])
 def test_only_nearly_lengthwise_camera_is_dropped(degrees, cameras_used):
     assert locate(*lengthwise_throw(degrees=degrees, tip=NEAR_WIRE)).cameras == cameras_used
