@@ -57,6 +57,10 @@ PIVOT_MM = 120.0  # Höhe entlang der Achse, etwa bei den Flights
 # besser
 BUMP_PIXELS = 120
 BUMP_GAIN = 0.03
+# Rechenfäden eines Laufs über alle Prozesse, am Rechner wird nebenher gearbeitet
+THREADS = 12
+# Mit nur einem Faden bleibt das Rendern von Mitsuba hängen
+MIN_THREADS = 2
 
 
 @cache
@@ -439,6 +443,14 @@ def combined(folders: Sequence[Path]) -> Evaluation:
     )
 
 
+def _limit_threads(count: int) -> None:
+    """Sonst startet jeder Prozess so viele Fäden, wie der Rechner Kerne hat."""
+    import drjit as dr
+
+    dr.set_thread_count(count)
+    cv2.setNumThreads(0)  # nur 0 wirkt unter macOS und heißt ohne eigene Fäden
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("turns", nargs="+", type=Path, help="Ordner wie data/turns")
@@ -448,7 +460,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     for folder in args.turns:
         out = args.out / folder.name
         turns = sorted(m.parent for m in folder.glob("*/meta.json") if m.parent.suffix != ".tmp")
-        with ProcessPoolExecutor(args.jobs) as pool:
+        threads = max(MIN_THREADS, THREADS // args.jobs)
+        with ProcessPoolExecutor(
+            args.jobs, initializer=_limit_threads, initargs=(threads,)
+        ) as pool:
             for turn, fits in zip(
                 turns, pool.map(partial(rebuild_turn, out=out), turns), strict=True
             ):

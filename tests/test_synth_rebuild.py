@@ -290,3 +290,15 @@ def test_stuck_darts_and_the_cut_off_part_say_nothing():
         assert not view.changed[covered].any()
         assert not view.changed[:100].any() and not view.changed[:, 1000:].any()
         assert view.changed[300, 600]
+
+
+def test_a_worker_keeps_to_its_threads():
+    dr = pytest.importorskip("drjit", reason="Gruppe synth fehlt")
+    before = dr.thread_count(), cv2.getNumThreads()
+    try:
+        rebuild._limit_threads(2)
+
+        assert (dr.thread_count(), cv2.getNumThreads()) == (2, 1)
+    finally:
+        dr.set_thread_count(before[0])
+        cv2.setNumThreads(before[1])
