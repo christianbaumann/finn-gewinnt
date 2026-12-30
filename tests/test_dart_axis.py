@@ -11,7 +11,9 @@ from finn_gewinnt.vision.dart_axis import (
     _shaft_points,
     _wide_ahead,
     _with_fragments,
+    _without_stuck_darts,
     _without_wide_areas,
+    change_mask,
     disc_mask,
     find_dart_axis,
 )
@@ -259,6 +261,23 @@ def test_only_large_areas_are_removed(side, kept):
     mask[20 : 20 + side, 20 : 20 + side] = 1
 
     assert _without_wide_areas(mask)[20 + side // 2, 20 + side // 2] == kept
+
+
+@pytest.mark.parametrize("shift, kept", [(9, True), (11, False)], ids=["ruhig", "bewegt"])
+def test_change_beside_a_pushed_dart_is_removed(shift, kept):
+    """Ein steckender Dart von 100 px Breite gibt je px Verschiebung 1 % seiner Fläche frei."""
+    empty = np.full((200, 300, 3), 128, np.uint8)
+    before, after = empty.copy(), empty.copy()
+    before[50:150, 100:200] = DART_COLOR
+    after[50:150, 100 - shift : 200 - shift] = DART_COLOR
+    after[50:150, 200:230] = DART_COLOR  # der neue, direkt daneben
+    changed = change_mask(before, after)
+
+    rest = _without_stuck_darts(changed, empty, before, after, np.ones((200, 300), bool))
+
+    # Neben der alten Lage, 4 px breit, fällt nur bei bewegtem Dart mehr weg
+    assert rest[100, 203] == kept
+    assert rest[100, 204]
 
 
 def _spot_on(image, center, radius):

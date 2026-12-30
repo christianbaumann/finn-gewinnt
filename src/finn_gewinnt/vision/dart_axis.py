@@ -33,6 +33,10 @@ MAX_GAP_PX = 150
 TIP_RADIUS_MM = 186
 # So weit neben der Scheibe darf ein Dart im Bild enden, dessen Spitze nicht zu sehen ist
 EDGE_MARGIN_PX = 10
+# Wird dieser Anteil der Pixel steckender Darts frei, hat der neue Dart einen bewegt
+MIN_MOVED_SHARE = 0.1
+# Dann entfällt auch so weit neben den steckenden, was sich verändert hat
+MOVED_MARGIN_PX = 4
 # Mehr veränderte Scheibenfläche ist kein Dart, sondern Licht oder etwas davor
 MAX_CHANGED_SHARE = 0.25
 SLICE_PX = 4
@@ -76,10 +80,14 @@ def relit(empty: np.ndarray, image: np.ndarray, disc: np.ndarray) -> np.ndarray:
 
 
 def _without_stuck_darts(
-    changed: np.ndarray, empty: np.ndarray, before: np.ndarray, disc: np.ndarray
+    changed: np.ndarray, empty: np.ndarray, before: np.ndarray, after: np.ndarray, disc: np.ndarray
 ) -> np.ndarray:
     """Stößt der neue Dart einen steckenden an, verändert sich auch dieser."""
     stuck = change_mask(relit(empty, before, disc), before)
+    freed = stuck & (1 - change_mask(relit(empty, after, disc), after))
+    if freed.sum() >= MIN_MOVED_SHARE * stuck.sum():
+        side = 2 * MOVED_MARGIN_PX + 1
+        stuck = cv2.dilate(stuck, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (side, side)))
     return cv2.morphologyEx(changed & (1 - stuck), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
 
 
@@ -335,7 +343,7 @@ def find_dart_axis(
     if changed[disc].mean() > MAX_CHANGED_SHARE:
         return None
     if empty is not None:
-        changed = _without_stuck_darts(changed, empty, before, disc)
+        changed = _without_stuck_darts(changed, empty, before, after, disc)
     found = _fit(changed, calibration, disc)
     if found is None:
         return None
