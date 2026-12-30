@@ -45,7 +45,7 @@ def test_saved_game_is_loaded_unchanged(store):
     game = Game(NAMES, 3, turns=(DARTS, (), (Dart(),)))
     store.save_game("20260101-120000", game, Status.RUNNING)
 
-    assert GameStorage(store.folder).load_running_game() == ("20260101-120000", game)
+    assert GameStorage(store.folder).load_running_game() == ("20260101-120000", game, {})
     saved = json.loads(files(store)[0].read_text(encoding="utf-8"))
     assert saved["status"] == "läuft"
     assert [dart["field"] for dart in saved["turns"][0]] == ["T20", "BULL", "0"]
@@ -76,7 +76,7 @@ def test_unreadable_game_is_reported_and_skipped(store, caplog, content):
         content = json.dumps(settings | content).encode()
     (store.folder / "games" / "2.json").write_bytes(content)
 
-    assert store.load_running_game() == ("1", Game(("Anna",), 1))
+    assert store.load_running_game() == ("1", Game(("Anna",), 1), {})
     assert "2.json" in caplog.text
 
 
@@ -242,6 +242,44 @@ def test_undo_is_saved_and_reopens_a_finished_game(store, tmp_path):
     assert statuses(store) == ["läuft"]
     state = client_for(store, tmp_path).get("/api/state").json()
     assert (state["game"]["players"][0]["rest"], state["darts"]) == (141, [])
+
+
+def confirmed_turn_before_restart(store, tmp_path):
+    client = client_for(store, tmp_path)
+    start(client, "Anna", "Ben")
+    turn = client.get("/api/state").json()["turn"]
+    client.post("/api/darts", json={"turn": turn, "position": T20})
+    client.post("/api/confirm", json={"turn": turn})
+    take(client)
+    (folder,) = (tmp_path / "turns").iterdir()
+    return folder
+
+
+def verified(folder):
+    return json.loads((folder / "meta.json").read_text(encoding="utf-8"))["verified"]
+
+
+def test_confirmed_turn_changed_after_a_restart_is_revoked(store, tmp_path):
+    folder = confirmed_turn_before_restart(store, tmp_path)
+    client = client_for(store, tmp_path)
+
+    state = client.post("/api/game/undo", json={}).json()
+
+    assert state["verified"]
+    client.post("/api/darts/0", json={"turn": state["turn"], "position": T19})
+    assert not verified(folder)
+
+
+def test_game_saved_without_confirmed_turns_is_loaded(store, tmp_path):
+    confirmed_turn_before_restart(store, tmp_path)
+    (saved,) = files(store)
+    content = json.loads(saved.read_text(encoding="utf-8"))
+    del content["confirmed"]
+    saved.write_text(json.dumps(content), encoding="utf-8")
+
+    state = client_for(store, tmp_path).post("/api/game/undo", json={}).json()
+
+    assert (state["darts"][0]["field"], state["verified"]) == ("T20", False)
 
 
 def test_ended_and_replaced_games_are_marked_as_aborted(store, tmp_path):

@@ -299,6 +299,12 @@ def test_result_after_the_last_finish_offers_rematch_and_new_game(page, tmp_path
             ["2", "Anna", "0,0", "0,0", "0", "0", "0", "0", "-", "-"]
         )
 
+        # Auch nach dem Spielende lässt sich die letzte Aufnahme zurückholen
+        page.get_by_role("button", name="Rückgängig").click()
+        expect(page.locator("#result")).to_be_hidden()
+        session.next_turn()
+        expect(page.locator("#result")).to_be_visible()
+
         page.click("#rematch")
         expect(page.locator("#result")).to_be_hidden()
         expect(page.locator("#players .rest")).to_have_text(["501", "501"])

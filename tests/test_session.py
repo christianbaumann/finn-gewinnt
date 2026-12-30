@@ -678,3 +678,28 @@ def test_failed_revocation_of_a_recalled_turn_is_retried(
 
     assert put(client, "/api/darts/0", BULL, turn).status_code == 200
     assert not saved(turns)[1]["verified"]
+
+
+def test_confirmed_turn_dropped_by_a_second_undo_is_no_longer_evaluated(
+    client, session, source, turns
+):
+    play(session, source, throw(1, "before"))
+    start(client, "Anna", "Ben")
+    take(client, T20)
+    play(session, source, throw(1, "after"))
+    client.post("/api/confirm", json={"turn": current(client)["turn"]})
+    play(session, source, throw(1, "before"))
+    undo(client)
+    assert saved(turns)[1]["verified"]
+
+    undo(client)
+
+    assert not saved(turns)[1]["verified"]
+
+
+def test_recalled_empty_turn_can_be_confirmed(client):
+    start(client, "Anna", "Ben")
+    take(client)
+    undo(client)
+
+    assert enter(client, T20)["confirmable"]
