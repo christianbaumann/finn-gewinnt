@@ -94,14 +94,14 @@ def _images(frames: FrameSet) -> dict:
 
 
 def _axes(before: dict, after: dict, calibrations: dict) -> list:
-    """Dartachsen auf der Scheibe, je Kamera mit sichtbarem neuem Objekt eine."""
-    lines = []
+    """Je Kamera mit sichtbarem neuem Objekt: Dartachse auf der Scheibe und Kameraort."""
+    axes = []
     for name, image in after.items():
         calibration = calibrations[name][1]
         axis = find_dart_axis(before[name], image, calibration)
         if axis:
-            lines.append(calibration.to_board(axis))
-    return lines
+            axes.append((calibration.to_board(axis), calibration.camera_position()))
+    return axes
 
 
 def evaluate(folder: Path) -> tuple[str, str, Hit | None]:
@@ -109,7 +109,8 @@ def evaluate(folder: Path) -> tuple[str, str, Hit | None]:
     expected = json.loads((folder / "meta.json").read_text(encoding="utf-8"))["expected"]
     before = _images(ReplaySource(folder, "before").read())
     after = _images(ReplaySource(folder, "after").read())
-    hit = locate(_axes(before, after, storage.load_calibrations(folder)))
+    axes = _axes(before, after, storage.load_calibrations(folder))
+    hit = locate([line for line, _ in axes], [camera for _, camera in axes])
     return expected, score_at(hit.point).label if hit else "unklar", hit
 
 

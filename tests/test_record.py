@@ -44,6 +44,16 @@ def expected(folder):
     return json.loads((folder / "meta.json").read_text(encoding="utf-8"))["expected"]
 
 
+def test_evaluates_like_live_with_camera_positions(tmp_path):
+    """Ohne Kameraorte zieht eine längs blickende Kamera den Dart in D11."""
+    folder = tmp_path / "dart-01"
+    shutil.copytree(Path(__file__).parent / "fixtures" / "synth-lengthwise-1", folder)
+    meta = json.loads((folder / "meta.json").read_text(encoding="utf-8"))
+    (folder / "meta.json").write_text(json.dumps(meta | {"expected": "11"}), encoding="utf-8")
+
+    assert record.evaluate(folder)[:2] == ("11", "11")
+
+
 def test_records_reports_and_resumes(images, only_d15, calibrations, tmp_path):
     output = run(tmp_path, calibrations, [images, only_d15], ["", "", "q"])
 

@@ -93,7 +93,7 @@ def _format_hit(hit: Hit | None) -> str:
 def _detect(args: argparse.Namespace) -> int:
     calibrations = storage.load_calibrations(args.calibration or args.folder)
     before = {f.camera: f.image for f in ReplaySource(args.folder, args.before).read().frames}
-    lines = []
+    lines, cameras = [], []
     args.out.mkdir(parents=True, exist_ok=True)
     for frame in ReplaySource(args.folder, args.after).read().frames:
         if frame.camera not in calibrations:
@@ -103,12 +103,13 @@ def _detect(args: argparse.Namespace) -> int:
         image = frame.image.copy()
         if axis:
             lines.append(calibration.to_board(axis))
+            cameras.append(calibration.camera_position())
             tail, tip = (tuple(map(round, point)) for point in axis)
             cv2.line(image, tail, tip, AXIS_COLOR, 2)
         else:
             print(f"{frame.camera}: keine Dartachse")
         write_image(args.out / f"{frame.camera}-axis.png", image)
-    print(_format_hit(locate(lines)))
+    print(_format_hit(locate(lines, cameras)))
     print(f"Kontrollbilder: {args.out}")
     return 0
 
