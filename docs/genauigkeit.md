@@ -171,11 +171,11 @@ Alle 70 falschen Würfe mit Startwert 1 angesehen, je einer Hauptursache zugeord
 | Angestoßener Dart zählt zum neuen | 10 | 5 | 0 | `_without_stuck_darts`, `_dart_pixels` |
 | Steckende Darts decken den Schaft, Flights dominieren | 10 | 0 | 4 | `change_mask`, `_belongs` |
 | Eine schiefe Achse, `locate` mittelt oder wählt falsch | 9 | 8 | 2 | `locate` |
-| Schnitt nah am Draht, Treffer höchstens 3 mm daneben | 9 | 3 | 1 | Achsanpassung in `find_dart_axis` |
+| Schnitt nah am Draht, Treffer höchstens 3,4 mm daneben | 9 | 3 | 1 | Achsanpassung in `find_dart_axis` |
 | Flights statt Schaft (Blick längs auf den Dart) | 7 | 4 | 5 | `_dart_pixels`, `_toward_tip` |
 | Nicht erkennbar: nur 1 Kamera sieht den Dart | 2 | 0 | 0 | |
 
-- "Sieht den Dart": mindestens 30 mm von Spitze, Barrel und Schaft im Bild und nicht verdeckt. Keine zwei solchen Kameras unter mindestens 15° haben nur 4 der 960 Darts, 3 davon sind falsch (die 2 "nicht erkennbaren" und einer unter "Steckende Darts"). Die übrigen Fehler sind solche der Erkennung. Bei 7 falschen ist die Spitze in höchstens 1 Kamera frei, bei 5 davon sehen dennoch genug Kameras den Schaft.
+- "Sieht den Dart": mindestens 30 mm von Spitze, Barrel und Schaft im Bild und nicht verdeckt. Keine zwei solchen Kameras unter mindestens 15° haben nur 4 der 960 Darts, 3 davon sind falsch (die 2 "nicht erkennbaren" und einer unter "Steckende Darts"). Die übrigen Fehler sind solche der Erkennung. Bei 7 falschen ist die Spitze in höchstens 1 Kamera frei (sichtbarer Anteil über 0,25), bei 5 davon sehen dennoch genug Kameras den Schaft.
 - 2 der falschen Würfe (Rand, Zerfall) haben trotz zweier passender Achsen keinen Treffer (`locate`).
 - Die Zuordnung der 14 echten Fehler ist unsicherer: Lage und Spitze sind dort unbekannt.
 - `scene.py` ist an keinem Fehler beteiligt, `evaluate` prüft seine Schwellwerte nicht.
