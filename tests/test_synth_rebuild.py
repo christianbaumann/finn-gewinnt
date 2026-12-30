@@ -324,3 +324,8 @@ def test_every_process_of_the_pool_is_limited(tmp_path, monkeypatch):
     rebuild.main([str(tmp_path), "--out", str(tmp_path / "out"), "--jobs", "6"])
 
     assert seen == {"jobs": 6, "initializer": rebuild._limit_threads, "initargs": (2,)}
+
+
+@pytest.mark.parametrize(("jobs", "threads"), ((1, 12), (2, 6), (6, 2), (12, 2)))
+def test_processes_share_the_threads(jobs, threads):
+    assert rebuild.pool_options(jobs)["initargs"] == (threads,)

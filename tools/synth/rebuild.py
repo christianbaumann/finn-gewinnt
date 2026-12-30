@@ -451,6 +451,11 @@ def _limit_threads(count: int) -> None:
     cv2.setNumThreads(0)  # nur 0 wirkt unter macOS und heißt ohne eigene Fäden
 
 
+def pool_options(jobs: int) -> dict:
+    """Für `ProcessPoolExecutor`: alle `jobs` Prozesse zusammen halten sich an `THREADS`."""
+    return {"initializer": _limit_threads, "initargs": (max(MIN_THREADS, THREADS // jobs),)}
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("turns", nargs="+", type=Path, help="Ordner wie data/turns")
@@ -460,10 +465,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     for folder in args.turns:
         out = args.out / folder.name
         turns = sorted(m.parent for m in folder.glob("*/meta.json") if m.parent.suffix != ".tmp")
-        threads = max(MIN_THREADS, THREADS // args.jobs)
-        with ProcessPoolExecutor(
-            args.jobs, initializer=_limit_threads, initargs=(threads,)
-        ) as pool:
+        with ProcessPoolExecutor(args.jobs, **pool_options(args.jobs)) as pool:
             for turn, fits in zip(
                 turns, pool.map(partial(rebuild_turn, out=out), turns), strict=True
             ):

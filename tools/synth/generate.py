@@ -24,7 +24,6 @@ from dataclasses import asdict, dataclass
 from functools import partial
 from pathlib import Path
 
-import cv2
 import numpy as np
 
 from finn_gewinnt import storage
@@ -34,16 +33,13 @@ from finn_gewinnt.vision.scene import Shot
 from tools.synth.camera import camera_from
 from tools.synth.compose import render_throw
 from tools.synth.model import REFERENCE_DART, DartSpec
+from tools.synth.rebuild import pool_options
 from tools.synth.throws import CASES, RealTurns, load_real, plan_case, plan_real
 from tools.synth.variants import traits, variants
 
 SETS = ("referenz", "varianten")
 PARTS = ("schwierig", "wie-echt")
 JOBS = 6
-# Rechenfäden eines Laufs über alle Prozesse, am Rechner wird nebenher gearbeitet
-THREADS = 12
-# Mit nur einem Faden bleibt das Rendern von Mitsuba hängen
-MIN_THREADS = 2
 # Fest, damit neue Ordner unter `data` den Satz eines Startwerts nicht ändern
 EMPTY_FOLDERS = ("turns-check", "turns-check2")
 REAL_FOLDERS = ("turns", "turns-check", "turns-check2")
@@ -172,14 +168,6 @@ def write_turn(job: Job, out: Path, real: RealTurns) -> str:
     return job.name
 
 
-def _limit_threads(count: int) -> None:
-    """Sonst startet jeder Prozess so viele Fäden, wie der Rechner Kerne hat."""
-    import drjit as dr
-
-    dr.set_thread_count(count)
-    cv2.setNumThreads(0)  # nur 0 wirkt unter macOS und heißt ohne eigene Fäden
-
-
 def generate(
     name: str,
     part: str,
@@ -209,8 +197,7 @@ def generate(
     if jobs == 1:
         report(map(write, planned))
     else:
-        threads = max(MIN_THREADS, THREADS // jobs)
-        with ProcessPoolExecutor(jobs, initializer=_limit_threads, initargs=(threads,)) as pool:
+        with ProcessPoolExecutor(jobs, **pool_options(jobs)) as pool:
             report(pool.map(write, planned))
     draft.rename(out)
 

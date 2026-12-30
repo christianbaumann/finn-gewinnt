@@ -3,7 +3,6 @@ from collections import Counter
 from concurrent.futures.process import BrokenProcessPool
 from dataclasses import asdict
 
-import cv2
 import numpy as np
 import pytest
 from sequence import Clock, calibrations, throw
@@ -13,7 +12,7 @@ from finn_gewinnt.domain.board import BoardPoint, score_at
 from finn_gewinnt.domain.turn import Dart
 from finn_gewinnt.vision.calibration import Calibration
 from finn_gewinnt.vision.scene import NewDart, Scene, Shot
-from tools.synth import generate, report
+from tools.synth import generate, rebuild, report
 from tools.synth.camera import camera_from
 from tools.synth.model import REFERENCE_DART
 from tools.synth.throws import CASES, RealDart, plan_case, plan_real
@@ -345,13 +344,12 @@ def test_errors_of_the_run_are_reported_without_traceback(tmp_path, monkeypatch,
     assert str(error) in capsys.readouterr().err
 
 
-@pytest.mark.parametrize(("jobs", "threads"), ((2, 6), (6, 2), (12, 2)))
-def test_processes_share_the_threads(data, tmp_path, monkeypatch, jobs, threads):
+def test_processes_share_the_threads(data, tmp_path, monkeypatch):
     started = []
 
     class Pool:
-        def __init__(self, workers, initializer, initargs):
-            started.append((workers, initializer, initargs))
+        def __init__(self, workers, **options):
+            started.append((workers, options))
 
         def __enter__(self):
             return self
@@ -364,18 +362,6 @@ def test_processes_share_the_threads(data, tmp_path, monkeypatch, jobs, threads)
 
     monkeypatch.setattr(generate, "ProcessPoolExecutor", Pool)
 
-    generate.generate("referenz", "schwierig", 6, 1, data, tmp_path / "out", jobs)
+    generate.generate("referenz", "schwierig", 6, 1, data, tmp_path / "out", jobs=4)
 
-    assert started == [(jobs, generate._limit_threads, (threads,))]
-
-
-def test_a_worker_keeps_to_its_threads():
-    dr = pytest.importorskip("drjit", reason="Gruppe synth fehlt")
-    before = dr.thread_count(), cv2.getNumThreads()
-    try:
-        generate._limit_threads(2)
-
-        assert (dr.thread_count(), cv2.getNumThreads()) == (2, 1)
-    finally:
-        dr.set_thread_count(before[0])
-        cv2.setNumThreads(before[1])
+    assert started == [(4, rebuild.pool_options(4))]
