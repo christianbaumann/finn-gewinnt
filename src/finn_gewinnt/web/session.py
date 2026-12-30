@@ -2,7 +2,8 @@
 
 import logging
 import threading
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -26,6 +27,7 @@ from finn_gewinnt.domain.turn import (
 from finn_gewinnt.game_storage import GameStorage, Status
 from finn_gewinnt.vision.calibration import Calibration, ImageLine
 from finn_gewinnt.vision.scene import DartsPulled, NewDart, Scene, Shot, Unrecognized
+from finn_gewinnt.web.calls import GAME_ON, CallLog, announce
 
 RETRY_S = 1.0
 AXIS_COLOR = (0, 255, 0)
@@ -148,6 +150,7 @@ class LiveSession:
         # Bestätigte Aufnahmen des Spiels: Nummer der Aufnahme im Spiel und ihr Ordner
         self._game_name, self._stored_game, self._confirmed = running or ("", None, {})
         self._storage_error: str | None = None
+        self._calls = CallLog()
         self._record = _Record()
         self._images: dict[str, np.ndarray] = {}
         self._error: str | None = None
@@ -185,7 +188,7 @@ class LiveSession:
     def step(self) -> None:
         """Ein Bildsatz."""
         frames = self._source.read()
-        with self._lock:
+        with self._lock, self._announcing():
             event = self._scene.update(frames)
             self._images = {f.camera: f.image for f in frames.frames}
             self._error = None
@@ -205,7 +208,7 @@ class LiveSession:
         references: Mapping[str, np.ndarray],
     ) -> None:
         """Neue Kalibrierung: beginnt mit leerer Scheibe eine neue Aufnahme."""
-        with self._lock:
+        with self._lock, self._announcing():
             self._calibrations = dict(calibrations)
             self._scene = Scene(calibrations, references)
             self._finish_turn()
@@ -216,7 +219,7 @@ class LiveSession:
             return [(n, self._camera_ids[n], self._images.get(n)) for n in self.cameras]
 
     def next_turn(self) -> None:
-        with self._lock:
+        with self._lock, self._announcing():
             self._scene.next_turn()
             self._finish_turn(count_empty=True)
 
@@ -228,6 +231,7 @@ class LiveSession:
             self._finish_turn()
             self._confirmed.clear()
             self._game = game
+            self._calls.add(GAME_ON)
 
     def end_game(self) -> None:
         with self._lock:
@@ -261,7 +265,7 @@ class LiveSession:
 
     def add(self, turn: int, point: BoardPoint | None) -> None:
         """Treffer von Hand ergänzen, ohne Punkt ein Abpraller."""
-        with self._lock:
+        with self._lock, self._announcing():
             self._check(turn)
             if self._turn.full:
                 raise TurnFullError(f"Mehr als {MAX_DARTS} Darts gibt es nicht.")
@@ -275,13 +279,13 @@ class LiveSession:
             self._changed()
 
     def correct(self, turn: int, index: int, point: BoardPoint | None) -> None:
-        with self._lock:
+        with self._lock, self._announcing():
             self._check(turn)
             self._turn = self._turn.correct(index, Correction(point))
             self._changed()
 
     def remove(self, turn: int, index: int) -> None:
-        with self._lock:
+        with self._lock, self._announcing():
             self._check(turn)
             remaining = self._turn.remove(index)
             dart, capture = self._turn.darts[index], self._record.captures.pop(index)
@@ -305,6 +309,18 @@ class LiveSession:
                 name = f"{datetime.now():%Y%m%d-%H%M%S}-{turn:03}"
                 self._record.folder = self._turns / name
             self._save(verified=True)
+
+    @contextmanager
+    def _announcing(self) -> Iterator[None]:
+        """Sagt an, was die Änderung am laufenden Spiel bewirkt."""
+        game, darts = self._game, self._turn.darts
+        try:
+            yield
+        finally:
+            # Auch bei einem Fehler: die Änderung kann schon erfolgt sein
+            if self._game and (self._game, self._turn.darts) != (game, darts):
+                old = game.standing(darts)
+                self._calls.add(*announce(old, self._game.standing(self._turn.darts)))
 
     def _check(self, turn: int) -> None:
         if turn != self._turn.number:
@@ -374,6 +390,7 @@ class LiveSession:
                     **_game_state(self._game, self._turn.darts),
                     "undoable": bool(self._game.turns) and not self._undo_blocked(),
                 },
+                "calls": self._calls.state(),
             }
 
     def image(self, name: str) -> np.ndarray | None:

@@ -1,11 +1,13 @@
 """Bedienung der Kalibrierseite im echten Browser mit gespeicherten Bildern."""
 
 import contextlib
+import io
 import re
 import shutil
 import socket
 import threading
 import time
+import wave
 from contextlib import contextmanager
 
 import cv2
@@ -16,7 +18,8 @@ from conftest import FIXTURE
 from sequence import Clock, calibrations, throw
 
 from finn_gewinnt import storage
-from finn_gewinnt.domain.board import SECTOR_DEGREES, SECTORS, polar
+from finn_gewinnt.domain.board import SECTOR_DEGREES, SECTORS, BoardPoint, polar
+from finn_gewinnt.domain.game import Game
 from finn_gewinnt.game_storage import GameStorage
 from finn_gewinnt.vision.calibration import click_points
 from finn_gewinnt.web.app import create_app
@@ -376,6 +379,122 @@ def test_saved_players_are_offered_as_text(page, tmp_path):
         page.click("#start")
         expect(page.locator("#players .name")).to_have_text(["Anna"])
         expect(page.locator("#storage-error")).to_contain_text("games")
+        session.stop()
+
+
+def tone():
+    """Kurze stille Tondatei, der Browser erkennt das Format am Inhalt."""
+    content = io.BytesIO()
+    with wave.open(content, "wb") as file:
+        file.setnchannels(1)
+        file.setsampwidth(2)
+        file.setframerate(8000)
+        file.writeframes(bytes(800))
+    return content.getvalue()
+
+
+def serve_calls(page, missing=()):
+    """Stellt erzeugte Tondateien bereit und sammelt die abgerufenen Namen."""
+    fetched = []
+
+    def answer(route):
+        name = route.request.url.rsplit("/", 1)[1]
+        fetched.append(name.removesuffix(".mp3"))
+        if fetched[-1] in missing:
+            route.fulfill(status=404)
+        else:
+            route.fulfill(body=tone(), content_type="audio/wav")
+
+    page.route("**/ansagen/*", answer)
+    return fetched
+
+
+def enter_turn(session, *positions):
+    for position in positions:
+        session.add(session.snapshot()["turn"], BoardPoint(*position))
+    session.next_turn()
+
+
+def wait_for(page, fetched, names):
+    for _ in range(200):
+        if len(fetched) >= len(names):
+            break
+        page.wait_for_timeout(100)
+    assert fetched == names
+
+
+T20, S20 = (0, 102), (0, 135)
+
+
+def test_calls_play_one_after_another_and_not_again_after_reload(page, tmp_path):
+    ids = {name: name for name in calibrations()}
+    session = LiveSession(Board(throw(1, "before")), calibrations(), tmp_path, ids)
+    fetched = serve_calls(page, missing=("game-on",))
+    with serve(create_live_app(session)) as server_url:
+        session.start()
+        page.goto(server_url)
+        page.get_by_text("501 spielen").click()
+        page.fill("#name", "Anna")
+        page.press("#name", "Enter")
+        page.click("#start")
+        wait_for(page, fetched, ["game-on"])
+
+        enter_turn(session, T20, T20, T20)
+        enter_turn(session, T20, T20, T20)
+        expected = ["game-on", "180", "180", "du-brauchst", "141"]
+        wait_for(page, fetched, expected)
+
+        page.reload()
+        sync_api.expect(page.locator("#players li")).to_have_count(1)
+        page.wait_for_timeout(500)
+        assert fetched == expected
+
+        enter_turn(session, S20)
+        wait_for(page, fetched, [*expected, "du-brauchst", "121"])
+        sync_api.expect(page.locator("#sound")).to_be_hidden()
+        session.stop()
+
+
+# Wie ein Browser, der Ton erst nach einem Klick erlaubt
+BLOCK_SOUND = """
+window.played = [];
+window.addEventListener("click", () => (window.clicked = true), true);
+HTMLMediaElement.prototype.play = function () {
+  if (!window.clicked) return Promise.reject(new DOMException("", "NotAllowedError"));
+  window.played.push(this.src.split("/").pop());
+  setTimeout(() => this.onended?.());
+  return Promise.resolve();
+};
+"""
+
+
+def test_blocked_sound_shows_a_button(page, tmp_path):
+    ids = {name: name for name in calibrations()}
+    session = LiveSession(Board(throw(1, "before")), calibrations(), tmp_path, ids)
+    session.start_game(Game(("Anna",), 1))
+    page.add_init_script(BLOCK_SOUND)
+    with serve(create_live_app(session)) as server_url:
+        session.start()
+        expect = sync_api.expect
+        page.goto(server_url)
+        expect(page.locator("#players li")).to_have_count(1)
+        expect(page.locator("#sound")).to_be_hidden()
+
+        for position in (T20, T20, T20):
+            session.add(session.snapshot()["turn"], BoardPoint(*position))
+        expect(page.locator("#sound")).to_contain_text("sperrt den Ton")
+
+        page.get_by_role("button", name="Ton einschalten").click()
+        expect(page.locator("#sound")).to_be_hidden()
+        page.wait_for_function("window.played.includes('180.mp3')")
+
+        # Läuft der Ton nach einem anderen Klick wieder, verschwindet der Hinweis
+        page.evaluate("document.getElementById('sound').hidden = false")
+        page.click("#next")
+        expect(page.locator("#turn")).to_have_text("Aufnahme 2")
+        for position in (T20, T20, T20):
+            session.add(session.snapshot()["turn"], BoardPoint(*position))
+        expect(page.locator("#sound")).to_be_hidden()
         session.stop()
 
 
