@@ -233,11 +233,13 @@ def test_result_after_the_last_finish_offers_rematch_and_new_game(page, tmp_path
     session = LiveSession(Board(throw(1, "before")), calibrations(), tmp_path / "turns", ids)
     t20, t19, d12 = (20, 102), (19, 102), (12, 165)
 
+    # Der Zweite gewinnt, damit sich Startreihenfolge und Rangliste unterscheiden
     def play_to_the_finish():
         for _ in range(2):
-            throw_by_hand(session, t20, t20, t20)  # Anna
+            session.next_turn()  # Anna wirft 0
+            throw_by_hand(session, t20, t20, t20)  # Ben
             session.next_turn()
-            session.next_turn()  # Ben wirft 0
+        session.next_turn()
         throw_by_hand(session, t20, t19, d12)
 
     with serve(create_live_app(session)) as server_url:
@@ -254,17 +256,17 @@ def test_result_after_the_last_finish_offers_rematch_and_new_game(page, tmp_path
 
         play_to_the_finish()
         # Bis zum Ziehen ist das Finish nur eine Vorschau
-        expect(page.locator("#message")).to_have_text("Anna gewinnt")
+        expect(page.locator("#message")).to_have_text("Ben gewinnt")
         expect(page.locator("#result")).to_be_hidden()
 
         session.next_turn()
         expect(page.locator("#result")).to_be_visible()
         rows = page.locator("#statistics tbody tr")
         expect(rows.nth(0).locator("td")).to_have_text(
-            ["1", "Anna", "167,0", "167,0", "180", "0", "1", "2", "141", "100 %"]
+            ["1", "Ben", "167,0", "167,0", "180", "0", "1", "2", "141", "100 %"]
         )
         expect(rows.nth(1).locator("td")).to_have_text(
-            ["2", "Ben", "0,0", "0,0", "0", "0", "0", "0", "-", "-"]
+            ["2", "Anna", "0,0", "0,0", "0", "0", "0", "0", "-", "-"]
         )
 
         page.click("#rematch")
