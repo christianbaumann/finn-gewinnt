@@ -2,8 +2,9 @@
 
 import logging
 import threading
-from collections.abc import Mapping
-from dataclasses import dataclass, field
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
+from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
 
@@ -11,8 +12,11 @@ import cv2
 import numpy as np
 
 from finn_gewinnt import storage
-from finn_gewinnt.cameras.source import CameraError, FrameSource
+from finn_gewinnt.cameras.source import CameraError, FrameSource, RecordingError
 from finn_gewinnt.domain.board import BoardPoint
+from finn_gewinnt.domain.checkout import suggest_checkout
+from finn_gewinnt.domain.game import Game
+from finn_gewinnt.domain.statistics import statistics
 from finn_gewinnt.domain.turn import (
     MAX_DARTS,
     Correction,
@@ -20,8 +24,10 @@ from finn_gewinnt.domain.turn import (
     Turn,
     TurnFullError,
 )
+from finn_gewinnt.game_storage import GameStorage, Status
 from finn_gewinnt.vision.calibration import Calibration, ImageLine
 from finn_gewinnt.vision.scene import DartsPulled, NewDart, Scene, Shot, Unrecognized
+from finn_gewinnt.web.calls import GAME_ON, CallLog, announce
 
 RETRY_S = 1.0
 AXIS_COLOR = (0, 255, 0)
@@ -31,6 +37,18 @@ log = logging.getLogger(__name__)
 
 
 class TurnEndedError(Exception):
+    pass
+
+
+class NoGameError(Exception):
+    pass
+
+
+class UndoBlockedError(Exception):
+    pass
+
+
+class RecalledTurnError(Exception):
     pass
 
 
@@ -51,6 +69,46 @@ def _dart_state(dart: Dart) -> dict:
     }
 
 
+def _result_state(game: Game) -> dict:
+    return {
+        "ranked": len(game.players) > 1,  # allein gibt es keine Rangliste
+        "players": [asdict(player) for player in statistics(game)],
+    }
+
+
+def _game_state(game: Game, darts: tuple[Dart, ...]) -> dict:
+    """Spielstand mit der laufenden Aufnahme als Vorschau."""
+    standing = game.standing(darts)
+    way = None
+    if not (standing.over or standing.bust or standing.finish):
+        rest = next(p.rest for p in standing.players if p.name == standing.thrower)
+        way = suggest_checkout(rest, MAX_DARTS - len(darts))
+    return {
+        "leg": standing.leg,
+        "legs_to_win": game.legs_to_win,
+        "play_on": game.play_on,
+        "thrower": standing.thrower,
+        "winner": standing.winner,
+        "over": standing.over,
+        # Erst nach dem Werten, eine Vorschau lässt sich noch korrigieren
+        "result": _result_state(game) if standing.over and not standing.current else None,
+        "bust": standing.bust,
+        "finish": standing.finish,
+        "checkout": [score.label for score in way] if way else None,
+        "lead": None if standing.over else standing.lead,
+        "players": [
+            {
+                "name": player.name,
+                "rest": player.rest,
+                "legs": player.legs,
+                "average": player.average_game,
+                "last_turn": player.last_turn,
+            }
+            for player in standing.players
+        ],
+    }
+
+
 @dataclass
 class _Capture:
     shot: Shot | None = None
@@ -66,6 +124,8 @@ class _Record:
     unrecognized: Shot | None = None  # gehört zum nächsten von Hand ergänzten Treffer
     folder: Path | None = None
     verified: bool = False
+    recalled: bool = False  # aus dem Spiel zurückgeholt, die Bilder fehlen
+    untouched: bool = False  # zurückgeholt und noch unverändert
 
 
 class LiveSession:
@@ -76,6 +136,7 @@ class LiveSession:
         turns: Path,
         camera_ids: Mapping[str, str],
         references: Mapping[str, np.ndarray] | None = None,
+        store: GameStorage | None = None,  # damit läuft das gespeicherte Spiel weiter
     ):
         self._source = source
         self._calibrations = dict(calibrations)
@@ -84,6 +145,12 @@ class LiveSession:
         self._scene = Scene(calibrations, references)
         self.cameras = sorted(calibrations)
         self._turn = Turn()
+        self.store = store
+        running = store.load_running_game() if store else None
+        # Bestätigte Aufnahmen des Spiels: Nummer der Aufnahme im Spiel und ihr Ordner
+        self._game_name, self._stored_game, self._confirmed = running or ("", None, {})
+        self._storage_error: str | None = None
+        self._calls = CallLog()
         self._record = _Record()
         self._images: dict[str, np.ndarray] = {}
         self._error: str | None = None
@@ -91,10 +158,37 @@ class LiveSession:
         self._stopped = threading.Event()
         self._thread = threading.Thread(target=self._run, daemon=True)
 
+    @property
+    def _game(self) -> Game | None:
+        return self._stored_game
+
+    @_game.setter
+    def _game(self, game: Game | None) -> None:
+        """Jede Änderung am Spiel läuft hier durch und wird gespeichert."""
+        previous, self._stored_game = self._stored_game, game
+        if game:
+            if not previous and self.store:
+                self._game_name = self.store.new_game_name()
+            self._keep(game, Status.FINISHED if game.standing().over else Status.RUNNING)
+        elif previous and not previous.standing().over:
+            self._keep(previous, Status.ABORTED)
+
+    def _keep(self, game: Game, status: Status) -> None:
+        if not self.store:
+            return
+        try:
+            self.store.save_game(self._game_name, game, status, self._confirmed)
+            self._storage_error = None
+        except RecordingError as error:
+            # Weiterspielen: die nächste Änderung schreibt das ganze Spiel. Nach "Beenden"
+            # gibt es keine, dann bleibt die Datei auf "läuft" und ein Neustart setzt fort
+            log.error("%s", error)
+            self._storage_error = str(error)
+
     def step(self) -> None:
         """Ein Bildsatz."""
         frames = self._source.read()
-        with self._lock:
+        with self._lock, self._announcing():
             event = self._scene.update(frames)
             self._images = {f.camera: f.image for f in frames.frames}
             self._error = None
@@ -102,7 +196,7 @@ class LiveSession:
                 hit = event.hit
                 dart = Dart(hit.point, hit.cameras, hit.confidence) if hit else Dart()
                 self._add(dart, _Capture(event.shot, event.axes))
-                self._unverify()
+                self._changed()
             elif isinstance(event, Unrecognized):
                 self._record.unrecognized = event.shot
             elif isinstance(event, DartsPulled):
@@ -114,7 +208,7 @@ class LiveSession:
         references: Mapping[str, np.ndarray],
     ) -> None:
         """Neue Kalibrierung: beginnt mit leerer Scheibe eine neue Aufnahme."""
-        with self._lock:
+        with self._lock, self._announcing():
             self._calibrations = dict(calibrations)
             self._scene = Scene(calibrations, references)
             self._finish_turn()
@@ -125,13 +219,55 @@ class LiveSession:
             return [(n, self._camera_ids[n], self._images.get(n)) for n in self.cameras]
 
     def next_turn(self) -> None:
+        with self._lock, self._announcing():
+            self._scene.next_turn()
+            self._finish_turn(count_empty=True)
+
+    def start_game(self, game: Game) -> None:
+        """Beginnt mit leerer Aufnahme, was schon steckt, zählt nicht."""
         with self._lock:
+            self._game = None
             self._scene.next_turn()
             self._finish_turn()
+            self._confirmed.clear()
+            self._game = game
+            self._calls.clear()
+            self._calls.add(GAME_ON)
+
+    def end_game(self) -> None:
+        with self._lock:
+            self._game = None
+            self._calls.clear()
+
+    def undo(self) -> None:
+        """Holt die vorige Aufnahme mit ihren Darts zurück, unter einer neuen Nummer."""
+        with self._lock, self._announcing():
+            if not self._game:
+                raise NoGameError("Es läuft kein Spiel.")
+            if self._undo_blocked():
+                raise UndoBlockedError(
+                    "Die laufende Aufnahme enthält Darts, sie gingen verloren. "
+                    "Erst werten oder löschen."
+                )
+            # Die zurückgeholte Aufnahme fällt weg, was neu eingegeben wird, kann abweichen
+            if self._record.recalled and self._record.verified:
+                storage.revoke_turn(self._record.folder)
+            game, darts = self._game.undo()
+            folder = self._confirmed.pop(len(game.turns), None)
+            self._game = game  # speichert, daher erst nach dem Austragen
+            self._turn = Turn(self._turn.number + 1, darts)
+            self._record = _Record(
+                [_Capture() for _ in darts],
+                folder=folder,
+                verified=folder is not None,
+                # Bei einer leeren, nie bestätigten Aufnahme fehlen keine Bilder
+                recalled=bool(darts) or folder is not None,
+                untouched=True,
+            )
 
     def add(self, turn: int, point: BoardPoint | None) -> None:
         """Treffer von Hand ergänzen, ohne Punkt ein Abpraller."""
-        with self._lock:
+        with self._lock, self._announcing():
             self._check(turn)
             if self._turn.full:
                 raise TurnFullError(f"Mehr als {MAX_DARTS} Darts gibt es nicht.")
@@ -142,16 +278,16 @@ class LiveSession:
                 if capture.shot:
                     self._scene.occupy()
             self._add(Dart(correction=Correction(point), by_hand=True), capture)
-            self._unverify()
+            self._changed()
 
     def correct(self, turn: int, index: int, point: BoardPoint | None) -> None:
-        with self._lock:
+        with self._lock, self._announcing():
             self._check(turn)
             self._turn = self._turn.correct(index, Correction(point))
-            self._unverify()
+            self._changed()
 
     def remove(self, turn: int, index: int) -> None:
-        with self._lock:
+        with self._lock, self._announcing():
             self._check(turn)
             remaining = self._turn.remove(index)
             dart, capture = self._turn.darts[index], self._record.captures.pop(index)
@@ -161,16 +297,33 @@ class LiveSession:
             elif capture.shot:
                 self._record.unrecognized = capture.shot
             self._turn = remaining
-            self._unverify()
+            self._changed()
 
     def confirm(self, turn: int) -> None:
         """Speichert die Aufnahme als geprüft."""
         with self._lock:
             self._check(turn)
+            if self._record.recalled:
+                raise RecalledTurnError(
+                    "Zurückgeholte Aufnahmen lassen sich nicht bestätigen, die Bilder fehlen."
+                )
             if self._record.folder is None:
                 name = f"{datetime.now():%Y%m%d-%H%M%S}-{turn:03}"
                 self._record.folder = self._turns / name
             self._save(verified=True)
+
+    @contextmanager
+    def _announcing(self) -> Iterator[None]:
+        """Sagt an, was die Änderung am laufenden Spiel bewirkt."""
+        game, darts = self._game, self._turn.darts
+        try:
+            yield
+        finally:
+            # Auch bei einem Fehler: die Änderung kann schon erfolgt sein
+            if self._game and (self._game, self._turn.darts) != (game, darts):
+                self._calls.drop_pending()
+                old = game.standing(darts)
+                self._calls.add(*announce(old, self._game.standing(self._turn.darts)))
 
     def _check(self, turn: int) -> None:
         if turn != self._turn.number:
@@ -180,9 +333,20 @@ class LiveSession:
         self._turn = self._turn.add(dart)
         self._record.captures.append(capture)
 
-    def _unverify(self) -> None:
+    def _undo_blocked(self) -> bool:
+        """Neu eingegebene Darts gingen beim Zurückholen unbemerkt verloren."""
+        return bool(self._turn.darts) and not self._record.untouched
+
+    def _changed(self) -> None:
         """Nach einer Änderung gilt die gespeicherte Aufnahme nicht mehr als geprüft."""
-        if self._record.verified:
+        self._record.untouched = False
+        if not self._record.verified:
+            return
+        if self._record.recalled:
+            # Ohne Bilder bleibt nur der Vermerk, scheitert er, folgt er bei der nächsten Änderung
+            storage.revoke_turn(self._record.folder)
+            self._record.verified = False
+        else:
             # Auch wenn das Speichern scheitert: erneutes Bestätigen bleibt möglich
             self._record.verified = False
             self._save(verified=False)
@@ -198,8 +362,16 @@ class LiveSession:
         )
         self._record.verified = verified
 
-    def _finish_turn(self) -> None:
-        self._turn = self._turn.following()
+    def _finish_turn(self, count_empty: bool = False) -> None:
+        """Im Spiel wird die Aufnahme gewertet, eine leere nur mit `count_empty`."""
+        following = self._turn.following()
+        if self._game and (self._turn.darts or count_empty) and not self._game.standing().over:
+            if self._record.verified:
+                self._confirmed[len(self._game.turns)] = self._record.folder
+            self._game = self._game.finish_turn(self._turn.darts)
+            # Auch nach einer leeren Aufnahme: späte Klicks träfen sonst den Nächsten
+            following = Turn(self._turn.number + 1)
+        self._turn = following
         self._record = _Record()
 
     def snapshot(self) -> dict:
@@ -209,11 +381,19 @@ class LiveSession:
                 "total": self._turn.total,
                 "max_darts": MAX_DARTS,
                 "darts": [_dart_state(d) for d in self._turn.darts],
-                "confirmable": bool(self._turn.darts or self._record.removed),
+                "confirmable": not self._record.recalled
+                and bool(self._turn.darts or self._record.removed),
                 "verified": self._record.verified,
                 "phase": self._scene.phase.value,
                 "error": self._error,
                 "moved": sorted(self._scene.moved),
+                "storage_error": self._storage_error,
+                "game": self._game
+                and {
+                    **_game_state(self._game, self._turn.darts),
+                    "undoable": bool(self._game.turns) and not self._undo_blocked(),
+                },
+                **self._calls.state(),
             }
 
     def image(self, name: str) -> np.ndarray | None:

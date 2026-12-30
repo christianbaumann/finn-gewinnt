@@ -8,7 +8,7 @@
     body { font-family: system-ui, sans-serif; margin: 1rem auto; max-width: 70rem; padding: 0 1rem; }
     header { display: flex; justify-content: space-between; background: #dae8fc; padding: 1rem;
              font-size: 1.5rem; }
-    #moved p, #connection { background: #b00020; color: #fff; padding: 0.5rem 1rem; }
+    #moved p, #connection, #storage-error { background: #b00020; color: #fff; padding: 0.5rem 1rem; }
     #moved a { color: #fff; font-weight: bold; }
     main { display: flex; flex-wrap: wrap; gap: 2rem; margin: 1rem 0; }
     #board { width: 22rem; }
@@ -28,6 +28,27 @@
     tr.selected { outline: 3px solid #0050ef; outline-offset: -3px; }
     #board { cursor: crosshair; }
     button { margin: 1rem 0.5rem 0 0; padding: 0.8rem 2rem; font-size: 1.1rem; }
+    #setup, #scoreboard { margin-bottom: 1rem; }
+    #setup summary { cursor: pointer; font-size: 1.2rem; }
+    #setup button { margin: 0 0.3rem 0 0; padding: 0.4rem 1rem; }
+    #setup li { margin: 0.3rem 0; }
+    #setup li span { display: inline-block; min-width: 10rem; }
+    #setup input[type="number"] { width: 4rem; }
+    #setup-notice { color: #b00020; }
+    #sound { background: #fff2cc; padding: 0.5rem 1rem; }
+    #sound button { margin: 0 0 0 1rem; padding: 0.4rem 1rem; }
+    .bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+           gap: 1rem; font-size: 1.8rem; }
+    .bar button { margin: 0; }
+    #players { display: flex; flex-wrap: wrap; gap: 1rem; padding: 0; list-style: none; }
+    #players li { flex: 1 1 12rem; border: 4px solid #999; padding: 0.5rem 1rem; font-size: 1.5rem; }
+    #players li.thrower { border-color: #0050ef; background: #dae8fc; }
+    #players .name { font-size: 2rem; font-weight: bold; }
+    #players .rest { font-size: 6rem; font-weight: bold; line-height: 1.1; }
+    #message { font-size: 2.5rem; font-weight: bold; margin: 0.5rem 0; }
+    #result { margin-bottom: 1rem; overflow-x: auto; }
+    #statistics { font-size: 1.3rem; }
+    #statistics tbody tr { cursor: auto; }
     #cameras { display: flex; flex-wrap: wrap; gap: 1rem; }
     #cameras figure { flex: 1 1 20rem; margin: 0; }
     #cameras img { width: 100%; }
@@ -35,7 +56,53 @@
 </head>
 <body>
   <p id="connection" role="alert" hidden></p>
+  <p id="storage-error" role="alert" hidden></p>
   <div id="moved" role="alert"></div>
+  <p id="sound" role="alert" hidden>
+    Der Browser sperrt den Ton der Ansagen. <button id="unmute" type="button">Ton einschalten</button>
+  </p>
+  <details id="setup">
+    <summary>501 spielen</summary>
+    <form id="add-player">
+      <label>Spieler <input id="name" autocomplete="off"></label>
+      <button>Hinzufügen</button>
+    </form>
+    <ul id="saved" aria-label="Gespeicherte Spieler"></ul>
+    <p>Es spielen, in dieser Reihenfolge:</p>
+    <ol id="names"></ol>
+    <form id="new-game">
+      <label>Gewinn-Legs <input id="legs-to-win" type="number" min="1" step="1" value="1" required></label>
+      <label><input id="play-on" type="checkbox"> bis alle fertig sind</label>
+      <button id="start">Spiel starten</button>
+    </form>
+    <p id="setup-notice" role="alert"></p>
+  </details>
+  <section id="scoreboard" hidden>
+    <div class="bar">
+      <span id="legs"></span>
+      <span><button id="undo">Rückgängig</button> <button id="end">Beenden</button></span>
+    </div>
+    <ul id="players"></ul>
+    <p id="message" role="status"></p>
+    <div class="bar">
+      <span id="checkout"></span>
+      <span id="lead"></span>
+    </div>
+  </section>
+  <section id="result" hidden>
+    <h2>Ergebnis</h2>
+    <table id="statistics">
+      <thead>
+        <tr>
+          <th id="place">Platz</th><th>Spieler</th><th>Ø</th><th>Ø je Leg</th><th>Höchste</th>
+          <th>100+</th><th>140+</th><th>180</th><th>Höchstes Finish</th><th>Doppelquote</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <button id="rematch">Revanche</button>
+    <button id="new">Neues Spiel</button>
+  </section>
   <header>
     <span id="turn">Aufnahme</span>
     <strong id="total">Summe: 0</strong>
@@ -60,5 +127,9 @@
   </main>
   <section id="cameras"></section>
   <script src="live.js"></script>
+  <script src="game.js"></script>
+  <script src="players.js"></script>
+  <script src="result.js"></script>
+  <script src="calls.js"></script>
 </body>
 </html>

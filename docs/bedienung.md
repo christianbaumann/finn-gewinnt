@@ -12,9 +12,45 @@
 ## Spielen
 
 - `web` vorher beenden, beide brauchen die Kameras. Beim Start von `live` muss die Scheibe leer sein.
-- Korrigieren und Bestätigen gehen nur vor dem Ziehen der Darts.
+- Korrigieren und Bestätigen gehen nur vor dem Ziehen der Darts. Im 501-Spiel holt "Rückgängig" die vorige Aufnahme zurück.
 - Nach dem Ziehen beginnt die nächste Aufnahme von selbst, sonst "Nächste Aufnahme" drücken.
 - "unklar": Position nicht bestimmbar, der Dart zählt 0.
+
+### 501
+
+- "501 spielen" aufklappen, gespeicherte Spieler mit "Auswählen" aufstellen (1 bis 4) oder neue Namen eingeben ("Hinzufügen" oder Enter), mit den Pfeilen in die Startreihenfolge bringen.
+- "Abwählen" nimmt aus der Aufstellung, "Entfernen" löscht den gespeicherten Namen. Gespeicherte Spiele bleiben dabei unverändert.
+- Gewinn-Legs wählen, "Spiel starten". "bis alle fertig sind" gibt es mit 1 Leg ab 3 Spielern: Fertige werden übersprungen, bis nur noch einer übrig ist.
+- Regeln: Double Out. Unter 0, Rest 1 oder Rest 0 ohne Double ist überworfen und zählt 0. Jedes neue Leg beginnt der nächste Spieler.
+- Gewertet wird erst beim Ziehen der Darts, dann ist der Nächste dran. Bis dahin ändert eine Korrektur auch Überworfen und Finish.
+- Ohne erkannten Dart bleibt der Spieler beim Ziehen dran. "Nächste Aufnahme" wertet dann 0, nach dem Ziehen also nicht noch einmal drücken.
+- Ergänzte Darts zählen wie erkannte.
+- Anzeige: Rest, gewonnene Legs, Average des Spiels (Punkte / Darts x 3), letzte Aufnahme, Checkout-Vorschlag und Abstand des Werfers zum besten Gegner.
+- Nach dem letzten Finish und dem Ziehen erscheint das Ergebnis: Rangliste nach Legs, bei Gleichstand nach dem kleineren Rest im letzten Leg, bei "bis alle fertig sind" nach der Reihenfolge der Finishes. Allein ohne Rangliste.
+- Werte je Spieler: Average je Spiel und je Leg, höchste Aufnahme, 100+ (100 bis 139), 140+ (140 bis 179), 180, höchstes Finish (Rest vor der Aufnahme) und Doppelquote (Finishes je Dart bei Rest 50 oder geradem Rest bis 40, fehlende Darts zählen beim Rest nach der Aufnahme, ohne solchen Dart "-").
+- "Revanche" startet mit denselben Spielern und Einstellungen, "Neues Spiel" führt zum Spielstart.
+- "Rückgängig" holt die vorige Aufnahme mit ihren Darts zurück, siehe [Falsche Aufnahme](#falsche-aufnahme-nachträglich-korrigieren).
+- Ansagen: "Game On", die Punkte nach dem 3. Dart (nach einer Korrektur erneut), "0" bei Überworfen, "Game Shot" beim Finish ("Game Shot and the Match" beim letzten), 2 s nach dem Wechsel "You require" mit dem Rest, wenn er mit 3 Darts zu beenden ist. Fehlende Dateien ([Ansagen](ansagen.md)) bleiben still.
+- Nach einem Neuladen sperrt der Browser womöglich den Ton, dann "Ton einschalten" drücken. Jedes offene Fenster spricht.
+- "Beenden" bricht das Spiel ohne Rückfrage ab, es läuft auch nach einem Neustart nicht weiter.
+
+### Ablage und Fortsetzen
+
+- Spieler: `data/players.json`. Spiele: je eine Datei `data/games/<Zeit>.json` mit Einstellungen, allen Aufnahmen und dem Stand `läuft`, `fertig` oder `abgebrochen`.
+- Geschrieben wird nach jeder gewerteten Aufnahme und nach "Rückgängig". `data/` liegt in dem Ordner, aus dem `live` gestartet wird, `--data` und `--turns` ändern das nicht.
+- Beim Start setzt `live` das jüngste Spiel fort, wenn es noch läuft. Nur die Darts der offenen Aufnahme gehen verloren. Unlesbare Dateien meldet das Terminal und überspringt sie.
+- Lässt sich nicht speichern, steht das oben auf der Seite, das Spiel läuft weiter. Scheitert es bei "Beenden", setzt ein Neustart das Spiel fort: dann nochmals "Beenden".
+
+### Falsche Aufnahme nachträglich korrigieren
+
+1. Darts ziehen. Sind in der laufenden Aufnahme schon neue Darts erfasst, ist "Rückgängig" gesperrt: die Darts mit "Treffer löschen" entfernen, oder, vor dem Spielende, sie werten und zweimal "Rückgängig" drücken (dann neu eingeben).
+2. "Rückgängig": der vorige Spieler ist wieder dran, seine Darts stehen in der Liste. Erneut drücken geht weiter zurück, auch über Leg-Grenzen, nach dem Spielende und bis zum Spielbeginn.
+3. Darts ändern, löschen oder ergänzen, wie unter "Korrigieren". Danach ist "Rückgängig" bis zur Wertung gesperrt, solange Darts in der Liste stehen.
+4. "Nächste Aufnahme" drücken. Mit neu geworfenen Darts reicht auch das Ziehen.
+
+- Wer mehrere Aufnahmen zurückgeht, gibt die späteren neu ein.
+- Fiel der erste Dart heraus und das Spiel hat weitergeschaltet: "Rückgängig", die übrigen Darts werfen.
+- Zurückgeholte Aufnahmen lassen sich nicht bestätigen, die Bilder sind nicht mehr da. War die Aufnahme bestätigt, nimmt eine Änderung oder ein weiteres "Rückgängig" sie aus `evaluate`.
 
 ### Korrigieren
 

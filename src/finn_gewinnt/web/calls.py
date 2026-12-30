@@ -1,0 +1,95 @@
+"""Ansagen: welche Änderung am Spielstand was sagt. Der Browser spielt nur ab."""
+
+import uuid
+from collections import deque
+from dataclasses import dataclass
+
+from finn_gewinnt.domain.checkout import suggest_checkout
+from finn_gewinnt.domain.game import Standing
+from finn_gewinnt.domain.turn import MAX_DARTS
+
+NEED_DELAY_MS = 2000  # Pause nach dem Wechsel
+KEPT_CALLS = 10  # der Browser fragt oft genug ab, je Änderung entstehen höchstens 2
+
+
+@dataclass(frozen=True)
+class Call:
+    name: str  # wie in tools/cut_calls.py
+    delay_ms: int = 0
+    pending: bool = False  # überholt, sobald sich am Spiel wieder etwas ändert
+
+    @property
+    def file(self) -> str:
+        return f"{self.name}.mp3"
+
+
+GAME_ON = Call("game-on")
+
+
+def announce(old: Standing, new: Standing) -> tuple[Call, ...]:
+    """Ansagen für den Weg von einem Stand desselben Spiels zum nächsten."""
+    if len(new.turns) < len(old.turns):
+        return ()  # zurückgeholt
+    if len(new.turns) > len(old.turns):
+        return _need(new)
+    spoken = _turn_call(new)
+    return (spoken,) if spoken and spoken != _turn_call(old) else ()
+
+
+def _turn_call(standing: Standing) -> Call | None:
+    """Was zur laufenden Aufnahme zu sagen ist."""
+    turn = standing.current
+    if not turn:
+        return None
+    if turn.bust:
+        return Call("0")
+    if turn.finish:
+        return Call("match" if standing.over else "game-shot")
+    return Call(str(turn.points)) if len(turn.darts) == MAX_DARTS else None
+
+
+def _need(standing: Standing) -> tuple[Call, ...]:
+    """Rest des Nächsten, nur wenn er mit einer Aufnahme zu beenden ist."""
+    if standing.over:
+        return ()
+    rest = next(p.rest for p in standing.players if p.name == standing.thrower)
+    if not suggest_checkout(rest):
+        return ()
+    return (
+        Call("du-brauchst", NEED_DELAY_MS, pending=True),
+        Call(str(rest), pending=True),
+    )
+
+
+class CallLog:
+    """Die letzten Ansagen, fortlaufend nummeriert, damit keine doppelt läuft.
+
+    Der Browser spielt nur, was noch in der Liste steht.
+    """
+
+    def __init__(self) -> None:
+        self._calls: deque[tuple[int, Call]] = deque(maxlen=KEPT_CALLS)
+        self._number = 0
+        self._id = uuid.uuid4().hex  # nach einem Neustart zählt die Nummer wieder ab 1
+
+    def add(self, *calls: Call) -> None:
+        for call in calls:
+            self._number += 1
+            self._calls.append((self._number, call))
+
+    def drop_pending(self) -> None:
+        kept = [entry for entry in self._calls if not entry[1].pending]
+        self._calls = deque(kept, maxlen=KEPT_CALLS)
+
+    def clear(self) -> None:
+        self._calls.clear()
+
+    def state(self) -> dict:
+        return {
+            "calls_id": self._id,
+            "calls_last": self._number,
+            "calls": [
+                {"number": number, "file": call.file, "delay_ms": call.delay_ms}
+                for number, call in self._calls
+            ],
+        }
