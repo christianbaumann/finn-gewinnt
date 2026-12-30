@@ -32,10 +32,22 @@ LIGHT_SAMPLES = 24
 SHADOW_STRENGTH = 0.35  # Abdunkelung im Kernschatten
 # Beleuchtung der Darts
 SUN_IRRADIANCE = 2.5
-AMBIENT_RADIANCE = (1.0, 1.0, 1.15)
+AMBIENT_RADIANCE = (1.0, 1.0, 1.15)  # Mittel der Umgebung
+# Helle Stellen der Umgebung (Fenster, Lampen) spiegeln sich im Metall und in der Folie:
+# (Azimut, Höhe, Öffnung in Grad, Helligkeit gegenüber dem Grund). Höhe zur 20, Azimut 0 nach
+# vorn aus der Scheibe
+SKY_SPOTS = ((-50.0, 25.0, 14.0, 12.0), (35.0, 50.0, 20.0, 7.0), (80.0, -5.0, 10.0, 8.0))
+SKY_SIZE = (64, 128)  # Zeilen, Spalten
 
 # Kamera: Unschärfe und Rauschen wie in den Aufnahmen
 DART_BLUR_PX = 0.8
+# Die Kameras sind unterschiedlich scharf, Faktor auf DART_BLUR_PX. Gemessen an den Kantenbreiten
+# echter Darts
+CAMERA_BLUR = {"cam1": 1.05, "cam2": 0.85, "cam3": 1.35}
+# Schwarz erscheint in den Fotos aufgehellt und bläulich. Die Darts bekommen denselben Schwarzpunkt,
+# je Kanal aus diesem Perzentil des Fotos. Die Grenze greift bei Fotos ohne dunkle Stellen
+BLACK_PERCENTILE = 2
+MAX_BLACK = 60.0
 # Grauwerte je Bild und Kanal. Vorher und nachher stammen aus demselben Foto, dessen Rauschen
 # sich in der Differenz aufhebt. Bei echten Kameras streut sie mit 3,87, also 3,87 / Wurzel 2.
 NOISE_STD = 2.7
@@ -45,7 +57,7 @@ NOISE_BLUR_PX = 0.85
 
 def _box(pixels: np.ndarray, size: tuple[int, int]) -> Box | None:
     """Rechteck um die Bildpunkte mit Rand für die Unschärfe, None außerhalb des Bilds."""
-    margin = int(np.ceil(4 * DART_BLUR_PX))
+    margin = int(np.ceil(4 * DART_BLUR_PX * max(1.0, *CAMERA_BLUR.values())))
     low = np.clip(np.floor(pixels.min(axis=0)).astype(int) - margin, 0, size)
     high = np.clip(np.ceil(pixels.max(axis=0)).astype(int) + margin + 1, 0, size)
     if (high <= low).any():
@@ -133,6 +145,27 @@ def _sensor(mi, camera: Camera, box: Box) -> dict:
     }
 
 
+def _sky(mi) -> dict:
+    """Umgebungslicht mit hellen Stellen, im Mittel über die Kugel AMBIENT_RADIANCE."""
+    rows, cols = SKY_SIZE
+    # Wie Mitsubas Umgebungskarte: Zeilen von +y nach -y, Spalten um die y-Achse
+    theta = (np.arange(rows) + 0.5) / rows * np.pi
+    phi = (np.arange(cols) + 0.5) / cols * 2 * np.pi
+    theta, phi = np.meshgrid(theta, phi, indexing="ij")
+    directions = np.stack(
+        [np.sin(theta) * np.sin(phi), np.cos(theta), -np.sin(theta) * np.cos(phi)], axis=-1
+    )
+    light = np.ones((rows, cols))
+    for azimuth, elevation, width, strength in SKY_SPOTS:
+        a, e = np.radians((azimuth, elevation))
+        spot = np.array((np.cos(e) * np.sin(a), np.sin(e), np.cos(e) * np.cos(a)))
+        angle = np.degrees(np.arccos(np.clip(directions @ spot, -1, 1)))
+        light += strength * np.exp(-((angle / width) ** 2))
+    light /= np.average(light, weights=np.sin(theta))
+    radiance = (light[..., None] * AMBIENT_RADIANCE).astype(np.float32)
+    return {"type": "envmap", "bitmap": mi.Bitmap(radiance)}
+
+
 def _render(mi, camera: Camera, shapes: Mapping, box: Box) -> tuple[np.ndarray, np.ndarray]:
     """Darts im Ausschnitt: Farbe (BGR, 0 bis 255, mit Deckung vormultipliziert) und Deckung."""
     travel = np.array((*LIGHT_SLOPE, -1.0))
@@ -140,7 +173,7 @@ def _render(mi, camera: Camera, shapes: Mapping, box: Box) -> tuple[np.ndarray, 
         "type": "scene",
         "integrator": {"type": "path", "max_depth": 3, "hide_emitters": True},
         "sensor": _sensor(mi, camera, box),
-        "ambient": {"type": "constant", "radiance": {"type": "rgb", "value": AMBIENT_RADIANCE}},
+        "ambient": _sky(mi),
         "sun": {
             "type": "directional",
             "direction": (travel / np.linalg.norm(travel)).tolist(),
@@ -169,6 +202,12 @@ def _noise(shape: tuple[int, ...], rng: np.random.Generator) -> np.ndarray:
     noise = np.sqrt(NOISE_SHARED) * shared + np.sqrt(1 - NOISE_SHARED) * own
     noise = cv2.GaussianBlur(noise, (0, 0), NOISE_BLUR_PX)
     return noise * (NOISE_STD / noise.std())
+
+
+def _black_point(photo: np.ndarray) -> np.ndarray:
+    """Dunkelster Ton des Fotos je Kanal, ohne das Schwarz um den Zuschnitt."""
+    pixels = photo[photo_area(photo)].reshape(-1, 3)
+    return np.minimum(np.percentile(pixels, BLACK_PERCENTILE, axis=0), MAX_BLACK)
 
 
 def photo_area(photo: np.ndarray) -> tuple[slice, slice]:
@@ -215,8 +254,11 @@ def render_throw(
             box = _box(camera.project(points), camera.size)
             if box:
                 color, alpha = _render(mi, camera, shapes, box)
-                color = cv2.GaussianBlur(color, (0, 0), DART_BLUR_PX)
-                alpha = cv2.GaussianBlur(alpha, (0, 0), DART_BLUR_PX)[..., None]
+                black = _black_point(photo).astype(np.float32)
+                color = color * (1 - black / 255) + black * alpha
+                blur = DART_BLUR_PX * CAMERA_BLUR.get(name, 1.0)
+                color = cv2.GaussianBlur(color, (0, 0), blur)
+                alpha = cv2.GaussianBlur(alpha, (0, 0), blur)[..., None]
                 area = np.s_[box[1] : box[3], box[0] : box[2]]
                 image[area] = color + (1 - alpha) * image[area]
         image += _noise(photo.shape, np.random.default_rng([seed, zlib.crc32(name.encode())]))

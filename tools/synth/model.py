@@ -36,6 +36,8 @@ class DartSpec:
     flight_pattern: str  # aus FLIGHT_PATTERNS
     flight_color: str  # bei "colorful" ohne Wirkung
     flight_pattern_color: str  # Adern bei "marble", bei "plain" und "colorful" ohne Wirkung
+    # Zierringe im hinteren Barrel samt hellerem Abschnitt, None: Rillen auf der ganzen Länge
+    barrel_accent_color: str | None = None
 
     @property
     def length(self) -> float:
@@ -49,18 +51,19 @@ REFERENCE_DART = DartSpec(
     tip_color="#808080",
     barrel_length=47.0,
     barrel_diameter=6.8,
-    barrel_color="#585e6e",
-    barrel_ring_color="#4a422c",
-    barrel_rings=7,
+    barrel_color="#4a484e",
+    barrel_ring_color="#464c74",
+    barrel_rings=5,
     shaft_length=39.0,
     shaft_diameter=3.4,
-    shaft_color="#050506",
+    shaft_color="#120605",
     flight_length=41.0,
     flight_width=38.0,
     flight_shape="standard",
     flight_pattern="marble",
     flight_color="#08080a",
-    flight_pattern_color="#8ba39c",
+    flight_pattern_color="#c4e0e2",
+    barrel_accent_color="#c29a3e",
 )
 
 

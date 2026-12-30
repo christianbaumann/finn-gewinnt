@@ -28,6 +28,9 @@ OTHER = replace(
 )
 
 
+OTHER_PLAIN = replace(OTHER, barrel_accent_color=None)
+
+
 def vertices(spec, prefix):
     return np.concatenate([p.vertices for p in build_parts(spec) if p.name.startswith(prefix)])
 
@@ -87,15 +90,44 @@ def test_unknown_pattern_is_rejected():
         build_parts(replace(REFERENCE_DART, flight_pattern="?"))
 
 
-def test_marbled_flights_show_veins_on_dark_ground():
-    texture = next(p for p in build_parts(REFERENCE_DART) if p.name == "flight_0").texture
-    dark = (texture == texture.min(axis=(0, 1))).all(axis=-1).mean()
+def rgb(color):
+    return np.array([int(color[i : i + 2], 16) for i in (1, 3, 5)])
 
-    # Adern unterschiedlich hell, aber nie heller als ihre Farbe
-    assert len(np.unique(texture.reshape(-1, 3), axis=0)) > 10
-    pattern = np.array([int(REFERENCE_DART.flight_pattern_color[i : i + 2], 16) for i in (1, 3, 5)])
+
+def fin(spec):
+    return next(p for p in build_parts(spec) if p.name == "flight_0")
+
+
+def test_marbled_flights_show_veins_on_dark_ground():
+    texture = fin(REFERENCE_DART).texture.astype(float)
+    base, pattern = rgb(REFERENCE_DART.flight_color), rgb(REFERENCE_DART.flight_pattern_color)
+    brightness = ((texture - base) / (pattern - base)).mean(axis=-1)
+
+    # Grund glänzt stellenweise und bleibt dunkel, Adern sind unterschiedlich hell
+    assert len(np.unique(texture.reshape(-1, 3), axis=0)) > 30
     assert (texture <= pattern).all()
-    assert 0.5 < dark < 0.95
+    assert 0.5 < (brightness < 0.2).mean() < 0.85
+    assert np.ptp(brightness[brightness >= 0.2]) > 0.6
+
+
+def test_marbled_film_lets_light_through_between_the_veins():
+    part = fin(REFERENCE_DART)
+
+    assert set(np.unique(part.opacity)) == {np.float32(0.98), np.float32(1.0)}
+    assert 0.5 < (part.opacity < 1).mean() < 0.85
+    assert fin(OTHER).opacity is None
+
+
+def test_barrel_accent_ring_and_lighter_sleeve():
+    parts = {p.name: p for p in build_parts(REFERENCE_DART)}
+    accent, ring = REFERENCE_DART.barrel_accent_color, REFERENCE_DART.barrel_ring_color
+    grooves = [p for p in parts.values() if p.color == ring]
+
+    assert parts["barrel_ring"].color == parts["barrel_line"].color == accent
+    # Ringe hinter den Rillen, der Abschnitt dazwischen heller als der Barrel
+    assert parts["barrel_ring"].vertices[:, 2].min() > max(g.vertices[:, 2].max() for g in grooves)
+    assert (rgb(parts["barrel_sleeve"].color) > rgb(REFERENCE_DART.barrel_color) + 30).all()
+    assert not {"barrel_ring", "barrel_sleeve"} & {p.name for p in build_parts(OTHER_PLAIN)}
 
 
 def test_spec_survives_json():

@@ -168,6 +168,60 @@ def test_edges_of_the_dart_are_blurred(mi, monkeypatch):
     assert blurred < 0.8 * steepest()
 
 
+def plain_photo(black):
+    photo = np.full((720, 1280, 3), 200, np.uint8)
+    # Ein dunkler Streifen weit weg vom Dart gibt den Schwarzpunkt vor
+    photo[:60] = black
+    return photo
+
+
+def test_black_of_the_dart_is_the_black_of_the_photo(mi, monkeypatch):
+    monkeypatch.setattr(compose, "NOISE_STD", 0.0)
+    monkeypatch.setattr(compose, "SHADOW_STRENGTH", 0.0)
+
+    def darkest(black):
+        photos = dict.fromkeys(CALIBRATIONS, plain_photo(black))
+        image = render_throw(photos, CALIBRATIONS, [dart(50, 10)], seed=1)["cam1"]
+        return image[100:].reshape(-1, 3).astype(int)
+
+    # Reines Schwarz zählte als Rand des Zuschnitts
+    neutral, violet = darkest((1, 1, 1)), darkest((50, 20, 30))
+    shaft = neutral.sum(axis=1) < 100  # Deckende dunkle Teile
+
+    assert shaft.sum() > 30
+    lift = (violet - neutral)[shaft].mean(axis=0)
+    assert lift == pytest.approx((48, 18, 28), abs=4)
+
+
+def test_each_camera_has_its_own_blur(mi, monkeypatch):
+    monkeypatch.setattr(compose, "NOISE_STD", 0.0)
+    monkeypatch.setattr(compose, "SHADOW_STRENGTH", 0.0)
+    photos = dict.fromkeys(CALIBRATIONS, plain_photo((0, 0, 0)))
+
+    def steepness(factor):
+        monkeypatch.setattr(compose, "CAMERA_BLUR", {"cam2": factor})
+        images = render_throw(photos, CALIBRATIONS, [dart(50, 10)], seed=1)
+        return {
+            n: np.percentile(np.abs(np.diff(i[100:, :, 1].astype(int), axis=1)), 99.99)
+            for n, i in images.items()
+        }
+
+    sharp, soft = steepness(1.0), steepness(3.0)
+
+    assert soft["cam2"] < 0.8 * sharp["cam2"]
+    assert soft["cam1"] == sharp["cam1"]
+
+
+def test_bright_spots_keep_the_mean_of_the_ambient_light(mi):
+    sky = np.array(compose._sky(mi)["bitmap"])
+    weight = np.sin((np.arange(len(sky)) + 0.5) / len(sky) * np.pi)
+
+    mean = np.average(sky.mean(axis=1), axis=0, weights=weight)
+
+    assert mean == pytest.approx(compose.AMBIENT_RADIANCE, rel=0.01)
+    assert sky.max() > 4 * mean.max()
+
+
 @pytest.mark.parametrize("name", CALIBRATIONS)
 def test_rendered_points_of_the_board_land_where_the_calibration_says(mi, name):
     camera, calibration = camera_from(CALIBRATIONS[name]), CALIBRATIONS[name]
@@ -208,11 +262,18 @@ def test_nearer_dart_hides_the_farther_one(mi):
     assert (both[overlap][:, 1] > both[overlap][:, 2]).mean() > 0.95
 
 
+# Bei D14 sieht cam1 nur einen Stummel des dunklen Barrels am Zuschnitt, das ergibt keine Achse
 @pytest.mark.parametrize(
-    "radius, degrees, field",
-    [(103, 0, "T20"), (60, 90, "6"), (134, 200, "19"), (165, 288, "D14"), (12, 45, "25")],
+    "radius, degrees, field, cameras",
+    [
+        (103, 0, "T20", 3),
+        (60, 90, "6", 3),
+        (134, 200, "19", 3),
+        (165, 288, "D14", 2),
+        (12, 45, "25", 3),
+    ],
 )
-def test_single_dart_is_recognized_in_its_field(mi, radius, degrees, field):
+def test_single_dart_is_recognized_in_its_field(mi, radius, degrees, field, cameras):
     target = dart(radius, degrees)
     before = render_throw(EMPTY, CALIBRATIONS, [], seed=1)
     after = render_throw(EMPTY, CALIBRATIONS, [target], seed=2)
@@ -221,7 +282,7 @@ def test_single_dart_is_recognized_in_its_field(mi, radius, degrees, field):
 
     assert score_at(target[1].point).label == field
     assert score_at(found.hit.point).label == field
-    assert found.hit.cameras == len(CALIBRATIONS)
+    assert found.hit.cameras >= cameras
     offset = np.subtract(
         (found.hit.point.x, found.hit.point.y), (target[1].point.x, target[1].point.y)
     )
