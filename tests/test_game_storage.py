@@ -231,6 +231,19 @@ def test_finished_game_is_kept_but_not_continued(store, tmp_path):
     assert client_for(store, tmp_path).get("/api/state").json()["game"] is None
 
 
+def test_undo_is_saved_and_reopens_a_finished_game(store, tmp_path):
+    client = client_for(store, tmp_path)
+    start(client, "Anna", legs=1)
+    for positions in ((T20,) * 3, (T20,) * 3, (T20, T19, D12)):
+        take(client, *positions)
+
+    client.post("/api/game/undo", json={})
+
+    assert statuses(store) == ["läuft"]
+    state = client_for(store, tmp_path).get("/api/state").json()
+    assert (state["game"]["players"][0]["rest"], state["darts"]) == (141, [])
+
+
 def test_ended_and_replaced_games_are_marked_as_aborted(store, tmp_path):
     client = client_for(store, tmp_path)
     start(client, "Anna")

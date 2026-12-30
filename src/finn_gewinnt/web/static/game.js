@@ -68,6 +68,7 @@ function showGame(game) {
   $("setup").hidden = Boolean(game);
   $("scoreboard").hidden = !game;
   if (!game) return;
+  $("undo").disabled = !game.undoable;
   $("legs").textContent = `Leg ${game.leg}, Gewinn-Legs ${game.legs_to_win}`;
   $("players").replaceChildren(...game.players.map((player) => card(player, game.thrower)));
   $("message").textContent = message(game);
@@ -99,5 +100,9 @@ $("new-game").addEventListener("submit", (event) => {
   event.preventDefault();
   const legs = Number($("legs-to-win").value);
   changeGame({ players: names, legs_to_win: legs, play_on: $("play-on").checked });
+});
+// Ein Doppelklick ginge zwei Aufnahmen zurück und verwürfe die erste
+$("undo").addEventListener("click", (event) => {
+  if (event.detail <= 1) change("/api/game/undo", {});
 });
 $("end").addEventListener("click", () => changeGame(null, "DELETE"));

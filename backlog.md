@@ -26,7 +26,7 @@ Soll: Die Aufnahme läuft weiter.
 
 ## Beendete Aufnahme korrigieren
 
-Ist: Mit dem Ziehen der Darts ist die Aufnahme weg. Korrigieren und Bestätigen gehen nur davor.
+Ist: Mit dem Ziehen der Darts ist die Aufnahme weg. Korrigieren und Bestätigen gehen nur davor. Nur im 501-Spiel holt "Rückgängig" sie zum Korrigieren zurück, ohne Bestätigen.
 
 Soll: Die vorige Aufnahme bleibt bis zum nächsten Treffer änderbar.
 

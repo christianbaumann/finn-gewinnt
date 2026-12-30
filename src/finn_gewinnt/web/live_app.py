@@ -13,11 +13,20 @@ from finn_gewinnt.domain.game import Game, GameError
 from finn_gewinnt.domain.turn import TurnFullError, UnknownDartError
 from finn_gewinnt.game_storage import GameStorage
 from finn_gewinnt.web.app import ALLOWED_HOSTS, STATIC_DIR, jpeg, start_page
-from finn_gewinnt.web.session import LiveSession, TurnEndedError
+from finn_gewinnt.web.session import (
+    LiveSession,
+    NoGameError,
+    RecalledTurnError,
+    TurnEndedError,
+    UndoBlockedError,
+)
 
 ERROR_STATUS = {
     TurnEndedError: 409,
     TurnFullError: 409,
+    NoGameError: 409,
+    UndoBlockedError: 409,
+    RecalledTurnError: 409,
     UnknownDartError: 404,
     RecordingError: 500,
 }
@@ -135,6 +144,11 @@ def create_live_app(session: LiveSession, calibration_app: FastAPI | None = None
     @app.post("/api/game")
     def start_game(body: GameBody) -> dict:
         session.start_game(Game(body.players, body.legs_to_win, body.play_on))
+        return session.snapshot()
+
+    @app.post("/api/game/undo")
+    def undo_turn(body: dict) -> dict:
+        session.undo()
         return session.snapshot()
 
     @app.delete("/api/game")

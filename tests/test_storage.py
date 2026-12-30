@@ -98,3 +98,21 @@ def test_older_turn_uses_image_before_first_dart_as_empty_board(
     (folder / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
 
     assert [dart.empty for dart in storage.load_turn(folder)[1]] == ["dart1-before"] * 2
+
+
+def test_revoked_turn_keeps_its_images_and_results(tmp_path, images, only_d15, calibrations):
+    ids = {name: name for name in images}
+    folder = tmp_path / "turn"
+    shot = Shot(images, only_d15, images, ("cam1",))
+    storage.save_turn(folder, [(Dart(), shot, False)], ids, calibrations, True)
+    meta = json.loads((folder / "meta.json").read_text(encoding="utf-8"))
+    written = {path: path.stat().st_mtime_ns for path in folder.glob("*.png")}
+
+    storage.revoke_turn(folder)
+
+    assert json.loads((folder / "meta.json").read_text(encoding="utf-8")) == meta | {
+        "verified": False
+    }
+    assert {path: path.stat().st_mtime_ns for path in folder.glob("*.png")} == written
+    with pytest.raises(RecordingError):
+        storage.revoke_turn(tmp_path / "fehlt")

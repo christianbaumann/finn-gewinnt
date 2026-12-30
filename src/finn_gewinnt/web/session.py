@@ -38,6 +38,18 @@ class TurnEndedError(Exception):
     pass
 
 
+class NoGameError(Exception):
+    pass
+
+
+class UndoBlockedError(Exception):
+    pass
+
+
+class RecalledTurnError(Exception):
+    pass
+
+
 def _label(dart: Dart) -> str:
     if dart.by_hand:
         return "von Hand"
@@ -110,6 +122,8 @@ class _Record:
     unrecognized: Shot | None = None  # gehört zum nächsten von Hand ergänzten Treffer
     folder: Path | None = None
     verified: bool = False
+    recalled: bool = False  # aus dem Spiel zurückgeholt, die Bilder fehlen
+    untouched: bool = False  # zurückgeholt und noch unverändert
 
 
 class LiveSession:
@@ -133,6 +147,8 @@ class LiveSession:
         running = store.load_running_game() if store else None
         self._game_name, self._stored_game = running or ("", None)
         self._storage_error: str | None = None
+        # Bestätigte Aufnahmen des Spiels: Nummer der Aufnahme im Spiel und ihr Ordner
+        self._confirmed: dict[int, Path] = {}
         self._record = _Record()
         self._images: dict[str, np.ndarray] = {}
         self._error: str | None = None
@@ -178,7 +194,7 @@ class LiveSession:
                 hit = event.hit
                 dart = Dart(hit.point, hit.cameras, hit.confidence) if hit else Dart()
                 self._add(dart, _Capture(event.shot, event.axes))
-                self._unverify()
+                self._changed()
             elif isinstance(event, Unrecognized):
                 self._record.unrecognized = event.shot
             elif isinstance(event, DartsPulled):
@@ -212,10 +228,32 @@ class LiveSession:
             self._scene.next_turn()
             self._finish_turn()
             self._game = game
+            self._confirmed.clear()
 
     def end_game(self) -> None:
         with self._lock:
             self._game = None
+
+    def undo(self) -> None:
+        """Holt die vorige Aufnahme mit ihren Darts zurück, unter einer neuen Nummer."""
+        with self._lock:
+            if not self._game:
+                raise NoGameError("Es läuft kein Spiel.")
+            if self._undo_blocked():
+                raise UndoBlockedError(
+                    "Die laufende Aufnahme enthält Darts, sie gingen verloren. "
+                    "Erst werten oder löschen."
+                )
+            self._game, darts = self._game.undo()
+            folder = self._confirmed.pop(len(self._game.turns), None)
+            self._turn = Turn(self._turn.number + 1, darts)
+            self._record = _Record(
+                [_Capture() for _ in darts],
+                folder=folder,
+                verified=folder is not None,
+                recalled=True,
+                untouched=True,
+            )
 
     def add(self, turn: int, point: BoardPoint | None) -> None:
         """Treffer von Hand ergänzen, ohne Punkt ein Abpraller."""
@@ -230,13 +268,13 @@ class LiveSession:
                 if capture.shot:
                     self._scene.occupy()
             self._add(Dart(correction=Correction(point), by_hand=True), capture)
-            self._unverify()
+            self._changed()
 
     def correct(self, turn: int, index: int, point: BoardPoint | None) -> None:
         with self._lock:
             self._check(turn)
             self._turn = self._turn.correct(index, Correction(point))
-            self._unverify()
+            self._changed()
 
     def remove(self, turn: int, index: int) -> None:
         with self._lock:
@@ -249,12 +287,16 @@ class LiveSession:
             elif capture.shot:
                 self._record.unrecognized = capture.shot
             self._turn = remaining
-            self._unverify()
+            self._changed()
 
     def confirm(self, turn: int) -> None:
         """Speichert die Aufnahme als geprüft."""
         with self._lock:
             self._check(turn)
+            if self._record.recalled:
+                raise RecalledTurnError(
+                    "Zurückgeholte Aufnahmen lassen sich nicht bestätigen, die Bilder fehlen."
+                )
             if self._record.folder is None:
                 name = f"{datetime.now():%Y%m%d-%H%M%S}-{turn:03}"
                 self._record.folder = self._turns / name
@@ -268,9 +310,20 @@ class LiveSession:
         self._turn = self._turn.add(dart)
         self._record.captures.append(capture)
 
-    def _unverify(self) -> None:
+    def _undo_blocked(self) -> bool:
+        """Neu eingegebene Darts gingen beim Zurückholen unbemerkt verloren."""
+        return bool(self._turn.darts) and not self._record.untouched
+
+    def _changed(self) -> None:
         """Nach einer Änderung gilt die gespeicherte Aufnahme nicht mehr als geprüft."""
-        if self._record.verified:
+        self._record.untouched = False
+        if not self._record.verified:
+            return
+        if self._record.recalled:
+            # Ohne Bilder bleibt nur der Vermerk, scheitert er, folgt er bei der nächsten Änderung
+            storage.revoke_turn(self._record.folder)
+            self._record.verified = False
+        else:
             # Auch wenn das Speichern scheitert: erneutes Bestätigen bleibt möglich
             self._record.verified = False
             self._save(verified=False)
@@ -290,6 +343,8 @@ class LiveSession:
         """Im Spiel wird die Aufnahme gewertet, eine leere nur mit `count_empty`."""
         following = self._turn.following()
         if self._game and (self._turn.darts or count_empty) and not self._game.standing().over:
+            if self._record.verified:
+                self._confirmed[len(self._game.turns)] = self._record.folder
             self._game = self._game.finish_turn(self._turn.darts)
             # Auch nach einer leeren Aufnahme: späte Klicks träfen sonst den Nächsten
             following = Turn(self._turn.number + 1)
@@ -303,13 +358,18 @@ class LiveSession:
                 "total": self._turn.total,
                 "max_darts": MAX_DARTS,
                 "darts": [_dart_state(d) for d in self._turn.darts],
-                "confirmable": bool(self._turn.darts or self._record.removed),
+                "confirmable": not self._record.recalled
+                and bool(self._turn.darts or self._record.removed),
                 "verified": self._record.verified,
                 "phase": self._scene.phase.value,
                 "error": self._error,
                 "moved": sorted(self._scene.moved),
                 "storage_error": self._storage_error,
-                "game": _game_state(self._game, self._turn.darts) if self._game else None,
+                "game": self._game
+                and {
+                    **_game_state(self._game, self._turn.darts),
+                    "undoable": bool(self._game.turns) and not self._undo_blocked(),
+                },
             }
 
     def image(self, name: str) -> np.ndarray | None:
