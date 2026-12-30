@@ -29,6 +29,8 @@ MIN_BOUNDARY_MM = 2.0
 SURE_CAMERAS = 3
 # Schaut eine Kamera näher an der Dartachse auf den Dart, ist ihre Linie ungenau
 MAX_LENGTHWISE_DEGREES = 20.0
+# Liegen die Spitzenenden des Paars im Mittel weiter von seinem Schnittpunkt, zählt es nicht
+MAX_PAIR_TIP_DISTANCE_MM = 30.0
 
 
 @dataclass(frozen=True)
@@ -149,7 +151,7 @@ def _without_lengthwise(
         best = _best(pair, MIN_LINES)
         if (
             best is None
-            or best.tip_distance > MAX_TIP_GAP_MM
+            or best.tip_distance > MAX_PAIR_TIP_DISTANCE_MM
             or lines[other].distance(best.point) <= CONSISTENT_DISTANCE_MM
         ):
             continue

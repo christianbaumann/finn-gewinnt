@@ -121,6 +121,21 @@ def test_camera_position_is_recovered(focal, position, scale):
     np.testing.assert_allclose(calibration.camera_position(), position, atol=1e-6)
 
 
+def test_camera_position_keeps_distance_with_imperfect_homography():
+    """Hauptpunkt neben der Bildmitte: die Achsen der Scheibe stehen nicht mehr genau senkrecht."""
+    homography, _ = _synthetic_camera(700, (0, -350, 300))
+    shifted = np.array([[1, 0, -60], [0, 1, 0], [0, 0, 1]]) @ homography
+    calibration = Calibration(shifted, IMAGE_SIZE)
+    width, height = IMAGE_SIZE
+    focal = calibration._camera()[0]
+    intrinsic = np.array([[focal, 0, width / 2], [0, focal, height / 2], [0, 0, 1]])
+    pose = np.linalg.solve(intrinsic, shifted)
+    distance = np.linalg.norm(pose[:, 2]) / np.linalg.norm(pose[:, :2], axis=0).mean()
+
+    # Eine Drehung ändert den Abstand zur Scheibenmitte nicht
+    np.testing.assert_allclose(np.linalg.norm(calibration.camera_position()), distance)
+
+
 @pytest.mark.parametrize(
     "homography",
     [
