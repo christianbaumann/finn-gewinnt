@@ -325,6 +325,12 @@ Startwerte, werden an den Testwürfen angepasst:
 - **Reason:** Beim Blick längs auf den Dart ist seine Richtung im Bild ungenau, die Linie liegt oft viele mm daneben.
 - **Trade-offs:** Ab 25 Grad werden Würfe falsch. Mit drei Kameras hilft es nur, wenn die anderen beiden gut sehen.
 
+### Zweite Suche bei fehlenden Achsen
+
+- **Decision:** Kameras ohne Achse werden einmal mit Schwelle 20 statt 28 wiederholt. Ein so gefundener Treffer ist höchstens "knapp", ohne Treffer bleibt das erste Ergebnis.
+- **Reason:** Bei wenig Kontrast zerfällt die Änderung, und die Kamera liefert keine Achse.
+- **Trade-offs:** Blasse Bewegung neben der Scheibe erzeugt leichter Linien. Verworfen: die Schwelle immer senken und kleinere Flecken zulassen (echte Würfe werden falsch).
+
 ### Schaft statt Flights
 
 - **Decision:** Fehlt ein länglicher Kern, geben die Schaftstücke vor den Flights die Richtung vor. Stützen wenige Stellen die Linie, zählt die Gerade durch die meisten. Liegen breite Flächen vorn, wird ohne sie neu angepasst.
