@@ -6,7 +6,12 @@ from sequence import throw
 
 from finn_gewinnt.domain import board
 from finn_gewinnt.domain.board import score_at
-from finn_gewinnt.vision.dart_axis import disc_mask, find_dart_axis
+from finn_gewinnt.vision.dart_axis import (
+    _consensus,
+    _shaft_points,
+    disc_mask,
+    find_dart_axis,
+)
 from finn_gewinnt.vision.locate import Confidence, locate
 
 
@@ -180,3 +185,34 @@ def test_shaft_pieces_beyond_flights_give_the_axis(degrees, name):
     # So weit neben der erwarteten Richtung wird nicht mehr gesucht
     found = axis is not None and np.linalg.norm(np.array(axis[1]) - end) < 10
     assert found == (abs(degrees) < 40)
+
+
+def _two_rows(first: int, second: int, x: float, y: float, degrees: float) -> np.ndarray:
+    """Mitten von Scheibchen auf zwei Geraden, die zweite beginnt bei (x, y)."""
+    steps = 4.0 * np.arange(second)[:, None]
+    return np.vstack(
+        [
+            np.c_[4.0 * np.arange(first), np.zeros(first)],
+            (x, y) + steps * _rotated(np.array([1.0, 0.0]), degrees),
+        ]
+    )
+
+
+def test_weakly_supported_line_gives_way_to_the_longest_one():
+    """Die Anpassung an alle bleibt an 13 Scheibchen hängen, auf einer Geraden liegen 16."""
+    assert len(_shaft_points(_two_rows(8, 16, 40, 20, 10))) == 16
+
+
+def test_line_with_enough_support_is_kept():
+    """Auch wenn auf einer anderen Geraden mehr Scheibchen lägen."""
+    centers = _two_rows(8, 13, 40, 20, 20)
+
+    assert len(_consensus(centers)) == 16
+    assert len(_shaft_points(centers)) == 14
+
+
+@pytest.mark.parametrize("beside, count", [(2.3, 11), (2.7, 10)])
+def test_only_slices_close_to_the_line_support_it(beside, count):
+    centers = np.vstack([np.c_[10.0 * np.arange(10), np.zeros(10)], (45, beside)])
+
+    assert len(_consensus(centers)) == count

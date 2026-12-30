@@ -40,6 +40,9 @@ SLICE_PX = 4
 MAX_SHAFT_WIDTH_PX = 30
 MIN_SHAFT_SLICES = 5
 OUTLIER_PX = 3.0
+# Stützt sich die Anpassung auf weniger Scheibchen, zählt die Linie durch die meisten
+MIN_SUPPORT_SLICES = 14
+CONSENSUS_PX = 2.5
 # Flecken ohne länglichen Kern: Stücke des Schafts so weit neben der erwarteten Richtung suchen
 MAX_SHAFT_SEARCH_DEGREES = 40
 SEARCH_STEP_DEGREES = 2
@@ -230,6 +233,44 @@ def _slices(pixels: np.ndarray, center: np.ndarray, direction: np.ndarray):
     return np.array(positions), np.array(centers), np.array(widths)
 
 
+def _refined(centers: np.ndarray, used: np.ndarray) -> np.ndarray:
+    """Passt die Linie an `used` an und nimmt dazu, was nah an ihr liegt."""
+    for _ in range(3):
+        center, direction = _principal_axis(used)
+        kept = centers[np.abs(_across(centers, center, direction)) <= OUTLIER_PX]
+        if len(kept) < MIN_SHAFT_SLICES:
+            break
+        used = kept
+    return used
+
+
+def _consensus(centers: np.ndarray) -> np.ndarray:
+    """Größte Gruppe von Scheibchen auf einer Geraden durch zwei von ihnen."""
+    first, second = np.triu_indices(len(centers), 1)
+    way = centers[second] - centers[first]
+    length = np.linalg.norm(way, axis=1)
+    # Zu nah beieinander: die Richtung wäre Zufall
+    apart = length >= MIN_LENGTH_PX / 2
+    if not apart.any():
+        return centers
+    first, way, length = first[apart], way[apart], length[apart]
+    normals = np.c_[-way[:, 1], way[:, 0]] / length[:, None]
+    offsets = (centers[first] * normals).sum(axis=1)
+    near = np.abs(centers @ normals.T - offsets) <= CONSENSUS_PX
+    best = centers[near[:, near.sum(axis=0).argmax()]]
+    return best if len(best) >= MIN_SHAFT_SLICES else centers
+
+
+def _shaft_points(centers: np.ndarray) -> np.ndarray:
+    """Mitten der schmalen Scheibchen, die auf dem Schaft liegen."""
+    used = _refined(centers, centers)
+    if len(used) < MIN_SUPPORT_SLICES:
+        other = _refined(centers, _consensus(centers))
+        if len(other) > len(used):
+            return other
+    return used
+
+
 def find_dart_axis(
     before: np.ndarray,
     after: np.ndarray,
@@ -259,16 +300,9 @@ def find_dart_axis(
     positions, centers, widths = _slices(pixels, center, direction)
     if np.ptp(positions) < MIN_LENGTH_PX:
         return None
-    narrow = widths <= MAX_SHAFT_WIDTH_PX
-    if narrow.sum() >= MIN_SHAFT_SLICES:
-        used = centers[narrow]
-        for _ in range(3):
-            center, fitted = _principal_axis(used)
-            kept = centers[narrow][np.abs(_across(centers[narrow], center, fitted)) <= OUTLIER_PX]
-            if len(kept) < MIN_SHAFT_SLICES:
-                break
-            used = kept
-        center, direction = _principal_axis(used)
+    narrow = centers[widths <= MAX_SHAFT_WIDTH_PX]
+    if len(narrow) >= MIN_SHAFT_SLICES:
+        center, direction = _principal_axis(_shaft_points(narrow))
     direction = _toward_tip(center, direction, calibration)
     if direction is None:
         return None
