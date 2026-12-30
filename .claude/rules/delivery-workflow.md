@@ -10,10 +10,15 @@
 
 ## Gates
 
-Es gibt keine CI, alles läuft lokal.
+Am Mac läuft, was er prüfen kann. GitHub Actions (`.github/workflows/windows.yml`) führt die ganze Suite samt Browsertest unter Windows aus: bei Push auf Feature-Branches (`20*`), in PRs nach `main` und von Hand.
 
-- Je Task, im Task-Worktree: `uv run pytest`, `uv run ruff check`, `uv run ruff format --check`, dazu Prüfung durch einen zweiten Agenten
-- Vor dem PR dasselbe im Feature-Worktree, Ergebnis in die PR-Beschreibung
+- Immer nur die Tests laufen lassen, die für die Änderung relevant sind (Testdateien der geänderten Module und ihrer Aufrufer), z. B. `uv run pytest tests/test_game.py`
+- Je Task, im Task-Worktree: relevante Tests, `uv run ruff check`, `uv run ruff format --check`, dazu Prüfung durch einen zweiten Agenten
+- Vor dem PR dasselbe im Feature-Worktree für alles, was der Branch berührt, Ergebnis in die PR-Beschreibung
+- Den Feature-Branch nach jedem Task-Merge pushen
+- Vor dem Merge nach `main` muss der Windows-Lauf grün sein, mit `gh run list` prüfen
+- Windows-Rechner des Nutzers bei Bedarf (`uv run pytest`), etwa wenn ein Fehler nur dort auftritt
+- Nach Änderungen an `cameras/` oder einem OpenCV-Update Handtest am Windows-Rechner mit Kameras: `cameras`, `measure`, kurz `live`
 - `data/` liegt nicht in Git: im Worktree den Pfad zum Haupt-Checkout übergeben
 
 ## Merge

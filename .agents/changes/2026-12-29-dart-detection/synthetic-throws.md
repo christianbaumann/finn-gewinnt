@@ -111,11 +111,11 @@ Kein Dart steckt näher als 0,5 mm an der Drahtmitte, dort ist das Soll beliebig
 
 ### Ziele je Problemfall
 
-Vom Nutzer am 2026-12-30 festgelegt, vor dem Neuerzeugen der Sätze. Beide Sätze zusammen, nur die Darts, die den Fall ausmachen. Quoten und Ursachen: [docs/genauigkeit.md](../../../docs/genauigkeit.md).
+Vom Nutzer am 2026-12-30 festgelegt. Beide Sätze zusammen, nur die Darts, die den Fall ausmachen. Quoten und Ursachen: [docs/genauigkeit.md](../../../docs/genauigkeit.md).
 
 | Fall | Start | Ziel |
 |---|---|---|
-| eng | 69/80 | offen: 71/80 galt bei Start 64/80 |
+| eng | 69/80 | 75/80 |
 | verdeckt | 34/40 | 35/40 |
 | Rand | 111/120 | 117/120 |
 | Draht | 114/120 | nicht sinken |
@@ -123,6 +123,9 @@ Vom Nutzer am 2026-12-30 festgelegt, vor dem Neuerzeugen der Sätze. Beide Sätz
 | angestoßen | 30/40 | 34/40 |
 | wie echt, je Satz | Referenz 116/120, Varianten 109/120 | mindestens 114/120 |
 | falsch, aber "sicher" | 4 | 0 |
+
+- Die Ziele gelten für die Sätze mit Startwert 1. Der Kontrollsatz darf je Fall nicht unter seinen eigenen Startwert fallen und nicht mehr falsche "sichere" haben (Start: 9), sonst vor dem PR beim Nutzer nachfragen.
+- Fehlen Ziele, wird weiter nachgebessert, bis alle erreicht sind. Die Bedingungen für echte Würfe gelten dabei unverändert. Risiko: Die Erkennung passt sich stärker an die bekannten Würfe an, das zeigen erst Kontrollsatz und Gegenprobe.
 
 ## Echte Würfe nachbauen
 

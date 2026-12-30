@@ -1,8 +1,8 @@
 # Übergabe
 
-Stand 2026-12-30. Phase: implement, Umfang Tasks 14 bis 21 plus 22 bis 26. Gemergt: 14 bis 20, 22 bis 24. Offen: Ziel für "eng" (Task 20), Tasks 25 und 26, dann 21.
+Stand 2026-12-30. Phase: implement, Umfang Tasks 14 bis 21 plus 22 bis 26. Gemergt: 14 bis 20, 22 bis 24. Offen: Tasks 25 und 26, dann 21.
 
-Ziele: `synthetic-throws.md#ziele-je-problemfall`. Beim Nutzer angefragt: 75/80 oder 71/80 für "eng".
+Ziele: `synthetic-throws.md#ziele-je-problemfall`.
 
 ## Pausierte Tasks
 
@@ -13,7 +13,8 @@ Released. Resume these first. To take one, delete its row, commit, push.
 
 ## Antworten des Nutzers (2026-12-30, "alle a")
 
-- Task 21 der Reihe nach, je Ursache eine eigene geprüfte Teilaufgabe: schiefe Achsen (`locate`), Flights statt Schaft samt Verdeckung, angestoßene Darts, Rand. Zerfallende Änderungen nur, wenn Ziele sonst verfehlt werden.
+- Task 21 der Reihe nach, je Ursache eine eigene geprüfte Teilaufgabe: schiefe Achsen (`locate`), Flights statt Schaft samt Verdeckung, angestoßene Darts, Rand. Fehlen danach Ziele, weiter nachbessern, bis alle erreicht sind, zuerst zerfallende Änderungen.
+- "sicher" bleibt bei 2 mm plus Linienabstand.
 
 Ferner:
 
@@ -23,9 +24,8 @@ Ferner:
 
 ## Nächste Schritte
 
-1. Ziel für "eng" ins Design, Task 20 auf `done`.
-2. Tasks 25 und 26 nacheinander (alle ändern die Achsensuche oder den Schnitt), danach Task 21 als Abnahme.
-3. Ordner abschließen nach `.claude/rules/delivery-workflow.md`: README und CLAUDE.md prüfen, PR nach `main`. Den mergt der Nutzer.
+1. Tasks 25 und 26 nacheinander (alle ändern die Achsensuche oder den Schnitt), danach Task 21 als Abnahme. Fehlen Ziele, weiter nachbessern (Task 21).
+2. Ordner abschließen nach `.claude/rules/delivery-workflow.md`: README und CLAUDE.md prüfen, PR nach `main`. Den mergt der Nutzer.
 
 ## Gut zu wissen
 
@@ -42,4 +42,4 @@ Ferner:
 - Künstliche Darts ununterscheidbar machen: zwei Blindproben, je 20 von 20 richtig zugeordnet. Keine weitere Runde, für die Fehlersuche genügt es.
 - Pi: Server `aikeys.maibornwolff.de` war nicht erreichbar.
 
-Offene Fragen: Ziel für "eng"; "sicher" mit 2 mm (Stand) oder 1 mm plus Linienabstand (Task 23, Notes). Blockiert, nicht committete Änderungen: keine.
+Blockiert, offene Fragen, nicht committete Änderungen: keine.

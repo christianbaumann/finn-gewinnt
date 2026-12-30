@@ -27,14 +27,15 @@ Die Erkennung trifft bei engen, verdeckten und randnahen Darts sowie bei anderen
 ## Work
 
 * [ ] 5 bis 10 typische Fälle zugeschnitten und ohne Personen als Fixtures, samt denen aus Tasks 24 bis 26
-* [ ] Werden Ziele verfehlt: zerfallende Änderungen (wenig Kontrast) angehen, sonst nicht
-* [ ] Kontrollsatz einmal messen, nicht daran einstellen
+* [ ] Fehlen Ziele: zuerst zerfallende Änderungen (wenig Kontrast) angehen, danach weitere Ursachen, bis alle erreicht sind. Je Ursache ein eigener Task
+* [ ] Sind alle Ziele erreicht: Kontrollsatz einmal messen, nicht daran einstellen
 * [ ] Nach jeder Änderung beide künstlichen Sätze und die 347 echten Würfe neu auswerten. `data/` liegt nicht in Git: in einem Worktree den Pfad zum Hauptordner übergeben
 * [ ] Quoten vorher und nachher in `docs/genauigkeit.md`
 
 ## Verification
 
-* [ ] Die Ziele je Problemfall aus Task 20 sind erreicht, sonst sind die Ursachen mit dem Nutzer besprochen
+* [ ] Alle Ziele aus `synthetic-throws.md#ziele-je-problemfall` sind erreicht
+* [ ] Kontrollsatz: je Fall nicht unter dem Startwert, höchstens 9 falsche "sichere", sonst mit dem Nutzer besprochen
 * [ ] Wie echt verteilte Würfe: mindestens 95 % im Referenzsatz und bei den Varianten
 * [ ] Von den 347 echten Würfen ist keiner neu falsch, mindestens 333 richtig mit `evaluate`
 * [ ] Kein falscher Treffer ist "sicher", weder echt noch künstlich
