@@ -3,7 +3,7 @@
 import logging
 import threading
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
 
@@ -15,6 +15,7 @@ from finn_gewinnt.cameras.source import CameraError, FrameSource
 from finn_gewinnt.domain.board import BoardPoint
 from finn_gewinnt.domain.checkout import suggest_checkout
 from finn_gewinnt.domain.game import Game
+from finn_gewinnt.domain.statistics import statistics
 from finn_gewinnt.domain.turn import (
     MAX_DARTS,
     Correction,
@@ -53,6 +54,13 @@ def _dart_state(dart: Dart) -> dict:
     }
 
 
+def _result_state(game: Game) -> dict:
+    return {
+        "ranked": len(game.players) > 1,  # allein gibt es keine Rangliste
+        "players": [asdict(player) for player in statistics(game)],
+    }
+
+
 def _game_state(game: Game, darts: tuple[Dart, ...]) -> dict:
     """Spielstand mit der laufenden Aufnahme als Vorschau."""
     standing = game.standing(darts)
@@ -63,9 +71,12 @@ def _game_state(game: Game, darts: tuple[Dart, ...]) -> dict:
     return {
         "leg": standing.leg,
         "legs_to_win": game.legs_to_win,
+        "play_on": game.play_on,
         "thrower": standing.thrower,
         "winner": standing.winner,
         "over": standing.over,
+        # Erst nach dem Werten, eine Vorschau lässt sich noch korrigieren
+        "result": _result_state(game) if standing.over and not standing.current else None,
         "bust": standing.bust,
         "finish": standing.finish,
         "checkout": [score.label for score in way] if way else None,

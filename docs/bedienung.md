@@ -25,6 +25,9 @@
 - Ohne erkannten Dart bleibt der Spieler beim Ziehen dran. "Nächste Aufnahme" wertet dann 0, nach dem Ziehen also nicht noch einmal drücken.
 - Ergänzte Darts zählen wie erkannte.
 - Anzeige: Rest, gewonnene Legs, Average des Spiels (Punkte / Darts x 3), letzte Aufnahme, Checkout-Vorschlag und Abstand des Werfers zum besten Gegner.
+- Nach dem letzten Finish und dem Ziehen erscheint das Ergebnis: Rangliste nach Legs, bei Gleichstand nach dem kleineren Rest im letzten Leg, bei "bis alle fertig sind" nach der Reihenfolge der Finishes. Allein ohne Rangliste.
+- Werte je Spieler: Average je Spiel und je Leg, höchste Aufnahme, 100+ (100 bis 139), 140+ (140 bis 179), 180, höchstes Finish (Rest vor der Aufnahme) und Doppelquote (Finishes je Dart bei Rest 50 oder geradem Rest bis 40, ohne solchen Dart "-").
+- "Revanche" startet mit denselben Spielern und Einstellungen, "Neues Spiel" führt zum Spielstart.
 - "Beenden" verwirft das Spiel ohne Rückfrage. Es wird noch nicht gespeichert, ein Neustart von `live` verliert es ebenfalls.
 
 ### Korrigieren

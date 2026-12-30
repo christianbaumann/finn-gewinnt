@@ -15,6 +15,7 @@ from conftest import FIXTURE
 from sequence import Clock, calibrations, throw
 
 from finn_gewinnt import storage
+from finn_gewinnt.domain.board import SECTOR_DEGREES, SECTORS, polar
 from finn_gewinnt.vision.calibration import click_points
 from finn_gewinnt.web.app import create_app
 from finn_gewinnt.web.cameras import ReplayCatalog
@@ -217,6 +218,79 @@ def test_two_players_start_a_game_and_throw(page, tmp_path):
         page.click("#end")
         expect(page.locator("#scoreboard")).to_be_hidden()
         expect(page.locator("#setup")).to_be_visible()
+        session.stop()
+
+
+def throw_by_hand(session, *fields):
+    """Eine Aufnahme ohne Kameras, noch nicht gewertet. Felder als (Zahl, Radius)."""
+    turn = session.snapshot()["turn"]
+    for number, radius in fields:
+        session.add(turn, polar(radius, SECTORS.index(number) * SECTOR_DEGREES))
+
+
+def test_result_after_the_last_finish_offers_rematch_and_new_game(page, tmp_path):
+    ids = {name: name for name in calibrations()}
+    session = LiveSession(Board(throw(1, "before")), calibrations(), tmp_path / "turns", ids)
+    t20, t19, d12 = (20, 102), (19, 102), (12, 165)
+
+    def play_to_the_finish():
+        for _ in range(2):
+            throw_by_hand(session, t20, t20, t20)  # Anna
+            session.next_turn()
+            session.next_turn()  # Ben wirft 0
+        throw_by_hand(session, t20, t19, d12)
+
+    with serve(create_live_app(session)) as server_url:
+        session.start()
+        expect = sync_api.expect
+        page.goto(server_url)
+        page.get_by_text("501 spielen").click()
+        for name in ("Anna", "Ben"):
+            page.fill("#name", name)
+            page.press("#name", "Enter")
+        page.click("#start")
+        players = page.locator("#players li")
+        expect(players).to_have_count(2)
+
+        play_to_the_finish()
+        # Bis zum Ziehen ist das Finish nur eine Vorschau
+        expect(page.locator("#message")).to_have_text("Anna gewinnt")
+        expect(page.locator("#result")).to_be_hidden()
+
+        session.next_turn()
+        expect(page.locator("#result")).to_be_visible()
+        rows = page.locator("#statistics tbody tr")
+        expect(rows.nth(0).locator("td")).to_have_text(
+            ["1", "Anna", "167,0", "167,0", "180", "0", "1", "2", "141", "100 %"]
+        )
+        expect(rows.nth(1).locator("td")).to_have_text(
+            ["2", "Ben", "0,0", "0,0", "0", "0", "0", "0", "-", "-"]
+        )
+
+        page.click("#rematch")
+        expect(page.locator("#result")).to_be_hidden()
+        expect(page.locator("#players .rest")).to_have_text(["501", "501"])
+        expect(page.locator("#players .name")).to_have_text(["Anna", "Ben"])
+
+        play_to_the_finish()
+        session.next_turn()
+        page.click("#new")
+        expect(page.locator("#result")).to_be_hidden()
+        expect(page.locator("#scoreboard")).to_be_hidden()
+        expect(page.locator("#name")).to_be_visible()
+        expect(page.locator("#names li span")).to_have_text(["Anna", "Ben"])
+
+        # Allein gibt es keine Rangliste und damit keinen Platz
+        page.get_by_role("button", name="Ben entfernen").click()
+        page.click("#start")
+        expect(players).to_have_count(1)
+        for _ in range(2):
+            throw_by_hand(session, t20, t20, t20)
+            session.next_turn()
+        throw_by_hand(session, t20, t19, d12)
+        session.next_turn()
+        expect(page.locator("#statistics th:visible").first).to_have_text("Spieler")
+        expect(page.locator("#statistics tbody td").first).to_have_text("Anna")
         session.stop()
 
 
