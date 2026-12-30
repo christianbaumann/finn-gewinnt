@@ -349,7 +349,16 @@ Gemessen an denselben Sätzen wie oben (Startwert 1), Kontrollsatz nicht ausgewe
 | Richtig mit "sicher", künstlich / echt | 464 / 213 | 464 / 213 |
 
 - 5 künstliche Würfe sind neu richtig, keiner neu falsch. Ein Wurf zeigt ein falsches Feld statt keines Treffers (varianten-wie-echt 036 Dart 1, D20 wird 0).
-- Schwelle: 20, 23 und 24 machen keinen Wurf neu falsch, 21 und 22 einen echten, 12 bis 19 und 26 künstliche. "eng" 75/80 gilt nur von 18 bis 23 und hängt an einem Wurf.
-- 20 statt 23, weil der Gewinn bei Störungen besser hält: Rauschen, `DIFF_THRESHOLD` 26 und 30 sowie ins Bild gemalte Bewegung (9 Versuche, 497 Darts: echt und künstlich mit Soll 0 samt den neuen) verlieren keinen richtigen Wurf, künstlich kommen je Versuch 3 bis 5 dazu, mit 23 sind es 1 bis 5 bei einem Verlust.
-- Ohne neuen Dart erfindet die zweite Suche bei gemalter Bewegung oder Rauschen keinen zusätzlichen Treffer.
-- Laufzeit mit zweiter Suche: im Median 0,36 s, höchstens 0,89 s je Dart.
+- Schwelle ohne Störung: 20, 23 und 24 machen keinen Wurf neu falsch, 21 und 22 einen echten, 12 bis 19 und 26 künstliche. 20 liegt also direkt neben Werten, bei denen ein echter Wurf falsch wird.
+- Störungen (alle 1307 Darts, 7 Läufe: `DIFF_THRESHOLD` 26 und 30, 5-mal Rauschen; Summen gegen den Stand ohne zweite Suche mit derselben Störung):
+
+| Schwelle der zweiten Suche | 20 | 23 |
+|---|---|---|
+| Neu richtig, künstlich / echt | 39 / 1 | 33 / 1 |
+| Neu falsch, künstlich / echt | 1 / 1 | 0 / 1 |
+| Falsches Feld statt kein Treffer | 5 | 3 |
+
+- 20 gewinnt mehr, 23 macht weniger falsch. Es bleibt bei 20.
+- "eng" 75/80 ist nicht robust: ohne Störung hängt es an einem Wurf und gilt von 18 bis 23, unter den 7 Störungen sind es im Mittel 74,1 und unter Rauschen in keinem der 5 Läufe 75. "Varianten wie echt" ab 114 hält in 6 von 7.
+- Ohne neuen Dart erfindet `recognize` bei blasser Bewegung neben der Scheibe (Kontrast 22 bis 27) Treffer, die es ohne zweite Suche nicht gab: bis zu 17 von 347 Versuchen (Balken in 3 Kameras, Klotz 14). Live löst das in diesen Versuchen nicht aus, weil in der Scheibe keine 250 px Änderung entstehen.
+- Rechenzeit je Dart mit zweiter Suche (CPU, ohne die 0,3 s Ruhe): im Median 0,19 s, höchstens 0,37 s. Mit Ruhe also höchstens etwa 0,67 s.
