@@ -84,6 +84,12 @@ locate
 
 B wirkt nur mit A: Folgt die Achse dem Flügelrand, sucht B an der falschen Stelle. Entwickeln lässt sich die Suche schon vorher, an den Achsen richtig erkannter Würfe.
 
+## Ergebnis
+
+- A löst Nr. 7: 13, "knapp", unter Störungen in 33 von 40 Läufen richtig (vorher 4). An den übrigen echten Würfen ändert sich nichts
+- B ist verworfen, siehe [Abbruch bei B](#abbruch-bei-b): `turns` fällt von 190 auf 187. Messwerte in [Task 05](tasks/05-let-steel-tip-decide-at-wire.md)
+- Abweichung bei der Abnahme: `MIN_ALIGNMENT` in Grad statt am Kosinus um ±10 und ±20 % geändert. Am Kosinus wären 20 % 41°, dann `turns-check2` 85/86
+
 ## Ablauf
 
 ```text

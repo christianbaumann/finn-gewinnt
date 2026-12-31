@@ -28,6 +28,7 @@ dependencies:
 * [x] Fehlschlagende Tests in `test_locate.py`: Spitze jenseits des Drahts entscheidet. Fern vom Draht, ohne Spitze oder bei Widerspruch zu den Achsen ändert sich nichts
   **Notiz:** Nur für den Versuch, mit dem Abbruch entfernt
 * [x] `locate` nimmt gesehene Spitzen entgegen, `recognize` sucht sie nur, wenn der Treffer nahe am Draht liegt
+  **Notiz:** Nur für den Versuch, mit dem Abbruch entfernt
 * [x] Wirkung gegen den Stand ohne Spitze messen: echte, gestörte Würfe und `real-*`
 * [x] Entscheiden nach `design.md#abbruch-bei-b`. Bei Abbruch `steel_tip.py` samt Tests entfernen und die Messwerte für Task 06 notieren
   **Notiz:** B abgebrochen, `steel_tip.py` und Tests entfernt
