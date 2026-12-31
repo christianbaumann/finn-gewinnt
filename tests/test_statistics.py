@@ -132,3 +132,9 @@ def test_ranking_follows_the_finishes_when_played_on():
 
     assert result.standing().over
     assert names(result) == ["Caro", "Anna", "Ben"]
+
+
+def test_single_out_has_no_double_rate():
+    game = Game(("Anna",), 1, single_out={"Anna"}).finish_turn(darts("T20 T20 T20"))
+
+    assert statistics(game)[0].double_rate is None

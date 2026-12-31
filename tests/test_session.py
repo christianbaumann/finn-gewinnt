@@ -751,3 +751,16 @@ def test_simulation_corrects_and_announces_like_with_cameras(turns):
     assert simulated["total"] == 60
     assert simulated["calls"]
     assert simulated == play(object())  # die Quelle wird ohne start() nie gelesen
+
+
+def test_single_out_is_set_per_player_and_kept_for_a_rematch(client):
+    body = {"players": ["Anna", "Ben"], "legs_to_win": 1, "single_out": ["Ben"]}
+    game = client.post("/api/game", json=body).json()["game"]
+
+    assert [player["double_out"] for player in game["players"]] == [True, False]
+
+
+def test_single_out_needs_a_player_of_the_game(client):
+    body = {"players": ["Anna"], "legs_to_win": 1, "single_out": ["Ben"]}
+
+    assert client.post("/api/game", json=body).status_code == 422

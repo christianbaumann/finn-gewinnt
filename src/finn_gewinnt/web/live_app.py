@@ -45,6 +45,7 @@ class GameBody(BaseModel):
     players: tuple[str, ...]  # in Startreihenfolge
     legs_to_win: int
     play_on: bool = False
+    single_out: frozenset[str] = frozenset()
 
 
 class PlayerBody(BaseModel):
@@ -152,7 +153,8 @@ def create_live_app(
 
     @app.post("/api/game")
     def start_game(body: GameBody) -> dict:
-        session.start_game(Game(body.players, body.legs_to_win, body.play_on))
+        game = Game(body.players, body.legs_to_win, body.play_on, single_out=body.single_out)
+        session.start_game(game)
         return session.snapshot()
 
     @app.post("/api/game/undo")
