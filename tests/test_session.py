@@ -846,7 +846,21 @@ def test_game_start_announces_the_black_camera_again(session, source):
     play(session, source, throw(1, "before"))
     session.start_game(Game(("Anna",), 1))
 
-    assert files(session) == ["game-on.mp3"]
+    assert files(session)[-2:] == ["camera-1-back.mp3", "game-on.mp3"]
+
+
+# Der Browser spielt nur, was noch in der Liste steht
+def test_starting_and_ending_a_game_keep_unplayed_camera_calls(session, source):
+    play(session, source, DARK, throw(1, "before"))
+    session.start_game(Game(("Anna",), 1))
+    expected = ["camera-1-black.mp3", "camera-1-back.mp3", "game-on.mp3"]
+
+    assert files(session) == expected
+
+    play(session, source, DARK)
+    session.end_game()
+
+    assert files(session) == [*expected[:2], "camera-1-black.mp3"]
 
 
 def test_recalibration_does_not_announce_the_black_camera_again(session, source):

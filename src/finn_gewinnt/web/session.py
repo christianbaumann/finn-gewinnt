@@ -248,8 +248,9 @@ class LiveSession:
             self._confirmed.clear()
             self._past.clear()
             self._game = game
-            self._calls.clear()
-            self._calls.add(GAME_ON, *(camera_call(n, "black") for n in sorted(self._black)))
+            black = tuple(camera_call(n, "black") for n in sorted(self._black))
+            self._calls.clear(repeated=black)
+            self._calls.add(GAME_ON, *black)
 
     def end_game(self) -> None:
         with self._lock:

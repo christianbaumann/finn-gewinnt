@@ -721,14 +721,17 @@ def test_moved_camera_warning_leads_to_recalibration(page, tmp_path):
 
 def test_black_camera_warning_disappears_with_the_picture(page, tmp_path):
     images = throw(1, "before")
-    board = Board(blacked(images, "cam1"))
+    board = Board(images)
     ids = {name: name for name in images}
     session = LiveSession(board, calibrations(), tmp_path / "turns", ids, dict(images))
-    serve_calls(page)
+    fetched = serve_calls(page)
     with serve(create_live_app(session)) as server_url:
         session.start()
         expect = sync_api.expect
         page.goto(server_url)
+        # Erst nach dem ersten Stand, sonst gälte der Ausfall als alte Ansage
+        expect(page.locator("#turn")).to_have_text("Aufnahme 1")
+        board.images = blacked(images, "cam1")
         warning = page.locator("#black")
         expect(warning).to_have_text(
             "cam1 liefert nur schwarze Bilder und zählt nicht. "
@@ -740,6 +743,7 @@ def test_black_camera_warning_disappears_with_the_picture(page, tmp_path):
         board.images = images
         expect(warning).to_be_empty()
         expect(page.locator("#moved")).to_be_empty()
+        wait_for(page, fetched, ["camera-1-black", "camera-1-back"])
         session.stop()
 
 

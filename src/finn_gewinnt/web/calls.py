@@ -9,7 +9,7 @@ from finn_gewinnt.domain.game import Standing
 from finn_gewinnt.domain.turn import MAX_DARTS
 
 NEED_DELAY_MS = 2000  # Pause nach dem Wechsel
-KEPT_CALLS = 10  # der Browser fragt oft genug ab, je Änderung entstehen höchstens 2
+KEPT_CALLS = 10  # der Browser fragt oft genug ab, je Änderung entstehen höchstens 5
 
 
 @dataclass(frozen=True)
@@ -17,6 +17,7 @@ class Call:
     name: str  # wie in tools/cut_calls.py
     delay_ms: int = 0
     pending: bool = False  # überholt, sobald sich am Spiel wieder etwas ändert
+    lasting: bool = False  # gilt auch über Beginn und Ende eines Spiels hinaus
 
     @property
     def file(self) -> str:
@@ -28,7 +29,7 @@ GAME_ON = Call("game-on")
 
 def camera_call(camera: str, state: str) -> Call:
     """`state` ist "black" oder "back", aus "cam1" wird "camera-1-black"."""
-    return Call(f"camera-{camera.removeprefix('cam')}-{state}")
+    return Call(f"camera-{camera.removeprefix('cam')}-{state}", lasting=True)
 
 
 def announce(old: Standing, new: Standing) -> tuple[Call, ...]:
@@ -87,8 +88,10 @@ class CallLog:
         kept = [entry for entry in self._calls if not entry[1].pending]
         self._calls = deque(kept, maxlen=KEPT_CALLS)
 
-    def clear(self) -> None:
-        self._calls.clear()
+    def clear(self, repeated: tuple[Call, ...] = ()) -> None:
+        """Verwirft alles bis auf die dauerhaften Ansagen, die nicht gleich neu folgen."""
+        kept = [(n, c) for n, c in self._calls if c.lasting and c not in repeated]
+        self._calls = deque(kept, maxlen=KEPT_CALLS)
 
     def state(self) -> dict:
         return {
