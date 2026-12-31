@@ -209,9 +209,13 @@ async function click(event) {
 }
 
 async function save() {
-  const { folder } = await api("api/save", {});
-  if (ONLY) location.assign("../");
-  else say(`Gespeichert in ${folder}.`);
+  const { folder, continues } = await api("api/save", {});
+  if (ONLY) return location.assign("../");
+  say(`Gespeichert in ${folder}.`);
+  if (!continues) return;
+  say(`Gespeichert in ${folder}. Die Spielseite folgt ...`);
+  $("save").disabled = true;
+  openNextMode("calibration");
 }
 
 const guard = (action) => (event) => action(event).catch((e) => say(e.message, true));

@@ -1,5 +1,6 @@
 """Bildsätze und Kalibrierung auf der Platte, lesbar mit ReplaySource."""
 
+import contextlib
 import json
 import shutil
 from collections.abc import Mapping, Sequence
@@ -87,6 +88,12 @@ def save_calibration(
     camera_ids: Mapping[str, str],
     calibrations: Mapping[str, Calibration],
 ) -> None:
+    try:
+        load_calibrations(folder)
+    except RecordingError:
+        # Eine kaputte meta.json lässt sich nicht ergänzen, sie wird ersetzt
+        with contextlib.suppress(OSError):
+            (folder / META_FILE).unlink(missing_ok=True)
     frames = FrameSet(tuple(Frame(name, image, 0.0) for name, image in images.items()))
     save_frames(frames, folder, CALIBRATION_LABEL, camera_ids, calibrations)
 
@@ -251,5 +258,5 @@ def load_calibrations(folder: Path) -> dict[str, tuple[str, Calibration]]:
             )
             for name, entry in cameras.items()
         }
-    except (OSError, ValueError, KeyError) as error:
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
         raise RecordingError(f"Keine lesbare Kalibrierung in {path}.") from error

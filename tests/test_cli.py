@@ -3,12 +3,15 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from conftest import FIXTURE
+from fastapi.testclient import TestClient
 
 from finn_gewinnt import cli, storage
 from finn_gewinnt.cameras import live
 from finn_gewinnt.cameras.replay import ReplaySource
 from finn_gewinnt.cameras.source import Frame, FrameSet, RecordingError
 from finn_gewinnt.web import server
+from finn_gewinnt.web.cameras import ReplayCatalog
 
 
 class FakeCameras:
@@ -135,6 +138,105 @@ def test_detect_searches_again_like_live(
 def test_live_without_calibration_gives_message(tmp_path, capsys):
     assert cli.main(["live", "--data", str(tmp_path)]) == 1
     assert "Keine lesbare Kalibrierung" in capsys.readouterr().err
+
+
+def calibration_meta(names=("cam1", "cam2", "cam3")) -> str:
+    entry = {"unique_id": "a", "board_to_image": np.eye(3).tolist(), "original_size": [9, 9]}
+    return json.dumps({"cameras": {name: entry for name in names}})
+
+
+@pytest.fixture
+def started(monkeypatch):
+    """Protokoll der Schritte von `start`: Kalibrieren speichert, `live` wird nur vermerkt."""
+    steps = []
+
+    def calibrate(port, folder):
+        steps.append("calibration")
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "meta.json").write_text(calibration_meta(), encoding="utf-8")
+        monkeypatch.setattr(storage, "load_references", lambda folder: {})
+
+    monkeypatch.setattr(server, "calibrate_first", calibrate)
+    monkeypatch.setattr(cli, "_live", lambda args: steps.append("live") or 0)
+    return steps
+
+
+@pytest.mark.parametrize(
+    "meta,cause",
+    [
+        (None, "Keine lesbare Kalibrierung"),
+        ("{kaputt", "Keine lesbare Kalibrierung"),
+        ("[]", "Keine lesbare Kalibrierung"),
+        ('{"cameras": []}', "Keine lesbare Kalibrierung"),
+        (calibration_meta(), "fehlt oder ist unlesbar"),  # ohne Referenzbilder
+    ],
+)
+def test_start_calibrates_first(meta, cause, started, tmp_path, capsys):
+    if meta:
+        (tmp_path / "meta.json").write_text(meta, encoding="utf-8")
+
+    assert cli.main(["start", "--data", str(tmp_path)]) == 0
+
+    assert started == ["calibration", "live"]
+    assert cause in capsys.readouterr().out
+
+
+def test_start_calibrates_when_a_camera_is_missing(started, tmp_path, capsys, monkeypatch):
+    (tmp_path / "meta.json").write_text(calibration_meta(("cam1", "cam2")), encoding="utf-8")
+    monkeypatch.setattr(storage, "load_references", lambda folder: {})
+
+    assert cli.main(["start", "--data", str(tmp_path)]) == 0
+
+    assert started == ["calibration", "live"]
+    assert "unvollständig" in capsys.readouterr().out
+
+
+def test_start_with_calibration_goes_to_live(started, tmp_path, images, calibrations):
+    storage.save_calibration(tmp_path, images, {n: n for n in images}, calibrations)
+
+    assert cli.main(["start", "--data", str(tmp_path)]) == 0
+
+    assert started == ["live"]
+
+
+def test_calibration_replaces_a_broken_meta_file(tmp_path, images, calibrations):
+    (tmp_path / "meta.json").write_text("{kaputt", encoding="utf-8")
+
+    storage.save_calibration(tmp_path, images, {n: n for n in images}, calibrations)
+
+    assert set(storage.load_calibrations(tmp_path)) == set(images)
+
+
+@pytest.mark.parametrize("saves", [True, False])
+def test_first_calibration_server_ends_with_saving(saves, monkeypatch, tmp_path):
+    class Server:
+        should_exit = False
+
+        def __init__(self, app, port):
+            self.app = app
+
+        def run(self):
+            if saves:
+                client = TestClient(self.app, base_url="http://localhost")
+                ids = ["replay-cam1", "replay-cam2", "replay-cam3"]
+                assert client.get("/api/mode").json()["mode"] == "calibration"
+                assert client.post("/api/capture", json={"ids": ids}).is_success
+                for name, points in clicks.items():
+                    client.post(f"/api/calibrate/{name}", json={"points": points})
+                assert client.post("/api/save", json={}).json()["continues"] is True
+                assert self.should_exit
+
+    truth = json.loads((FIXTURE / "calibration.json").read_text(encoding="utf-8"))
+    clicks = {name: camera["clicks"] for name, camera in truth.items()}
+    monkeypatch.setattr(server, "_server", Server)
+    monkeypatch.setattr(server, "LiveCatalog", lambda: ReplayCatalog(FIXTURE))
+
+    if saves:
+        server.calibrate_first(1234, tmp_path)
+        assert set(storage.load_calibrations(tmp_path)) == set(clicks)
+    else:
+        with pytest.raises(KeyboardInterrupt):
+            server.calibrate_first(1234, tmp_path)
 
 
 def test_live_opens_cameras_of_the_calibration(monkeypatch, tmp_path):
