@@ -1,5 +1,6 @@
 ---
 id: 01
+status: done
 dependencies: []
 ---
 
@@ -17,12 +18,16 @@ dependencies: []
 
 ## Work
 
-* [ ] Alle `meta.json` aus `data/turns` außerhalb des Repos sichern, Pfad notieren
-* [ ] In den 17 Würfen mit 2 Einträgen in `changed` die fehlende Kamera ergänzen, sonst nichts ändern
-* [ ] `evaluate` für `turns`, `turns-check` und `turns-check2` mit dem Stand von `main`, die drei Läufe parallel
+* [x] Alle `meta.json` aus `data/turns` außerhalb des Repos sichern, Pfad notieren
+  **Notiz:** `~/finn-gewinnt-sicherung/2026-12-31-turns-meta/`, 65 Dateien
+* [x] In den 17 Würfen mit 2 Einträgen in `changed` die fehlende Kamera ergänzen, sonst nichts ändern
+* [x] `evaluate` für `turns`, `turns-check` und `turns-check2` mit dem Stand von `main`, die drei Läufe parallel
 
 ## Verification
 
-* [ ] Kein Dart mit Bildern hat weniger als 3 Kameras in `changed`. Der Vergleich mit der Sicherung zeigt genau 17 geänderte Listen
-* [ ] 190/191, 69/70 und 86/86 richtig, kein falscher Treffer "sicher"
-* [ ] D20-Wurf richtig, kein Wurf neu falsch
+* [x] Kein Dart mit Bildern hat weniger als 3 Kameras in `changed`. Der Vergleich mit der Sicherung zeigt genau 17 geänderte Listen
+  **Notiz:** Skriptvergleich mit der Sicherung, sonst kein Unterschied. Ausnahme: 20261229-151837-013 Dart 3 hat nur cam1, ist aber ein gelöschter Treffer und zählt in `evaluate` nicht
+* [x] 190/191, 69/70 und 86/86 richtig, kein falscher Treffer "sicher"
+  **Notiz:** `evaluate` mit `62d58ec`, `turns` vorher 185/191. Langsamster Dart samt Ruhe 0,63 s
+* [x] D20-Wurf richtig, kein Wurf neu falsch
+  **Notiz:** Neu richtig: 151749-012 Dart 3, 152512-030 Dart 1, 152835-039 Dart 2, 153029-044 Dart 2 und 3
