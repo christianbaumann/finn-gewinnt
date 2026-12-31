@@ -881,3 +881,27 @@ def test_switches_between_no_cameras_simulation_and_calibration(
         for running in servers:
             running.should_exit = True
         thread.join(60)
+
+
+def test_double_out_is_chosen_per_player(page, tmp_path):
+    session = LiveSession(None, {}, tmp_path / "turns", {}, store=GameStorage(tmp_path))
+    with serve(create_live_app(session)) as server_url:
+        session.start()
+        expect = sync_api.expect
+        page.goto(server_url)
+        page.get_by_text("501 spielen").click()
+        for name in ("Anna", "Ben"):
+            page.fill("#name", name)
+            page.press("#name", "Enter")
+        rules = page.locator("#names li input")
+        expect(rules).to_have_count(2)
+        rules.nth(1).uncheck()
+        # Umsortieren baut die Liste neu auf, die Wahl bleibt beim Namen
+        page.get_by_role("button", name="Ben nach oben").click()
+        expect(rules.nth(0)).not_to_be_checked()
+        expect(rules.nth(1)).to_be_checked()
+        page.click("#start")
+        cards = page.locator("#players li")
+        expect(cards.nth(0)).to_contain_text("Single Out")
+        expect(cards.nth(1)).to_contain_text("Double Out")
+        session.stop()

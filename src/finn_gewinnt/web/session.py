@@ -85,8 +85,8 @@ def _game_state(game: Game, darts: tuple[Dart, ...]) -> dict:
     standing = game.standing(darts)
     way = None
     if not (standing.over or standing.bust or standing.finish):
-        rest = next(p.rest for p in standing.players if p.name == standing.thrower)
-        way = suggest_checkout(rest, MAX_DARTS - len(darts))
+        player = next(p for p in standing.players if p.name == standing.thrower)
+        way = suggest_checkout(player.rest, MAX_DARTS - len(darts), player.double_out)
     return {
         "leg": standing.leg,
         "legs_to_win": game.legs_to_win,
@@ -107,6 +107,7 @@ def _game_state(game: Game, darts: tuple[Dart, ...]) -> dict:
                 "legs": player.legs,
                 "average": player.average_game,
                 "last_turn": player.last_turn,
+                "double_out": player.double_out,
             }
             for player in standing.players
         ],

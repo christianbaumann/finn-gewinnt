@@ -247,3 +247,16 @@ def test_pulling_and_recalibration_announce_the_next_rest(tmp_path):
     session.recalibrate(calibrations(), {})
 
     assert files(session)[-1] == "100.mp3"
+
+
+def test_single_out_announces_what_that_player_can_finish():
+    before = Game(("Anna",), 1, single_out={"Anna"}, turns=(MAXIMUM,))
+    after = before.finish_turn(darts(T20, T20, S20))  # Rest 181, 140 geworfen
+
+    assert [name for name, _ in pulled(before, darts(T20, T20, S20))] == []
+    assert after.standing().players[0].rest == 181
+    one_more = after.finish_turn(darts(S1))  # Rest 180
+    assert [name for name, _ in said(after.standing(), one_more.standing())] == [
+        "du-brauchst",
+        "180",
+    ]
