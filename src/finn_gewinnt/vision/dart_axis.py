@@ -218,6 +218,17 @@ def _touches(pixels: np.ndarray, target: np.ndarray) -> bool:
     return bool(target[rows, cols].any())
 
 
+def _hides_shaft(pixels: np.ndarray, calibration: Calibration) -> bool:
+    """Überwiegend breit und vorn kein Schaft, etwa Flights: seine Achse ist nicht die des Darts."""
+    center, direction = _principal_axis(pixels)
+    widths = _slices(pixels, center, _toward_tip(center, direction, calibration))[2]
+    if np.median(widths) <= MAX_SHAFT_WIDTH_PX:
+        return False
+    # Vom Spitzenende her bis zur ersten breiten Stelle
+    ahead = np.argmax(widths[::-1] > MAX_SHAFT_WIDTH_PX)
+    return ahead * SLICE_PX < MIN_LENGTH_PX
+
+
 def _dart_pixels(
     blobs: list[np.ndarray], target: np.ndarray, calibration: Calibration
 ) -> tuple[np.ndarray, np.ndarray] | None:
@@ -239,20 +250,31 @@ def _dart_pixels(
             and _continues(first, second)
             and is_possible(np.vstack([first, second]))
         ]
-    groups = []
-    for spine in spines or [pixels for pixels, _ in parts if is_possible(pixels)]:
+
+    def group(spine: np.ndarray, extend: bool):
+        """Fleck mit dem, was in seiner Verlängerung liegt, None wenn das kein Dart ist."""
         center, direction = _principal_axis(spine)
         members = [
             (pixels, hits)
             for pixels, hits in parts
-            if pixels is spine or (spines and _belongs(pixels, spine, center, direction))
+            if pixels is spine or (extend and _belongs(pixels, spine, center, direction))
         ]
         pixels = np.vstack([pixels for pixels, _ in members])
         if len(pixels) >= MIN_DART_PX and any(hits for _, hits in members):
-            if not spines:
-                pixels, direction = _with_fragments(spine, [p for p, _ in parts], calibration)
-            groups.append((pixels, direction))
-    return max(groups, key=lambda g: len(g[0]), default=None)
+            return pixels, direction
+
+    groups = []
+    for spine in spines or [pixels for pixels, _ in parts if is_possible(pixels)]:
+        found = group(spine, bool(spines))
+        # Aus zwei Stücken zusammengesetzt, zählte _with_fragments sie doppelt
+        single = any(spine is pixels for pixels, _ in parts)
+        if found and (not spines or (single and _hides_shaft(spine, calibration))):
+            extended = _with_fragments(spine, [p for p, _ in parts], calibration)
+            # Ohne Stücke davor bleibt, was zum länglichen Fleck gehört
+            if not spines or len(extended[0]) > len(spine):
+                found = extended
+        groups.append(found)
+    return max(filter(None, groups), key=lambda g: len(g[0]), default=None)
 
 
 def _slices(pixels: np.ndarray, center: np.ndarray, direction: np.ndarray):

@@ -8,6 +8,8 @@ from finn_gewinnt.domain import board
 from finn_gewinnt.domain.board import score_at
 from finn_gewinnt.vision.dart_axis import (
     _consensus,
+    _dart_pixels,
+    _parts,
     _shaft_points,
     _wide_ahead,
     _with_fragments,
@@ -174,6 +176,66 @@ def test_broken_shaft_is_found_beside_impossible_change(name):
     _, tip = find_dart_axis(before, after, calibration)
 
     assert tip == pytest.approx(spot, abs=10)
+
+
+@pytest.mark.parametrize("name", CAMERAS)
+def test_long_blob_that_is_mostly_flights_does_not_give_the_axis(name):
+    """Flights mit einem Rest Schaft sind länglich, das Stück davor zeigt die Richtung."""
+    before, calibration, spot, direction = _spot(name)
+    flights = spot + 170 * direction
+    toward_tip = _rotated(-direction, 30)
+    after = _bar(before, flights - 45 * direction, flights + 45 * direction, 40)
+    after = _bar(after, flights - 45 * direction, flights - 80 * direction, 8)
+    end = flights + 150 * toward_tip
+    after = _bar(after, end - 20 * toward_tip, end, 14)
+
+    _, tip = find_dart_axis(before, after, calibration)
+
+    assert tip == pytest.approx(end, abs=10)
+
+
+@pytest.mark.parametrize("name", CAMERAS)
+def test_narrow_blob_is_not_turned_toward_a_piece_beside_its_line(name):
+    before, calibration, spot, direction = _spot(name)
+    center = spot + 90 * direction
+    after = _bar(before, center - 40 * direction, center + 40 * direction, 8)
+    after = _spot_on(after, center + 100 * _rotated(-direction, 30), 7)
+
+    _, tip = find_dart_axis(before, after, calibration)
+
+    assert tip == pytest.approx(center - 44 * direction, abs=8)
+
+
+def _selected(before, after, calibration):
+    target = disc_mask(calibration, board.BOARD_RADIUS)
+    parts = _parts(change_mask(before, after))
+    pixels, _ = _dart_pixels(parts, target, calibration)
+    return parts, pixels
+
+
+@pytest.mark.parametrize("name", CAMERAS)
+def test_two_wide_fragments_count_once(name):
+    before, calibration, spot, direction = _spot(name)
+    after = before
+    for start in (0, 88):
+        after = _bar(after, spot + start * direction, spot + (start + 38) * direction, 34)
+
+    parts, pixels = _selected(before, after, calibration)
+
+    assert len(parts) == 2
+    assert len(pixels) == sum(len(part) for part in parts)
+
+
+@pytest.mark.parametrize("name", CAMERAS)
+def test_wide_blob_without_pieces_ahead_keeps_what_lies_behind(name):
+    before, calibration, spot, direction = _spot(name)
+    after = _bar(before, spot + 40 * direction, spot + 140 * direction, 40)
+    after = _bar(after, spot + 185 * direction, spot + 215 * direction, 8)
+
+    parts, pixels = _selected(before, after, calibration)
+
+    assert len(parts) == 2
+    assert len(pixels) == sum(len(part) for part in parts)
 
 
 def _rotated(direction, degrees):
