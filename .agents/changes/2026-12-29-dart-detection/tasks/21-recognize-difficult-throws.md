@@ -1,6 +1,6 @@
 ---
 id: 21
-status: in-progress
+status: done
 dependencies:
 - 20
 - 23
@@ -39,8 +39,8 @@ Die Erkennung trifft bei engen, verdeckten und randnahen Darts sowie bei anderen
 
 * [x] Alle Ziele aus `synthetic-throws.md#ziele-je-problemfall` sind erreicht
   **Note:** eng 75/80, verdeckt 36/40, Rand 117/120, Draht 117/120, geneigt 118/120, angestoßen 36/40, wie echt 117 und 115/120, falsch "sicher" 0. eng ist nicht robust, siehe Task 28
-* [-] Kontrollsatz: je Fall nicht unter dem Startwert, höchstens 9 falsche "sichere", sonst mit dem Nutzer besprochen
-  **Note:** 3 falsche "sichere". "angestoßen" 29/40 statt 30/40, alle anderen Fälle gestiegen. Beim Nutzer angefragt
+* [x] Kontrollsatz: je Fall nicht unter dem Startwert, höchstens 9 falsche "sichere", sonst mit dem Nutzer besprochen
+  **Note:** 3 falsche "sichere". "angestoßen" 29/40 statt 30/40, alle anderen Fälle gestiegen. Der Nutzer nimmt die Abweichung an (2026-12-31)
 * [x] Wie echt verteilte Würfe: mindestens 95 % im Referenzsatz und bei den Varianten
 * [x] Von den 347 echten Würfen ist keiner neu falsch, mindestens 333 richtig mit `evaluate`
   **Note:** 338/347
