@@ -6,6 +6,7 @@ from sequence import throw
 
 from finn_gewinnt.domain import board
 from finn_gewinnt.domain.board import score_at
+from finn_gewinnt.vision import dart_axis
 from finn_gewinnt.vision.dart_axis import (
     _consensus,
     _dart_pixels,
@@ -209,7 +210,7 @@ def test_narrow_blob_is_not_turned_toward_a_piece_beside_its_line(name):
 def _selected(before, after, calibration):
     target = disc_mask(calibration, board.BOARD_RADIUS)
     parts = _parts(change_mask(before, after))
-    pixels, _ = _dart_pixels(parts, target, calibration)
+    pixels, _ = _dart_pixels(parts, target, calibration, rest=False)
     return parts, pixels
 
 
@@ -236,6 +237,57 @@ def test_wide_blob_without_pieces_ahead_keeps_what_lies_behind(name):
 
     assert len(parts) == 2
     assert len(pixels) == sum(len(part) for part in parts)
+
+
+def test_long_piece_short_of_the_board_counts_with_its_rest_on_it():
+    """Ein steckender Dart verdeckt den Schaft bis auf ein kleines Stück vor dem Rand."""
+    before, after, calibration, (x, y) = _dart_above_board(20)
+    after[y + 35 : y + 51, x - 4 : x + 5] = (255, 0, 255)
+
+    _, tip = find_dart_axis(before, after, calibration)
+
+    assert tip == pytest.approx((x, y + 50), abs=10)
+
+
+@pytest.mark.parametrize("name", CAMERAS)
+@pytest.mark.parametrize("turn", [-30, 30])
+def test_wide_blob_with_shaft_at_its_front_keeps_its_axis(turn, name):
+    """Der Schaft gehört schon zum Fleck, ein Krümel schräg davor ändert nichts."""
+    before, calibration, spot, direction = _spot(name)
+    after = _bar(before, spot, spot + 70 * direction, 8)
+    after = _bar(after, spot + 70 * direction, spot + 160 * direction, 40)
+    after = _spot_on(after, spot + 115 * direction + 100 * _rotated(-direction, turn), 8)
+
+    _, tip = find_dart_axis(before, after, calibration)
+
+    assert tip == pytest.approx(spot, abs=10)
+
+
+def test_small_rest_on_the_board_does_not_beat_a_dart_farther_out():
+    """Erst alle Weiten ohne das Stück neben der Scheibe durchsuchen."""
+    before, after, calibration, end = _dart_above_board(6)
+    disc = disc_mask(calibration, board.BOARD_RADIUS)
+    x = end[0] + 90
+    y = int(np.argmax(disc[:, x])) - 25
+    after[y - 90 : y + 1, x - 4 : x + 5] = (255, 0, 255)
+    after[y + 40 : y + 56, x - 4 : x + 5] = (255, 0, 255)
+
+    _, tip = find_dart_axis(before, after, calibration)
+
+    assert tip == pytest.approx(end, abs=10)
+
+
+def test_refit_without_wide_areas_ignores_a_piece_short_of_the_board(monkeypatch):
+    before, after, calibration, (x, y) = _dart_above_board(6)
+    rest = np.zeros(after.shape[:2], np.uint8)
+    rest[y - 140 : y - 49, x - 4 : x + 5] = 1
+    rest[y + 20 : y + 36, x - 4 : x + 5] = 1
+    monkeypatch.setattr(dart_axis, "_wide_ahead", lambda *found: True)
+    monkeypatch.setattr(dart_axis, "_without_wide_areas", lambda mask: rest)
+
+    _, tip = find_dart_axis(before, after, calibration)
+
+    assert tip == pytest.approx((x, y), abs=10)
 
 
 def _rotated(direction, degrees):

@@ -230,7 +230,7 @@ def _hides_shaft(pixels: np.ndarray, calibration: Calibration) -> bool:
 
 
 def _dart_pixels(
-    blobs: list[np.ndarray], target: np.ndarray, calibration: Calibration
+    blobs: list[np.ndarray], target: np.ndarray, calibration: Calibration, rest: bool
 ) -> tuple[np.ndarray, np.ndarray] | None:
     """Pixel des Darts und seine Richtung: größte Gruppe von Flecken, die ins Ziel reicht."""
 
@@ -274,6 +274,13 @@ def _dart_pixels(
             if not spines or len(extended[0]) > len(spine):
                 found = extended
         groups.append(found)
+    if rest and not any(groups):
+        # Vom Schaft erreicht nur ein kleiner Rest das Ziel: dann gilt das Stück davor
+        groups = [
+            group(pixels, True)
+            for pixels, _ in parts
+            if _is_elongated(pixels) and is_possible(pixels)
+        ]
     return max(filter(None, groups), key=lambda g: len(g[0]), default=None)
 
 
@@ -330,14 +337,20 @@ def _shaft_points(centers: np.ndarray) -> np.ndarray:
 
 
 def _fit(
-    parts: list[np.ndarray], calibration: Calibration, disc: np.ndarray, margin: int
+    parts: list[np.ndarray], calibration: Calibration, disc: np.ndarray, margin: int, rest: bool
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
     """Pixel des Darts, sichtbares Spitzenende und Richtung dorthin."""
     # Weiter außen nur, wenn innen nichts ist: neben der Wertung, dann knapp neben der Scheibe
-    found = (
-        _dart_pixels(parts, disc_mask(calibration, TIP_RADIUS_MM), calibration)
-        or _dart_pixels(parts, disc, calibration)
-        or _dart_pixels(parts, _widened(disc, margin), calibration)
+    targets = (disc_mask(calibration, TIP_RADIUS_MM), disc, _widened(disc, margin))
+    # Ein Rest, der das Ziel erreicht, zählt erst, wenn keine Weite sonst etwas findet
+    found = next(
+        (
+            found
+            for with_rest in ((False, True) if rest else (False,))
+            for target in targets
+            if (found := _dart_pixels(parts, target, calibration, with_rest))
+        ),
+        None,
     )
     if found is None:
         return None
@@ -391,11 +404,12 @@ def find_dart_axis(
     # Liegt ein Fleck in der Scheibe, ist weiter außen eher Bewegung im Hintergrund
     on_board = any(_touches(part, disc) for part in parts)
     margin = EDGE_MARGIN_PX if on_board else CLEAR_BOARD_MARGIN_PX
-    found = _fit(parts, calibration, disc, margin)
+    found = _fit(parts, calibration, disc, margin, rest=True)
     if found is None:
         return None
     if _wide_ahead(*found):
-        found = _fit(_parts(_without_wide_areas(changed)), calibration, disc, margin) or found
+        thin = _parts(_without_wide_areas(changed))
+        found = _fit(thin, calibration, disc, margin, rest=False) or found
     _, tip, direction = found
     tail = tip - LINE_LENGTH_PX * direction
     return (float(tail[0]), float(tail[1])), (float(tip[0]), float(tip[1]))

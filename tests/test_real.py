@@ -20,7 +20,6 @@ CAUSES = {
     "real-tip-3": "Achsen widersprechen sich, cam3 schief: 7 statt 16",
     "real-tip-4": "Schnittpunkt knapp jenseits des Drahts, Nachbar dicht daneben: 20 statt 5",
     # Nachbar
-    "real-beside-stuck-2": "Schaft in cam2 verdeckt, dort keine Achse: nichts statt 5",
     "real-beside-stuck-3": "cam3 etwa 6 px schief, auch ohne cam2 falsch: T13 statt 13",
 }
 
