@@ -21,10 +21,11 @@ uv run pytest -k <Teil des Testnamens>
 - `game_storage.py`: Spieler und Spiele als JSON unter `data/`; jede Zuweisung an `LiveSession._game` speichert das Spiel
 - Ansagen: `web/calls.py` leitet sie aus altem und neuem `Standing` ab (`LiveSession._announcing` um jede Änderung am Spiel), `static/calls.js` spielt sie nur ab
 - `web/app.py` (Kalibrierung) läuft allein (`web`) und in `live` zur Neukalibrierung einzelner Kameras; `web/server.py` verdrahtet
+- `tools/synth/`: künstliche Testwürfe, Rendern mit `uv run --group synth`, Befehle in [docs/bedienung.md](docs/bedienung.md#künstliche-testsätze); ohne die Gruppe werden die Rendertests übersprungen
 
 ## Hinweise
 
-- `tests/test_recorded.py` wertet die Würfe über `tools/record.py` aus, nicht über `scene.recognize`
+- `tests/test_recorded.py` wertet die Würfe über `tools/record.py` aus, also ohne Bild der leeren Scheibe
 - `resources/`: fremde Projekte als Referenz, nicht Teil dieses Codes
 - Sprache in Code-Kommentaren, Meldungen, Doku und Commits: Deutsch, Bezeichner Englisch
 - Design und Tasks: `.agents/changes/`
@@ -34,12 +35,13 @@ uv run pytest -k <Teil des Testnamens>
 - Fehler für den Nutzer: Unterklassen von `CameraError`, die CLI gibt sie ohne Stacktrace aus
 - OpenCV meldet fehlende macOS-Freigabe nicht gesondert, daher steht der Hinweis in den Meldungen
 - `vision/scene.py`: Schwellwerte sind an `tests/fixtures/dart-*` gemessen, die Folgen baut `tests/sequence.py`
-- `dart_axis.py`: am Scheibenrand ragt bewegter Hintergrund ins Bild, daher zuerst bis `TIP_RADIUS_MM` suchen, nur ohne Fund auf der ganzen Scheibe und zuletzt knapp daneben (`EDGE_MARGIN_PX`)
+- `dart_axis.py`: am Scheibenrand ragt bewegter Hintergrund ins Bild, daher zuerst bis `TIP_RADIUS_MM` suchen, nur ohne Fund auf der ganzen Scheibe und zuletzt knapp daneben (`EDGE_MARGIN_PX`, ohne Fleck ab `MIN_PART_PX` in der Scheibe `CLEAR_BOARD_MARGIN_PX`)
 - Windows: Auflisten und Öffnen über DSHOW (MSMF fehlt in `opencv-python-headless`), MJPG erst nach der Bildgröße setzen, sonst öffnet die dritte Kamera nicht
 - Bilder nur über `image_file.py` lesen und schreiben, `cv2.imread`/`imwrite` scheitern unter Windows an Umlauten im Pfad; Ruff verbietet beide (`TID251`)
 - Kameras immer über die unique ID ansprechen, nie den Index vorgeben oder speichern
 - Welche Kamera welche Kalibrierung hat, entscheidet der Bildabgleich (`match_cameras`), nicht die gespeicherte ID; dessen Schwellwerte sind an `tests/fixtures/dart-*` gemessen
 - Scheibenmaße meinen die Drahtmitte (gemessen), nicht die Normmaße; Änderungen gegen `tests/fixtures/throw-01/calibration.json` prüfen
 - Live und Wiedergabe erkennen über `vision.scene.recognize` mit den Kameras aus `Shot.changed` und der leeren Scheibe aus `Shot.empty` (blendet steckende Darts aus); Aufnahmen speichern beides und das volle Bild, sonst weicht die Wiedergabe ab
+- `scene.recognize` durchsucht Kameras ohne Achse ein zweites Mal mit `RETRY_DIFF_THRESHOLD`, ein so gefundener Treffer ist höchstens "knapp"; `detect` und `tools/record.py` rufen ebenfalls `recognize`
 - Dartrichtung: `Calibration.dart_direction` schätzt sie aus der Homographie. `dart_axis.py` bestimmt damit das Spitzenende (nicht über die Breite der Flights) und verwirft Flecken und Linien, die mehr als etwa 70° abweichen
 - `ImageLine` und `BoardLine`: der zweite Punkt ist das sichtbare Spitzenende, `locate` entscheidet damit bei widersprüchlichen Linien

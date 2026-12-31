@@ -112,6 +112,42 @@ def test_dart_direction_matches_point_above_board(focal, position, scale):
     np.testing.assert_allclose(actual, expected, atol=1e-6)
 
 
+@pytest.mark.parametrize("focal,position", POSES)
+@pytest.mark.parametrize("scale", [1, -2])
+def test_camera_position_is_recovered(focal, position, scale):
+    homography, _ = _synthetic_camera(focal, position)
+    calibration = Calibration(scale * homography / homography[2, 2], IMAGE_SIZE)
+
+    np.testing.assert_allclose(calibration.camera_position(), position, atol=1e-6)
+
+
+def test_camera_position_keeps_distance_with_imperfect_homography():
+    """Hauptpunkt neben der Bildmitte: die Achsen der Scheibe stehen nicht mehr genau senkrecht."""
+    homography, _ = _synthetic_camera(700, (0, -350, 300))
+    shifted = np.array([[1, 0, -60], [0, 1, 0], [0, 0, 1]]) @ homography
+    calibration = Calibration(shifted, IMAGE_SIZE)
+    width, height = IMAGE_SIZE
+    focal = calibration._camera()[0]
+    intrinsic = np.array([[focal, 0, width / 2], [0, focal, height / 2], [0, 0, 1]])
+    pose = np.linalg.solve(intrinsic, shifted)
+    distance = np.linalg.norm(pose[:, 2]) / np.linalg.norm(pose[:, :2], axis=0).mean()
+
+    # Eine Drehung ändert den Abstand zur Scheibenmitte nicht
+    np.testing.assert_allclose(np.linalg.norm(calibration.camera_position()), distance)
+
+
+@pytest.mark.parametrize(
+    "homography",
+    [
+        [[2, 0, 640], [0, -2, 360], [0, 0, 1]],
+        [[2, 0, 640], [0, -1, 360], [0, 0, 1]],
+    ],
+    ids=["frontal", "keine Brennweite passt"],
+)
+def test_camera_position_is_none_without_focal_length(homography):
+    assert Calibration(np.array(homography, float), IMAGE_SIZE).camera_position() is None
+
+
 # Je Kamera und Wurf dart-01 bis dart-13, an den Bildern abgelesen: (Spitze, Punkt Richtung Flights)
 RECORDED_DARTS = {
     "cam1": [

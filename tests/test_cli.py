@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -99,6 +100,36 @@ def test_detect_scores_new_dart(after, output, images, only_d15, calibrations, t
     assert status == 0
     assert output in capsys.readouterr().out
     assert len(list(control.glob("*-axis.png"))) == 3
+
+
+def test_detect_scores_like_live_with_camera_positions(tmp_path, capsys):
+    """Ohne Kameraorte zieht eine längs blickende Kamera den Dart in D11."""
+    fixture = Path(__file__).parent / "fixtures" / "synth-lengthwise-1"
+
+    status = cli.main(
+        ["detect", str(fixture), "--before", "before", "--after", "after", "--out", str(tmp_path)]
+    )
+
+    assert status == 0
+    assert "Feld 11, 11 Punkte, knapp (2 Kameras)" in capsys.readouterr().out
+
+
+def test_detect_searches_again_like_live(
+    faint_third_camera, images, only_d15, calibrations, tmp_path, capsys
+):
+    ids = {name: name for name in images}
+    storage.save_calibration(tmp_path, images, ids, calibrations)
+    for label, frames in (("before", images), ("after", only_d15)):
+        frame_set = FrameSet(tuple(Frame(n, i, 0.0) for n, i in frames.items()))
+        storage.save_frames(frame_set, tmp_path, label, ids, calibrations)
+
+    status = cli.main(
+        ["detect", str(tmp_path), "--before", "before", "--after", "after"]
+        + ["--out", str(tmp_path / "control")]
+    )
+
+    assert status == 0
+    assert "Feld D15, 30 Punkte, knapp (3 Kameras)" in capsys.readouterr().out
 
 
 def test_live_without_calibration_gives_message(tmp_path, capsys):

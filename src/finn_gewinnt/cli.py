@@ -20,8 +20,8 @@ from finn_gewinnt.game_storage import GameStorage
 from finn_gewinnt.image_file import write_image
 from finn_gewinnt.measure import CameraStats, summarize
 from finn_gewinnt.vision.calibration import match_cameras
-from finn_gewinnt.vision.dart_axis import find_dart_axis
-from finn_gewinnt.vision.locate import Hit, locate
+from finn_gewinnt.vision.locate import Hit
+from finn_gewinnt.vision.scene import recognize
 
 DEFAULT_SECONDS = 30.0
 MIN_FPS = 25.0
@@ -94,22 +94,22 @@ def _format_hit(hit: Hit | None) -> str:
 def _detect(args: argparse.Namespace) -> int:
     calibrations = storage.load_calibrations(args.calibration or args.folder)
     before = {f.camera: f.image for f in ReplaySource(args.folder, args.before).read().frames}
-    lines = []
+    after = {f.camera: f.image for f in ReplaySource(args.folder, args.after).read().frames}
+    for name in after:
+        if name not in calibrations:
+            raise RecordingError(f"Keine Kalibrierung für {name}.")
+    found = recognize(before, after, None, {n: c for n, (_, c) in calibrations.items()}, after)
     args.out.mkdir(parents=True, exist_ok=True)
-    for frame in ReplaySource(args.folder, args.after).read().frames:
-        if frame.camera not in calibrations:
-            raise RecordingError(f"Keine Kalibrierung für {frame.camera}.")
-        calibration = calibrations[frame.camera][1]
-        axis = find_dart_axis(before[frame.camera], frame.image, calibration)
-        image = frame.image.copy()
+    for name, frame in after.items():
+        axis = found.axes.get(name)
+        image = frame.copy()
         if axis:
-            lines.append(calibration.to_board(axis))
             tail, tip = (tuple(map(round, point)) for point in axis)
             cv2.line(image, tail, tip, AXIS_COLOR, 2)
         else:
-            print(f"{frame.camera}: keine Dartachse")
-        write_image(args.out / f"{frame.camera}-axis.png", image)
-    print(_format_hit(locate(lines)))
+            print(f"{name}: keine Dartachse")
+        write_image(args.out / f"{name}-axis.png", image)
+    print(_format_hit(found.hit))
     print(f"Kontrollbilder: {args.out}")
     return 0
 
