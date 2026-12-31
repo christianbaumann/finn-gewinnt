@@ -375,8 +375,7 @@ def _shaft_slices(
     """Mitten der schmalen Scheibchen auf Schaft und Barrel.
 
     Die hinteren entfallen, wenn sie der Linie davor widersprechen. Ist davor zu wenig für diesen
-    Vergleich, beginnen an der ersten breiten Stelle die Flights, reicht es davor und dahinter
-    für eine Linie.
+    Vergleich, enden Schaft und Barrel an der ersten breiten Stelle.
     """
     toward_tip = direction if direction @ calibration.dart_direction(centers[0]) < 0 else -direction
     along = centers @ toward_tip
@@ -384,9 +383,13 @@ def _shaft_slices(
     front = narrow & (along.max() - along <= SHAFT_POSITION * np.ptp(along))
     rear = narrow & ~front
     if front.sum() < MIN_FRONT_SLICES:
-        ahead = narrow & (along > along[~narrow].max(initial=-np.inf))
-        if min(ahead.sum(), (narrow & ~ahead).sum()) >= MIN_SHAFT_SLICES:
-            return centers[ahead]
+        ahead = along > along[~narrow].max(initial=-np.inf)
+        # Ein kürzeres Stück davor ist eher ein Rest neben einem steckenden Dart
+        long_enough = ahead.sum() * SLICE_PX >= MIN_LENGTH_PX
+        if long_enough and (narrow & ~ahead).sum() >= MIN_SHAFT_SLICES:
+            line = _principal_axis(_shaft_points(centers[ahead]))
+            if _toward_tip(*line, calibration) is not None:
+                return centers[ahead]
     elif rear.any():
         line = _principal_axis(_shaft_points(centers[front]))
         if np.median(np.abs(_across(centers[rear], *line))) > MAX_REAR_OFFSET_PX:

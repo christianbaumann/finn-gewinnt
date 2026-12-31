@@ -15,7 +15,7 @@ from finn_gewinnt.vision.scene import recognize
 FIXTURES = Path(__file__).parent / "fixtures"
 CAUSES = {
     # Nachbar
-    "real-beside-stuck-3": "cam2 folgt dem Flügelrand statt dem Barrel, von Hand 13 statt T13",
+    "real-beside-stuck-3": "cam2 folgt dem Flügel statt dem Barrel, ohne Korrektur T13 statt 13",
 }
 
 
