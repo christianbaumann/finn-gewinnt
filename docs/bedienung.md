@@ -140,6 +140,31 @@ uv run python -m tools.synth.report data/synth/referenz-schwierig \
 - `report --save <Datei>` hält einen Lauf für den späteren Vergleich fest.
 - Kontrollsatz: `--seed 2 --out data/synth/kontrolle/<satz>-<teil>`, nur messen, nie daran einstellen.
 
+### Gemessene Sätze neu erzeugen
+
+Die Sätze zu den Ergebnissen in [Genauigkeit](genauigkeit.md) sind gelöscht, nur die Vergleichsläufe `baseline-*.json` liegen noch in `data/synth`. Bytegleich entstehen sie nur mit dem Code von `e851281`: Die wie echt verteilten Würfe schätzen die Neigung mit der Erkennung, und die hat sich seitdem geändert.
+
+Vorher prüfen, dass die Quellaufnahmen noch zu den [Hashes](genauigkeit.md#stand-der-daten) passen. Dann im Hauptordner (bash oder zsh, 19 GB, rund 40 Minuten):
+
+```sh
+root=$PWD
+git worktree add --detach .agents/worktrees/synth e851281
+cd .agents/worktrees/synth
+for set in referenz varianten; do
+  for run in "1 $root/data/synth" "2 $root/data/synth/kontrolle"; do
+    seed=${run%% *} out=${run#* }
+    uv run --group synth python -m tools.synth.generate $set schwierig \
+        --count 120 --seed $seed --data "$root/data" --out "$out/$set-schwierig"
+    uv run --group synth python -m tools.synth.generate $set wie-echt \
+        --count 40 --seed $seed --data "$root/data" --out "$out/$set-wie-echt"
+  done
+done
+cd "$root"
+git worktree remove .agents/worktrees/synth
+```
+
+Danach mit dem aktuellen Code auswerten, wie oben. Mit anderer Anzahl (`--count`) entstehen andere Würfe.
+
 ## Testwürfe aufnehmen
 
 Nach dem Kalibrieren:

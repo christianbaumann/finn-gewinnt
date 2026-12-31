@@ -183,7 +183,7 @@ Alle 70 falschen Würfe mit Startwert 1 angesehen, je einer Hauptursache zugeord
 
 ### Stand der Daten
 
-Die Sätze liegen als `data/synth/<satz>-<teil>` und `data/synth/kontrolle/<satz>-<teil>` (je Startwert 9,6 GB), die Vergleichsläufe daneben als `baseline-<satz>-<teil>.json` (mit `report.py --compare`). Sie gelten für diese Quellen. Die Kalibrierung steht in den `meta.json`, der SHA-256 geht über Namen und Inhalt aller Dateien, gekürzt:
+Die Sätze lagen als `data/synth/<satz>-<teil>` und `data/synth/kontrolle/<satz>-<teil>` (je Startwert 9,6 GB) und sind seit 2026-12-31 gelöscht, siehe [Gemessene Sätze neu erzeugen](bedienung.md#gemessene-sätze-neu-erzeugen). Die Vergleichsläufe liegen weiter daneben als `baseline-<satz>-<teil>.json` (mit `report.py --compare`). Sie gelten für diese Quellen. Die Kalibrierung steht in den `meta.json`, der SHA-256 geht über Namen und Inhalt aller Dateien, gekürzt:
 
 ```sh
 cd data/turns
@@ -196,7 +196,7 @@ find . -type f ! -name .DS_Store | LC_ALL=C sort | tr '\n' '\0' | xargs -0 shasu
 | `data/turns-check` | 24 | `30f66ec6c9221d57` |
 | `data/turns-check2` | 30 | `879e13d129449b7b` |
 
-Neue Aufnahmen in `data/turns` ändern die wie echt verteilten Würfe: `live --turns <anderer Ordner>` nutzen oder den Vergleich an den vorhandenen Sätzen führen.
+Neue Aufnahmen in `data/turns` ändern die wie echt verteilten Würfe: `live --turns <anderer Ordner>` nutzen, sonst lassen sich diese Sätze nicht gleich neu erzeugen.
 
 ## Schiefe Achsen (2026-12-30)
 

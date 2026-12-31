@@ -1,5 +1,6 @@
 ---
 id: 01
+status: done
 dependencies: []
 ---
 
@@ -22,17 +23,27 @@ dependencies: []
 
 ## Work
 
-* [ ] Befehl `start` mit `--port`, `--data`, `--turns`
-* [ ] Moduswahl als Schleife: Kalibrierung fehlt, ist unlesbar oder hat nicht alle 3 Kameras -> Erstkalibrierung, sonst wie `live` (samt Zuordnung von Hand). Ursache ins Terminal
-* [ ] `GET /api/mode` auf den Servern für Kalibrierung, Zuordnung und Spiel
-* [ ] `mode.js`: auf den Zielmodus warten und neu laden, ersetzt `openLive` in `assign.js`
-* [ ] Erstkalibrierung endet nach "Speichern", die Seite wartet auf die Spielseite
-* [ ] README (Start) und `docs/bedienung.md` auf `start` anpassen, `CLAUDE.md` (Aufbau) ergänzen
+* [x] Befehl `start` mit `--port`, `--data`, `--turns`
+* [x] Moduswahl als Schleife: Kalibrierung fehlt, ist unlesbar oder hat nicht alle 3 Kameras -> Erstkalibrierung, sonst wie `live` (samt Zuordnung von Hand). Ursache ins Terminal
+* [x] `GET /api/mode` auf den Servern für Kalibrierung, Zuordnung und Spiel
+* [x] `mode.js`: auf den Zielmodus warten und neu laden, ersetzt `openLive` in `assign.js`
+* [x] Erstkalibrierung endet nach "Speichern", die Seite wartet auf die Spielseite
+* [x] README (Start) und `docs/bedienung.md` auf `start` anpassen, `CLAUDE.md` (Aufbau) ergänzen
 
 ## Verification
 
-* [ ] Ohne Kalibrierung: kalibrieren, "Speichern", die Spielseite erscheint ohne weiteren Befehl
-* [ ] Mit vollständiger Kalibrierung erscheint sofort die Spielseite
-* [ ] Eine kaputte `meta.json` führt in die Kalibrierung und nennt die Ursache im Terminal
-* [ ] `web` und `live` verhalten sich wie bisher
-* [ ] Relevante Tests, `uv run ruff check` und `uv run ruff format --check` sind grün
+* [x] Ohne Kalibrierung: kalibrieren, "Speichern", die Spielseite erscheint ohne weiteren Befehl
+  **Note:** `test_start_calibrates_and_then_shows_the_game_page`, `tests/test_cli.py`; Windows-Lauf 52937754289
+* [x] Mit vollständiger Kalibrierung erscheint sofort die Spielseite
+  **Note:** `tests/test_cli.py`
+* [x] Eine kaputte `meta.json` führt in die Kalibrierung und nennt die Ursache im Terminal
+  **Note:** `tests/test_cli.py`
+* [x] `web` und `live` verhalten sich wie bisher
+  **Note:** bestehende Tests, Lauf 52937754289
+* [x] Relevante Tests, `uv run ruff check` und `uv run ruff format --check` sind grün
+  **Note:** Lauf 52937754289 (152 passed), Ruff lokal
+
+## Notes
+
+* `server.py` liefert noch keinen Folgemodus, kommt mit `POST /api/mode` in Task 04
+* `POST /api/save` meldet zusätzlich `continues`; eine unlesbare `meta.json` wird beim Speichern ersetzt
