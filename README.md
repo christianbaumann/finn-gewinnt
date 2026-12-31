@@ -38,6 +38,8 @@ Scheibe leeren, 3 Kameras wählen, "Bilder aufnehmen", je Kamera 4 Drahtkreuzung
 
 ![Kalibrierte Kamera mit Linien und Zahlen](docs/images/kalibrierung.png)
 
+Später geht das auch während des Spiels über "Kalibrierung" auf der Spielseite.
+
 ## Spielen
 
 Werfen, Ergebnis prüfen, bei Bedarf korrigieren und "Aufnahme bestätigen" (speichert die Bilder), Darts ziehen.

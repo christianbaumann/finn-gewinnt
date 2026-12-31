@@ -7,7 +7,7 @@ import numpy as np
 import uvicorn
 
 from finn_gewinnt import storage
-from finn_gewinnt.cameras.source import FrameSource
+from finn_gewinnt.cameras.source import CAMERA_COUNT, FrameSource
 from finn_gewinnt.game_storage import GameStorage
 from finn_gewinnt.vision.calibration import Calibration
 from finn_gewinnt.web.app import create_app
@@ -63,14 +63,16 @@ def choose_cameras(
 
 
 def create_session_app(session: LiveSession, data_dir: Path):
-    """Live-Anzeige samt Neukalibrierung einzelner Kameras."""
+    """Live-Anzeige samt Neukalibrierung einer oder aller Kameras."""
 
     def reload() -> None:
         saved = storage.load_calibrations(data_dir)
         calibrations = {name: calibration for name, (_, calibration) in saved.items()}
         session.recalibrate(calibrations, storage.load_references(data_dir))
 
-    calibration_app = create_app(SessionCatalog(session), data_dir, required=1, on_save=reload)
+    calibration_app = create_app(
+        SessionCatalog(session), data_dir, counts=(1, CAMERA_COUNT), on_save=reload
+    )
     return create_live_app(session, calibration_app)
 
 

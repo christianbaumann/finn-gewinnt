@@ -615,6 +615,47 @@ def test_moved_camera_warning_leads_to_recalibration(page, tmp_path):
         session.stop()
 
 
+def test_recalibrating_all_cameras_from_a_running_game(page, tmp_path):
+    images = throw(1, "before")
+    ids = {name: name for name in images}
+    data = tmp_path / "calibration"
+    storage.save_calibration(data, images, ids, calibrations())
+    session = LiveSession(Board(images), calibrations(), tmp_path / "turns", ids, images)
+    session.start_game(Game(("Anna", "Ben"), 1))
+    enter_turn(session, T20)
+    with serve(create_session_app(session, data)) as server_url:
+        session.start()
+        expect = sync_api.expect
+        page.goto(server_url)
+        rest = page.locator("#players .rest")
+        expect(rest).to_have_text(["441", "501"])
+        expect(page.locator("#status")).to_have_text("0/3 Darts")
+        menu = page.locator("#recalibrate summary")
+        everything = page.get_by_role("link", name="alle", exact=True)
+
+        menu.click()
+        everything.click()
+        expect(page.locator("#embedded")).to_contain_text("Darts ziehen")
+        page.get_by_role("link", name="Zurück").click()
+        expect(rest).to_have_text(["441", "501"])
+
+        menu.click()
+        everything.click()
+        expect(page.locator("#slots img")).to_have_count(3)
+        page.click("#capture")
+        page.wait_for_selector("#calibration:not([hidden])")
+        for name in ("cam1", "cam2", "cam3"):
+            page.click(f"[data-camera={name}]")
+            for point in click_points(calibrations()[name]):
+                click_image(page, point)
+            expect(page.locator(f"[data-camera={name}]")).to_contain_text("✓")
+        page.click("#save")
+
+        expect(rest).to_have_text(["441", "501"])
+        expect(page.locator("#players li").nth(1)).to_have_class("thrower")
+        session.stop()
+
+
 def test_choosing_cameras_by_hand_ends_the_selection_server(page):
     images = throw(1, "before")
     with socket.socket() as sock:

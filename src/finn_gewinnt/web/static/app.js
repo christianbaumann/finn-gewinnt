@@ -1,7 +1,8 @@
 const CAMERA_COUNT = 3;
 const WIRES = ["20 und 1", "6 und 10", "3 und 19", "11 und 14"];
 
-// Gesetzt beim Neukalibrieren einer Kamera aus der Live-Anzeige
+// Aus der Live-Anzeige heraus, mit ?camera= nur für eine Kamera
+const EMBEDDED = location.pathname.startsWith("/kalibrierung");
 const ONLY = new URLSearchParams(location.search).get("camera");
 
 const $ = (id) => document.getElementById(id);
@@ -44,7 +45,8 @@ async function listCameras() {
     for (const camera of found) {
       select.add(new Option(`${camera.name} [${camera.id}]`, camera.id));
     }
-    if (suggested[slot]) select.value = suggested[slot].id;
+    const preferred = found.find((c) => c.name === name) ?? suggested[slot];
+    if (preferred) select.value = preferred.id;
     const preview = document.createElement("img");
     preview.alt = `Vorschau ${name}`;
     const show = () => (preview.src = `api/preview.jpg?id=${encodeURIComponent(select.value)}`);
@@ -210,7 +212,7 @@ async function click(event) {
 
 async function save() {
   const { folder, continues } = await api("api/save", {});
-  if (ONLY) return location.assign("../");
+  if (EMBEDDED) return location.assign("../");
   say(`Gespeichert in ${folder}.`);
   if (!continues) return;
   say(`Gespeichert in ${folder}. Die Spielseite folgt ...`);
@@ -224,4 +226,5 @@ $("capture").addEventListener("click", guard(capture));
 canvas.addEventListener("click", guard(click));
 $("reset").addEventListener("click", reset);
 $("save").addEventListener("click", guard(save));
+$("embedded").hidden = !EMBEDDED;
 guard(listCameras)();
