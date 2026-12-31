@@ -816,7 +816,7 @@ def test_switches_between_no_cameras_simulation_and_calibration(
     page, images, tmp_path, monkeypatch
 ):
     """`start` ohne Kameras: die Schalter führen unter derselben Adresse durch die Modi."""
-    plugged = []
+    plugged, once = [], []  # `once`: Antworten, die nur für eine Suche gelten
 
     class Cameras:
         def __init__(self, indices):
@@ -831,7 +831,7 @@ def test_switches_between_no_cameras_simulation_and_calibration(
         def __exit__(self, *exc):
             pass
 
-    monkeypatch.setattr(live, "list_cameras", lambda: list(plugged))
+    monkeypatch.setattr(live, "list_cameras", lambda: once.pop() if once else list(plugged))
     monkeypatch.setattr(live, "LiveCameras", Cameras)
     monkeypatch.setattr(server, "LiveCatalog", lambda: ReplayCatalog(FIXTURE))
     monkeypatch.setattr(cli, "DATA_DIR", tmp_path)
@@ -859,6 +859,13 @@ def test_switches_between_no_cameras_simulation_and_calibration(
         expect(notice).to_contain_text("0 USB-Kameras")
         page.get_by_role("button", name="Erneut suchen").click()
         expect(page.get_by_role("button", name="Erneut suchen")).to_be_enabled()
+
+        # Die Suche gelingt, danach fehlen die Kameras wieder: derselbe Modus, neuer Server
+        once.append([live.CameraInfo(n, "Kamera", f"replay-cam{n + 1}", True) for n in range(3)])
+        page.evaluate("window.stale = true")
+        page.get_by_role("button", name="Erneut suchen").click()
+        page.wait_for_function("!window.stale")
+        expect(notice).to_contain_text("0 USB-Kameras")
 
         page.get_by_role("button", name="Simulation starten").click()
         expect(page.locator("#simulation")).to_be_visible()
