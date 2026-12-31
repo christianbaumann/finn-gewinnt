@@ -1,3 +1,6 @@
+import json
+import re
+
 import numpy as np
 import pytest
 from conftest import FIXTURE
@@ -7,7 +10,7 @@ from finn_gewinnt import storage
 from finn_gewinnt.domain import board
 from finn_gewinnt.domain.board import polar
 from finn_gewinnt.web import app as web_app
-from finn_gewinnt.web.app import create_app
+from finn_gewinnt.web.app import STATIC_DIR, create_app
 from finn_gewinnt.web.assign_app import create_assign_app
 from finn_gewinnt.web.cameras import ReplayCatalog
 from finn_gewinnt.web.live_app import create_live_app
@@ -159,3 +162,19 @@ def test_start_pages_are_not_cached(app, tmp_path):
     client = TestClient(apps[app](), base_url="http://localhost")
 
     assert client.get("/").headers["cache-control"] == "no-store"
+
+
+def test_every_listed_recording_is_served(tmp_path):
+    # Ohne Bildquelle wie in der Simulation, die Spielseite der Kameras hat dieselben Dateien
+    app = create_live_app(LiveSession(None, {}, tmp_path, {}))
+    client = TestClient(app, base_url="http://localhost")
+    script = client.get("/calls.js").text
+    listed = json.loads(re.search(r"const CLIPS = (\[.*?\]);", script).group(1))
+
+    assert sorted(listed) == sorted(
+        path.name for path in (STATIC_DIR / "ansagen-echt").glob("*.mp3")
+    )
+    for name in listed:
+        answer = client.get(f"/ansagen-echt/{name}")
+        assert answer.headers["content-type"] == "audio/mpeg"
+        assert answer.content

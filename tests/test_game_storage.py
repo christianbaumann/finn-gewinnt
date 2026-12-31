@@ -331,3 +331,16 @@ def test_player_endpoints(store, tmp_path):
         assert message in response.json()["detail"]
 
     assert client.delete("/api/players/A%2FB%3F%23").json() == list(NAMES[:2])
+
+
+def test_single_out_is_saved_and_older_games_play_double_out(store):
+    game = Game(NAMES, 1, single_out={NAMES[0]})
+    store.save_game("1", game, Status.RUNNING)
+
+    assert GameStorage(store.folder).load_running_game()[1] == game
+
+    content = json.loads(files(store)[0].read_text(encoding="utf-8"))
+    del content["single_out"]
+    files(store)[0].write_text(json.dumps(content), encoding="utf-8")
+
+    assert GameStorage(store.folder).load_running_game()[1].single_out == frozenset()

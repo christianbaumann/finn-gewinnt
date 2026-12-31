@@ -72,3 +72,24 @@ def test_suggests_nothing_for_an_unfinishable_rest(rest):
 )
 def test_suggests_the_usual_way(rest, darts, expected):
     assert labels(rest, darts) == expected
+
+
+@pytest.mark.parametrize(
+    "rest, darts, expected",
+    [
+        (1, 3, "1"),
+        (10, 1, "10"),
+        (40, 3, "D20"),
+        (57, 1, "T19"),
+        (71, 3, "T20 11"),
+        (180, 3, "T20 T20 T20"),
+    ],
+)
+def test_single_out_suggests_any_field_to_finish(rest, darts, expected):
+    way = suggest_checkout(rest, darts, double_out=False)
+
+    assert " ".join(field.label for field in way) == expected
+
+
+def test_single_out_suggests_nothing_above_the_highest_turn():
+    assert suggest_checkout(181, double_out=False) is None
