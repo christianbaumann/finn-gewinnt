@@ -113,6 +113,21 @@ class Calibration:
         normal = np.cross(np.r_[a1 / focal, w1], np.r_[a2 / focal, w2])
         return float(focal), normal / np.linalg.norm(normal)
 
+    def camera_position(self) -> np.ndarray | None:
+        """Ort der Kamera in Scheiben-mm, None wenn die Homografie keine Brennweite festlegt."""
+        with np.errstate(divide="ignore", invalid="ignore"):
+            focal, _ = self._camera()
+        if not np.isfinite(focal):
+            return None
+        width, height = self.size
+        intrinsic = np.array([[focal, 0, width / 2], [0, focal, height / 2], [0, 0, 1]])
+        pose = np.linalg.solve(intrinsic, self.board_to_image)
+        pose /= np.linalg.norm(pose[:, :2], axis=0).mean()
+        # Die Scheibe liegt vor der Kamera
+        first, second, translation = (pose if pose[2, 2] > 0 else -pose).T
+        u, _, vt = np.linalg.svd(np.column_stack([first, second, np.cross(first, second)]))
+        return -(u @ vt).T @ translation
+
     def dart_direction(self, pixel: ImagePoint) -> np.ndarray:
         """Einheitsvektor im Bild von der Spitze zu den Flights.
 
