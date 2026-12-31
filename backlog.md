@@ -63,3 +63,9 @@ Soll: Auswertung je Spieler über alle gespeicherten Spiele, z. B. Average, höc
 Ist: Die Ansagen spricht die männliche britische KI-Stimme `bm_george` (Kokoro-82M).
 
 Soll: Weibliche, hauchige Variante mit der Kokoro-Stimme `af_nicole` (amerikanisch). Zu prüfen: Verständlichkeit aus Wurfentfernung.
+
+## Nicht erkannter Dart ohne Hinweis
+
+Ist: Bemerkt die Erkennung eine Änderung, findet aber keinen Treffer, zeigt die Live-Ansicht nichts an. Der Dart fehlt nur in der Liste.
+
+Soll: Ein Hinweis erscheint, damit der Treffer oder Abpraller ergänzt wird.
