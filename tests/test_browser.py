@@ -95,6 +95,7 @@ def test_calibrate_all_cameras_and_save(url, page, truth, tmp_path):
     message = page.locator("#message")
     page.goto(url)
     expect(page.locator("#slots img")).to_have_count(3)
+    expect(page.locator("#embedded")).to_be_hidden()
     page.click("#capture")
 
     page.wait_for_selector("#calibration:not([hidden])")
@@ -632,6 +633,15 @@ def test_recalibrating_all_cameras_from_a_running_game(page, tmp_path):
         expect(page.locator("#status")).to_have_text("0/3 Darts")
         menu = page.locator("#recalibrate summary")
         everything = page.get_by_role("link", name="alle", exact=True)
+        links = page.locator("#recalibrate a")
+        expect(links).to_have_text(["cam1", "cam2", "cam3", "alle"])
+
+        menu.click()
+        page.get_by_role("link", name="cam2", exact=True).click()
+        expect(page.locator("h1")).to_have_text("Neukalibrierung cam2")
+        expect(page.locator("#slots img")).to_have_count(1)
+        page.get_by_role("link", name="Zurück").click()
+        expect(rest).to_have_text(["441", "501"])
 
         menu.click()
         everything.click()
@@ -712,7 +722,7 @@ def test_simulation_plays_a_leg_by_clicking_the_board(page, tmp_path):
         expect = sync_api.expect
         page.goto(server_url)
         expect(page.locator("#simulation")).to_be_visible()
-        for hidden in ("#status", "#confirm"):
+        for hidden in ("#status", "#confirm", "#recalibrate"):
             expect(page.locator(hidden)).to_be_hidden()
         expect(page.locator("#cameras img")).to_have_count(0)
 
