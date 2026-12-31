@@ -76,7 +76,7 @@ Danach erscheint wieder die Spielseite, das Spiel läuft weiter. Eine neue Aufna
 
 - Wer mehrere Aufnahmen zurückgeht, gibt die späteren neu ein.
 - Fiel der erste Dart heraus und das Spiel hat weitergeschaltet: "Rückgängig", die übrigen Darts werfen.
-- Zurückgeholte Aufnahmen lassen sich nicht bestätigen, die Bilder sind nicht mehr da. War die Aufnahme bestätigt, nimmt eine Änderung oder ein weiteres "Rückgängig" sie aus `evaluate`.
+- Zurückgeholte Aufnahmen lassen sich nicht bestätigen. Korrekturen darin werden mit Bildern gespeichert, solange diese noch da sind: für die letzten 3 gewerteten Aufnahmen, nicht nach Neustart oder Neukalibrierung. War die Aufnahme bestätigt, nimmt eine Änderung oder ein weiteres "Rückgängig" sie aus `evaluate`.
 
 ### Korrigieren
 
@@ -95,11 +95,12 @@ Danach erscheint wieder die Spielseite, das Spiel läuft weiter. Eine neue Aufna
 
 ### Gespeicherte Aufnahmen
 
-Nur bestätigte Aufnahmen landen in `data/turns/<Zeit>-<Aufnahme>/` (anderer Ort: `--turns`):
+Bestätigte und korrigierte Aufnahmen (Treffer geändert, ergänzt oder gelöscht) landen in `data/turns/<Zeit>-<Aufnahme>/` (anderer Ort: `--turns`):
 
 - Bilder: leere Scheibe (`empty1`), je Dart davor (`dartN-before`) und danach (`dartN-after`). Vollbilder (1280x720), Hintergrund samt Personen ist darauf. Ca. 24 MB je Aufnahme.
 - `meta.json`: erkanntes (`recognized`) und bestätigtes (`confirmed`) Ergebnis samt Kalibrierung.
-- Eine spätere Änderung setzt `verified` auf `false`, bis erneut bestätigt wird.
+- Nur Bestätigen setzt `verified` auf `true`, nur solche Aufnahmen wertet `evaluate` aus. Eine spätere Änderung setzt es auf `false`, bis erneut bestätigt wird.
+- Ein von Hand ergänzter Treffer hat nur Bilder, wenn die Erkennung eine Änderung im Bild bemerkt hat.
 
 `data/` ist nicht in Git.
 

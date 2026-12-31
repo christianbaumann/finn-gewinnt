@@ -154,8 +154,8 @@ def test_rejects_unknown_dart_ended_turn_and_invalid_position(client):
 
 def test_saved_turn_replays_to_the_recognized_result(client, session, source, turns):
     play(session, source, *(throw(n, "before") for n in (1, 2, 3)), throw(3, "after"))
-    put(client, "/api/darts/0", BULL)
     assert not turns.exists()
+    put(client, "/api/darts/0", BULL)
 
     confirm(client)
 
@@ -192,6 +192,38 @@ def test_change_after_confirm_revokes_it_and_keeps_removed_dart(client, session,
 
     confirm(client)
     assert saved(turns)[1]["verified"]
+
+
+def test_correction_is_saved_with_images_without_confirm(client, session, source, turns):
+    play(session, source, throw(1, "before"), throw(1, "after"))
+    assert not turns.exists()
+
+    put(client, "/api/darts/0", BULL)
+
+    folder, meta = saved(turns)
+    (dart,) = meta["darts"]
+    assert not meta["verified"]
+    assert (dart["recognized"]["field"], dart["confirmed"]["field"]) == ("D20", "BULL")
+    for key in ("before", "after", "empty"):
+        assert storage.load_images(folder, dart[key])
+
+    client.delete("/api/darts/0?turn=1")
+    assert saved(turns)[1]["darts"][0]["confirmed"] is None
+
+
+def test_correction_after_undo_is_saved_with_images(client, session, source, turns):
+    play(session, source, throw(1, "before"))
+    start(client, "Anna", "Ben")
+    play(session, source, throw(1, "after"))
+    take(client)
+    assert not turns.exists()
+    turn = undo(client).json()["turn"]
+
+    put(client, "/api/darts/0", BULL, turn)
+
+    dart = saved(turns)[1]["darts"][0]
+    assert dart["confirmed"]["field"] == "BULL"
+    assert dart["before"] and dart["after"]
 
 
 def test_hand_added_dart_gets_images_of_the_unrecognized_change(
@@ -643,7 +675,7 @@ def test_recalled_turn_cannot_be_confirmed(client, session, source, turns):
     assert (state["confirmable"], state["verified"]) == (False, True)
     response = client.post("/api/confirm", json={"turn": state["turn"]})
     assert response.status_code == 409
-    assert "Bilder" in response.json()["detail"]
+    assert "Zurückgeholte" in response.json()["detail"]
     assert saved(turns)[1]["verified"]
 
 
@@ -659,7 +691,10 @@ def test_changed_recalled_turn_is_no_longer_evaluated(client, session, source, t
     state = put(client, "/api/darts/0", BULL, state["turn"]).json()
 
     assert (state["verified"], state["confirmable"]) == (False, False)
-    assert saved(turns)[1] == before | {"verified": False}
+    meta = saved(turns)[1]
+    assert not meta["verified"]
+    assert meta["darts"][0]["confirmed"]["field"] == "BULL"
+    assert meta["darts"][0]["before"] == before["darts"][0]["before"]
     with pytest.raises(RecordingError, match="Keine geprüften"):
         accuracy.evaluate(turns)
 
@@ -668,6 +703,8 @@ def test_failed_revocation_of_a_recalled_turn_is_retried(
     client, session, source, turns, monkeypatch
 ):
     confirmed_turn(client, session, source)
+    session._past.clear()  # Bilder weg, wie nach einem Neustart
+    before = saved(turns)[1]
     turn = undo(client).json()["turn"]
 
     def fail(*args):
@@ -678,7 +715,13 @@ def test_failed_revocation_of_a_recalled_turn_is_retried(
         assert put(client, "/api/darts/0", BULL, turn).status_code == 500
 
     assert put(client, "/api/darts/0", BULL, turn).status_code == 200
-    assert not saved(turns)[1]["verified"]
+    # Der alte Ordner behält seine Bilder, die Korrektur kommt in einen neuen
+    old, new = (
+        json.loads((folder / "meta.json").read_text(encoding="utf-8"))
+        for folder in sorted(turns.iterdir(), key=lambda f: f.stat().st_mtime_ns)
+    )
+    assert old == before | {"verified": False}
+    assert new["darts"][0]["confirmed"]["field"] == "BULL"
 
 
 def test_confirmed_turn_dropped_by_a_second_undo_is_no_longer_evaluated(
@@ -691,11 +734,13 @@ def test_confirmed_turn_dropped_by_a_second_undo_is_no_longer_evaluated(
     client.post("/api/confirm", json={"turn": current(client)["turn"]})
     play(session, source, throw(1, "before"))
     undo(client)
-    assert saved(turns)[1]["verified"]
+    # Davor liegt der Ordner der von Hand eingegebenen Aufnahme
+    path = sorted(turns.iterdir())[-1] / "meta.json"
+    assert json.loads(path.read_text(encoding="utf-8"))["verified"]
 
     undo(client)
 
-    assert not saved(turns)[1]["verified"]
+    assert not json.loads(path.read_text(encoding="utf-8"))["verified"]
 
 
 def test_recalled_empty_turn_can_be_confirmed(client):

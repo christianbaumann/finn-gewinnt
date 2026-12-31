@@ -2,6 +2,7 @@
 
 import logging
 import threading
+from collections import deque
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
@@ -30,6 +31,8 @@ from finn_gewinnt.vision.scene import DartsPulled, NewDart, Scene, Shot, Unrecog
 from finn_gewinnt.web.calls import GAME_ON, CallLog, announce
 
 RETRY_S = 1.0
+# So viele gewertete Aufnahmen behalten ihre Bilder für "Rückgängig", je etwa 40 MB
+PAST_TURNS = 3
 AXIS_COLOR = (0, 255, 0)
 FAILURE = "Die Auswertung ist fehlgeschlagen, Details im Terminal."
 
@@ -129,7 +132,8 @@ class _Record:
     unrecognized: Shot | None = None  # gehört zum nächsten von Hand ergänzten Treffer
     folder: Path | None = None
     verified: bool = False
-    recalled: bool = False  # aus dem Spiel zurückgeholt, die Bilder fehlen
+    recalled: bool = False  # aus dem Spiel zurückgeholt, nicht mehr bestätigbar
+    lost: bool = False  # zurückgeholt, die Bilder fehlen
     untouched: bool = False  # zurückgeholt und noch unverändert
 
 
@@ -158,6 +162,7 @@ class LiveSession:
         self._storage_error: str | None = None
         self._calls = CallLog()
         self._record = _Record()
+        self._past: deque[_Record] = deque(maxlen=PAST_TURNS)  # zuletzt gewertete zuletzt
         self._images: dict[str, np.ndarray] = {}
         self._error: str | None = None
         self._lock = threading.Lock()
@@ -218,6 +223,8 @@ class LiveSession:
             self._calibrations = dict(calibrations)
             self._scene = Scene(calibrations, references)
             self._finish_turn()
+            # Alte Bilder passen nicht zur neuen Kalibrierung
+            self._past.clear()
 
     def frames(self) -> list[tuple[str, str, np.ndarray | None]]:
         """Je Kamera Name, unique ID und letztes Bild."""
@@ -236,6 +243,7 @@ class LiveSession:
             self._scene.next_turn()
             self._finish_turn()
             self._confirmed.clear()
+            self._past.clear()
             self._game = game
             self._calls.clear()
             self._calls.add(GAME_ON)
@@ -262,14 +270,15 @@ class LiveSession:
             folder = self._confirmed.pop(len(game.turns), None)
             self._game = game  # speichert, daher erst nach dem Austragen
             self._turn = Turn(self._turn.number + 1, darts)
-            self._record = _Record(
-                [_Capture() for _ in darts],
-                folder=folder,
-                verified=folder is not None,
-                # Bei einer leeren, nie bestätigten Aufnahme fehlen keine Bilder
-                recalled=bool(darts) or folder is not None,
-                untouched=True,
-            )
+            past = self._past.pop() if self._past else None
+            # Bei einer leeren, nie bestätigten Aufnahme fehlen keine Bilder
+            recalled = bool(darts) or folder is not None
+            record = past or _Record([_Capture() for _ in darts], lost=recalled)
+            record.folder = folder or record.folder
+            record.verified = folder is not None
+            record.recalled = recalled
+            record.untouched = True
+            self._record = record
 
     def add(self, turn: int, point: BoardPoint | None) -> None:
         """Treffer von Hand ergänzen, ohne Punkt ein Abpraller."""
@@ -312,12 +321,7 @@ class LiveSession:
             if self.simulated:
                 raise SimulatedError("In der Simulation gibt es nichts zu bestätigen.")
             if self._record.recalled:
-                raise RecalledTurnError(
-                    "Zurückgeholte Aufnahmen lassen sich nicht bestätigen, die Bilder fehlen."
-                )
-            if self._record.folder is None:
-                name = f"{datetime.now():%Y%m%d-%H%M%S}-{turn:03}"
-                self._record.folder = self._turns / name
+                raise RecalledTurnError("Zurückgeholte Aufnahmen lassen sich nicht bestätigen.")
             self._save(verified=True)
 
     @contextmanager
@@ -346,20 +350,29 @@ class LiveSession:
         return bool(self._turn.darts) and not self._record.untouched
 
     def _changed(self) -> None:
-        """Nach einer Änderung gilt die gespeicherte Aufnahme nicht mehr als geprüft."""
-        self._record.untouched = False
-        if not self._record.verified:
+        """Speichert korrigierte Aufnahmen mit Bildern, geändert gelten sie nicht als geprüft."""
+        record = self._record
+        record.untouched = False
+        if self.simulated:
             return
-        if self._record.recalled:
-            # Ohne Bilder bleibt nur der Vermerk, scheitert er, folgt er bei der nächsten Änderung
-            storage.revoke_turn(self._record.folder)
-            self._record.verified = False
-        else:
+        if record.lost and record.folder:
+            # Der Ordner hat Bilder, die hier fehlen: nur den Vermerk ändern, nie überschreiben.
+            # Scheitert er, folgt er bei der nächsten Änderung
+            if record.verified:
+                storage.revoke_turn(record.folder)
+                record.verified = False
+            record.folder = None
+        corrected = record.removed or any(dart.correction for dart in self._turn.darts)
+        # Ein vorhandener Ordner bleibt aktuell, auch wenn die Korrektur wieder gelöscht ist
+        if record.folder or corrected:
             # Auch wenn das Speichern scheitert: erneutes Bestätigen bleibt möglich
-            self._record.verified = False
+            record.verified = False
             self._save(verified=False)
 
     def _save(self, verified: bool) -> None:
+        if self._record.folder is None:
+            name = f"{datetime.now():%Y%m%d-%H%M%S}-{self._turn.number:03}"
+            self._record.folder = self._turns / name
         darts = [
             (dart, capture.shot, False)
             for dart, capture in zip(self._turn.darts, self._record.captures, strict=True)
@@ -377,6 +390,7 @@ class LiveSession:
             if self._record.verified:
                 self._confirmed[len(self._game.turns)] = self._record.folder
             self._game = self._game.finish_turn(self._turn.darts)
+            self._past.append(self._record)
             # Auch nach einer leeren Aufnahme: späte Klicks träfen sonst den Nächsten
             following = Turn(self._turn.number + 1)
         self._turn = following
