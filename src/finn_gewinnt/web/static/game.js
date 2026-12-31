@@ -1,5 +1,6 @@
 // Spielstart und Spielstand, der Stand kommt mit dem Ereignis "state" aus live.js
 const names = [];
+const singleOut = new Set(); // Namen ohne Double Out, alle anderen spielen mit
 let scoreShown = "";
 
 function element(tag, text, name) {
@@ -23,6 +24,19 @@ function move(index, step) {
   showNames();
 }
 
+function outRule(name) {
+  const label = element("label", "");
+  const box = document.createElement("input");
+  box.type = "checkbox";
+  box.checked = !singleOut.has(name);
+  box.addEventListener("change", () => {
+    if (box.checked) singleOut.delete(name);
+    else singleOut.add(name);
+  });
+  label.append(box, " Double Out");
+  return label;
+}
+
 function showNames() {
   const rows = names.map((name, i) => {
     const row = document.createElement("li");
@@ -32,6 +46,7 @@ function showNames() {
     };
     row.append(
       element("span", name),
+      outRule(name),
       button("↑", `${name} nach oben`, () => move(i, -1), i === 0),
       button("↓", `${name} nach unten`, () => move(i, 1), i === names.length - 1),
       button("Abwählen", `${name} abwählen`, remove),
@@ -52,6 +67,7 @@ function card(player, thrower) {
     element("div", player.name, "name"),
     element("div", player.rest, "rest"),
     element("div", `Legs ${player.legs}`),
+    element("div", player.double_out ? "Double Out" : "Single Out"),
     element("div", `Ø ${decimal(player.average)}`),
     element("div", player.last_turn === null ? "-" : `zuletzt ${player.last_turn}`),
   );
@@ -99,7 +115,12 @@ document.addEventListener("state", ({ detail }) => {
 $("new-game").addEventListener("submit", (event) => {
   event.preventDefault();
   const legs = Number($("legs-to-win").value);
-  changeGame({ players: names, legs_to_win: legs, play_on: $("play-on").checked });
+  changeGame({
+    players: names,
+    legs_to_win: legs,
+    play_on: $("play-on").checked,
+    single_out: names.filter((name) => singleOut.has(name)),
+  });
 });
 // Ein Doppelklick ginge zwei Aufnahmen zurück und verwürfe die erste
 $("undo").addEventListener("click", (event) => {

@@ -10,6 +10,7 @@ from finn_gewinnt.domain.game import (
     NothingToUndoError,
     PlayerCountError,
     PlayOnError,
+    SingleOutError,
 )
 from finn_gewinnt.domain.turn import Dart
 
@@ -314,3 +315,53 @@ def test_lead_ignores_finished_players():
 
 def test_alone_there_is_no_lead():
     assert solo(MAXIMUM).standing().lead is None
+
+
+def single_out(*turns: str) -> Game:
+    return play(Game(("Anna",), 2, single_out={"Anna"}), *turns)
+
+
+TO_71 = (MAXIMUM, MAXIMUM, "T20 T3 1")
+
+
+def test_double_out_is_the_default_and_a_single_does_not_finish():
+    standing = solo(*TO_71, "T20 1 10").standing()
+
+    assert standing.players[0].double_out
+    assert standing.players[0].rest == 71
+    assert standing.turns[-1].bust
+
+
+def test_single_out_finishes_on_any_field():
+    standing = single_out(*TO_71, "T20 1 10").standing()
+
+    assert standing.turns[-1].finish
+    assert (standing.leg, standing.players[0].legs) == (2, 1)
+
+
+def test_single_out_may_leave_a_rest_of_1():
+    standing = single_out(*TO_71, "T20 10").standing()
+
+    assert standing.players[0].rest == 1
+    assert not standing.turns[-1].bust
+
+
+def test_single_out_is_bust_below_zero():
+    standing = single_out(*TO_71, "T20 T20").standing()
+
+    assert standing.players[0].rest == 71
+    assert standing.turns[-1].bust
+
+
+def test_each_player_has_an_own_out_rule():
+    game = play(Game(("Anna", "Ben"), 2, single_out={"Ben"}), MAXIMUM, MAXIMUM, MAXIMUM, MAXIMUM)
+    standing = play(game, "T20 T3 1", "T20 T3 1", "T20 1 10", "T20 1 10").standing()
+
+    anna, ben = standing.turns[-2:]
+    assert (anna.player, anna.bust) == ("Anna", True)
+    assert (ben.player, ben.finish) == ("Ben", True)
+
+
+def test_single_out_only_for_players_of_the_game():
+    with pytest.raises(SingleOutError):
+        Game(("Anna",), 1, single_out={"Ben"})

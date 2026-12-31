@@ -8,7 +8,7 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
-from finn_gewinnt.web.app import ALLOWED_HOSTS, STATIC_DIR, jpeg, start_page
+from finn_gewinnt.web.app import ALLOWED_HOSTS, STATIC_DIR, jpeg, revalidate, start_page
 from finn_gewinnt.web.mode_app import Mode, add_mode_route
 
 
@@ -22,6 +22,7 @@ def create_assign_app(
     done: Callable[[dict[str, str]], None],
 ) -> FastAPI:
     app = FastAPI(title="finn-gewinnt")
+    revalidate(app)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=ALLOWED_HOSTS)
     groups = {"reference": references, "current": images}
 

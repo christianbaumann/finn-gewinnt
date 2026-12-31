@@ -42,6 +42,7 @@ $("rematch").addEventListener("click", () =>
     players: finished.players.map((player) => player.name),
     legs_to_win: finished.legs_to_win,
     play_on: finished.play_on,
+    single_out: finished.players.filter((p) => !p.double_out).map((p) => p.name),
   }),
 );
 $("new").addEventListener("click", () => {

@@ -31,6 +31,11 @@
     tr.selected { outline: 3px solid #0050ef; outline-offset: -3px; }
     #board { cursor: crosshair; }
     button { margin: 1rem 0.5rem 0 0; padding: 0.8rem 2rem; font-size: 1.1rem; }
+    button.remove { display: block; margin: 0 auto; padding: 0; border: 0; background: none;
+                    cursor: pointer; }
+    button.remove svg { display: block; width: 1.1rem; height: 1.1rem; fill: none;
+                        stroke: currentColor; stroke-width: 2; }
+    button.remove:hover { color: #b00020; }
     #setup, #scoreboard { margin-bottom: 1rem; }
     #setup summary { cursor: pointer; font-size: 1.2rem; }
     #setup button { margin: 0 0.3rem 0 0; padding: 0.4rem 1rem; }
@@ -55,7 +60,7 @@
     #cameras { display: flex; flex-wrap: wrap; gap: 1rem; }
     #cameras figure { flex: 1 1 20rem; margin: 0; }
     #cameras img { width: 100%; }
-    header button { margin: 0; padding: 0.2rem 1rem; font-size: 1rem; }
+    header button, header select { margin: 0; padding: 0.2rem 1rem; font-size: 1rem; }
   </style>
 </head>
 <body>
@@ -116,6 +121,12 @@
     <span id="turn">Aufnahme</span>
     <strong id="total">Summe: 0</strong>
     <span id="status" role="status">Verbinde ...</span>
+    <label>180:
+      <select id="voice">
+        <option value="ai">KI-Stimme</option>
+        <option value="recording">Echte Aufnahme</option>
+      </select>
+    </label>
     <button type="button" data-switch="simulation" hidden>Simulation</button>
     <button type="button" data-switch="camera" hidden>Kamerabetrieb</button>
   </header>
@@ -124,13 +135,12 @@
     <div class="hits">
       <table>
         <thead>
-          <tr><th>Dart</th><th>Feld</th><th>Punkte</th><th>Kameras</th><th>Sicherheit</th></tr>
+          <tr><th>Dart</th><th>Feld</th><th>Punkte</th><th>Kameras</th><th>Sicherheit</th><td></td></tr>
         </thead>
         <tbody id="darts"></tbody>
       </table>
       <p id="hint"></p>
       <button id="bounce">Abpraller (0)</button>
-      <button id="remove">Treffer löschen</button>
       <button id="confirm">Aufnahme bestätigen</button>
       <button id="next">Nächste Aufnahme</button>
       <p id="notice" role="alert"></p>

@@ -1,5 +1,6 @@
 ---
 id: 02
+status: done
 dependencies: []
 ---
 
@@ -19,16 +20,22 @@ dependencies: []
 
 ## Work
 
-* [ ] `GET /api/version`: `{"version": str | null, "update": {"version", "url"} | null}`, ohne `FINN_GEWINNT_INSTALLED` beides `null`
-* [ ] Neuestes Release über die GitHub-API (Standardbibliothek, keine neue Abhängigkeit), Tag `v<Version>`, mit Zeitlimit, einmal je Programmlauf
-* [ ] Ohne Netz, ohne Release oder bei unerwarteter Antwort: kein Hinweis, Eintrag ins Terminal
-* [ ] `version.js` zeigt Version und Link
-* [ ] `CLAUDE.md` (Aufbau) ergänzen
+* [x] `GET /api/version`: `{"version": str | null, "update": {"version", "url"} | null}`, ohne `FINN_GEWINNT_INSTALLED` beides `null`
+* [x] Neuestes Release über die GitHub-API (Standardbibliothek, keine neue Abhängigkeit), Tag `v<Version>`, mit Zeitlimit, einmal je Programmlauf
+* [x] Ohne Netz, ohne Release oder bei unerwarteter Antwort: kein Hinweis, Eintrag ins Terminal
+* [x] `version.js` zeigt Version und Link
+* [x] `CLAUDE.md` (Aufbau) ergänzen
 
 ## Verification
 
-* [ ] Neueres Release: Link auf der Spielseite. Gleiches oder älteres: nur die Version
-* [ ] `0.10.0` gilt als neuer als `0.9.0`
-* [ ] Ohne die Variable geht keine Anfrage nach außen und die Seite sieht aus wie bisher
-* [ ] Die Seite funktioniert, wenn GitHub nicht antwortet
-* [ ] Relevante Tests, `uv run ruff check` und `uv run ruff format --check` sind grün
+* [x] Neueres Release: Link auf der Spielseite. Gleiches oder älteres: nur die Version
+* [x] `0.10.0` gilt als neuer als `0.9.0`
+* [x] Ohne die Variable geht keine Anfrage nach außen und die Seite sieht aus wie bisher
+* [x] Die Seite funktioniert, wenn GitHub nicht antwortet
+* [x] Relevante Tests, `uv run ruff check` und `uv run ruff format --check` sind grün
+
+## Notes
+
+* Verifiziert: `tests/test_version.py`, Browsertest im Windows-Lauf 52948866217, Probelauf mit nachgebautem Release-Server
+* Release-Link wird aus Repo und geprüftem Tag gebaut, nicht aus der API-Antwort
+* Von Hand: installierte App gegen das echte Release (TLS unter eingebettetem Python)

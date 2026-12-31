@@ -14,7 +14,7 @@ from finn_gewinnt.domain.board import BoardPoint
 from finn_gewinnt.domain.game import Game, GameError
 from finn_gewinnt.domain.turn import TurnFullError, UnknownDartError
 from finn_gewinnt.game_storage import GameStorage
-from finn_gewinnt.web.app import ALLOWED_HOSTS, STATIC_DIR, jpeg, start_page
+from finn_gewinnt.web.app import ALLOWED_HOSTS, STATIC_DIR, jpeg, revalidate, start_page
 from finn_gewinnt.web.mode_app import Mode, Switch, add_mode_route
 from finn_gewinnt.web.session import (
     LiveSession,
@@ -46,6 +46,7 @@ class GameBody(BaseModel):
     players: tuple[str, ...]  # in Startreihenfolge
     legs_to_win: int
     play_on: bool = False
+    single_out: frozenset[str] = frozenset()
 
 
 class PlayerBody(BaseModel):
@@ -89,6 +90,7 @@ def create_live_app(
     switch: Callable[[Switch], None] | None = None,
 ) -> FastAPI:
     app = FastAPI(title="finn-gewinnt")
+    revalidate(app)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=ALLOWED_HOSTS)
 
     for error in ERROR_STATUS:
@@ -153,7 +155,8 @@ def create_live_app(
 
     @app.post("/api/game")
     def start_game(body: GameBody) -> dict:
-        session.start_game(Game(body.players, body.legs_to_win, body.play_on))
+        game = Game(body.players, body.legs_to_win, body.play_on, single_out=body.single_out)
+        session.start_game(game)
         return session.snapshot()
 
     @app.post("/api/game/undo")

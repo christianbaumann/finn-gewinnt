@@ -137,22 +137,36 @@ def test_live_page_shows_darts_and_lost_connection(page, tmp_path):
         expect(page.locator("#total")).to_have_text("Summe: 50")
 
         # Auch der Punkt auf der Scheibe wählt den Treffer und hebt die Wahl wieder auf
-        for enabled in (True, False):
+        for count in (1, 0):
             page.locator("#board .marker").click()
-            expect(page.locator("#remove")).to_be_enabled(enabled=enabled)
+            expect(page.locator("#darts tr.selected")).to_have_count(count)
         expect(page.locator("#hint")).to_contain_text("Punkt auf der Scheibe")
 
-        page.click("#bounce")
+        # Nur erfasste Darts haben einen Mülleimer
+        buttons = page.locator("#darts button")
+        expect(buttons).to_have_count(1)
+        for count in (2, 3):
+            page.click("#bounce")
+            expect(buttons).to_have_count(count)
+            settled(page)
+        # Der zweite Klick eines Doppelklicks träfe den nachgerückten Dart
+        second = page.get_by_role("button", name="Treffer #2 löschen")
+        second.dispatch_event("click", {"detail": 2})
+        second.dblclick()
+        expect(buttons).to_have_count(2)
         expect(page.locator("#darts tr").nth(1)).to_contain_text("von Hand")
-        page.locator("#darts tr").nth(1).click()
-        page.locator("#remove").dblclick()
+        expect(page.locator("#darts tr.selected")).to_have_count(0)
+        settled(page)
+        second.click()
+        expect(buttons).to_have_count(1)
         expect(page.locator("#darts tr").first).to_contain_text("korrigiert")
-        expect(page.locator("#darts tr").nth(1)).not_to_contain_text("von Hand")
 
+        settled(page)
         page.click("#confirm")
         expect(page.locator("#confirm")).to_have_text("Gespeichert")
         assert len(list((tmp_path / "turns").iterdir())) == 1
 
+        settled(page)
         page.click("#next")
         expect(page.locator("#turn")).to_have_text("Aufnahme 2")
         expect(page.locator("#board .marker")).to_have_count(0)
@@ -436,8 +450,9 @@ def serve_calls(page, missing=(), long=()):
     fetched = []
 
     def answer(route):
-        name = route.request.url.rsplit("/", 1)[1]
-        fetched.append(name.removesuffix(".mp3"))
+        folder, name = route.request.url.rsplit("/", 2)[1:]
+        prefix = "" if folder == "ansagen" else f"{folder}/"
+        fetched.append(prefix + name.removesuffix(".mp3"))
         if fetched[-1] in missing:
             route.fulfill(status=404)
         else:
@@ -445,6 +460,7 @@ def serve_calls(page, missing=(), long=()):
             route.fulfill(body=tone(seconds), content_type="audio/wav")
 
     page.route("**/ansagen/*", answer)
+    page.route("**/ansagen-echt/*", answer)
     return fetched
 
 
@@ -600,6 +616,70 @@ def test_paused_sound_does_not_stop_the_following(page, tmp_path):
         enter_turn(session, T20, T20, T20)
 
         wait_for(page, fetched, ["game-on", "180"])
+
+
+# Zufall festgelegt: nacheinander erster, letzter, erster Clip
+FIXED_RANDOM = """
+const values = [0, 0.99, 0];
+Math.random = () => values.shift() ?? 0;
+"""
+
+
+def test_recorded_180_plays_a_random_clip_and_is_remembered(page, tmp_path):
+    ids = {name: name for name in calibrations()}
+    session = LiveSession(Board(throw(1, "before")), calibrations(), tmp_path, ids)
+    fetched = serve_calls(page)
+    page.add_init_script(FIXED_RANDOM)
+    session.start_game(Game(("Anna", "Ben"), 1))
+    with serve(create_live_app(session)) as server_url:
+        expect = sync_api.expect
+        page.goto(server_url)
+        expect(page.locator("#players li")).to_have_count(2)
+        expect(page.locator("#voice")).to_have_value("ai")
+        enter_turn(session, T20, T20, T20)
+        expected = ["180"]
+        wait_for(page, fetched, expected)
+
+        page.select_option("#voice", "recording")
+        for _ in range(3):
+            enter_turn(session, T20, T20, T20)
+        expected += [f"ansagen-echt/180-{n}" for n in (2, 3, 2)]
+        expected += ["du-brauchst", "141"]
+        wait_for(page, fetched, expected)
+
+        page.reload()
+        expect(page.locator("#players li")).to_have_count(2)
+        expect(page.locator("#voice")).to_have_value("recording")
+        session.start_game(Game(("Anna",), 1))
+        expected += ["game-on"]
+        wait_for(page, fetched, expected)
+        enter_turn(session, T20, T20, T20)
+        expected += ["ansagen-echt/180-2"]
+        wait_for(page, fetched, expected)
+
+        page.select_option("#voice", "ai")
+        enter_turn(session, T20, T20, T20)
+        expected += ["180", "du-brauchst", "141"]
+        wait_for(page, fetched, expected)
+
+
+@pytest.mark.parametrize(("random", "clip"), [(0, "180-2.mp3"), (0.99, "180-3.mp3")])
+def test_recorded_180_plays_the_shipped_clip(page, tmp_path, random, clip):
+    """Ohne nachgestellte Route: der Browser spielt die Datei aus dem Repo."""
+    ids = {name: name for name in calibrations()}
+    session = LiveSession(Board(throw(1, "before")), calibrations(), tmp_path, ids)
+    page.add_init_script(f"Math.random = () => {random};")
+    session.start_game(Game(("Anna",), 1))
+    with serve(create_live_app(session)) as server_url:
+        page.goto(server_url)
+        sync_api.expect(page.locator("#players li")).to_have_count(1)
+        page.select_option("#voice", "recording")
+        enter_turn(session, T20, T20, T20)
+
+        page.wait_for_function(
+            "path => player.src.endsWith(path) && player.currentTime > 0",
+            arg=f"ansagen-echt/{clip}",
+        )
 
 
 def test_moved_camera_warning_leads_to_recalibration(page, tmp_path):
@@ -904,3 +984,35 @@ def test_switches_between_no_cameras_simulation_and_calibration(
         for running in servers:
             running.should_exit = True
         thread.join(60)
+
+
+def test_double_out_is_chosen_per_player(page, tmp_path):
+    session = LiveSession(None, {}, tmp_path / "turns", {}, store=GameStorage(tmp_path))
+    with serve(create_live_app(session)) as server_url:
+        session.start()
+        expect = sync_api.expect
+        page.goto(server_url)
+        page.get_by_text("501 spielen").click()
+        for name in ("Anna", "Ben"):
+            page.fill("#name", name)
+            page.press("#name", "Enter")
+        rules = page.locator("#names li input")
+        expect(rules).to_have_count(2)
+        rules.nth(1).uncheck()
+        # Umsortieren baut die Liste neu auf, die Wahl bleibt beim Namen
+        page.get_by_role("button", name="Ben nach oben").click()
+        expect(rules.nth(0)).not_to_be_checked()
+        expect(rules.nth(1)).to_be_checked()
+        # Entfernt und neu angelegt gilt wieder die Vorgabe
+        page.get_by_role("button", name="Ben entfernen").click()
+        expect(rules).to_have_count(1)
+        page.fill("#name", "Ben")
+        page.press("#name", "Enter")
+        expect(rules.nth(1)).to_be_checked()
+        rules.nth(1).uncheck()
+        page.get_by_role("button", name="Ben nach oben").click()
+        page.click("#start")
+        cards = page.locator("#players li")
+        expect(cards.nth(0)).to_contain_text("Single Out")
+        expect(cards.nth(1)).to_contain_text("Double Out")
+        session.stop()
