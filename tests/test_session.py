@@ -7,7 +7,8 @@ from sequence import Clock, bumped, calibrations, throw
 from finn_gewinnt import accuracy, storage
 from finn_gewinnt.cameras.replay import ReplaySource
 from finn_gewinnt.cameras.source import CameraReadError, RecordingError
-from finn_gewinnt.domain.board import SECTOR_DEGREES, SECTORS, polar, score_at
+from finn_gewinnt.domain.board import SECTOR_DEGREES, SECTORS, BoardPoint, polar, score_at
+from finn_gewinnt.domain.game import Game
 from finn_gewinnt.vision.scene import recognize
 from finn_gewinnt.web import session as session_module
 from finn_gewinnt.web.live_app import create_live_app
@@ -729,3 +730,24 @@ def test_simulation_plays_with_darts_by_hand(turns):
 
 def test_session_with_cameras_is_not_simulated(session):
     assert session.snapshot()["simulated"] is False
+
+
+def test_simulation_corrects_and_announces_like_with_cameras(turns):
+    def play(source):
+        session = LiveSession(source, {}, turns, {})
+        session.start_game(Game(("Anna", "Ben"), 1))
+        session.add(1, BoardPoint(0, 0))
+        session.add(1, None)
+        session.correct(1, 0, BoardPoint(0, 102))
+        session.remove(1, 1)
+        session.next_turn()
+        session.undo()
+        state = session.snapshot()
+        del state["calls_id"], state["simulated"], state["confirmable"]
+        return state
+
+    simulated = play(None)
+
+    assert simulated["total"] == 60
+    assert simulated["calls"]
+    assert simulated == play(object())  # die Quelle wird ohne start() nie gelesen
