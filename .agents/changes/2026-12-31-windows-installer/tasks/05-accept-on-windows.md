@@ -18,7 +18,7 @@ dependencies:
 
 ## Work
 
-* [ ] Nach dem Merge Tag `v0.1.0` setzen (Nutzer)
+* [x] Nach dem Merge Tag `v0.1.0` setzen (Nutzer)
 * [ ] Installer aus dem Release laden und nach README installieren
 * [ ] Kalibrieren, 501 spielen, zweiter Start, Fenster schließen
 * [ ] Darüber installieren, deinstallieren
@@ -33,4 +33,5 @@ dependencies:
 
 ## Notes
 
-* Blockiert: braucht den Merge nach `main`, das Release `v0.1.0`, einen Windows-Rechner ohne Python, Scheibe und Kameras
+* Release `v0.1.0` ist veröffentlicht (Lauf 52966709126)
+* Blockiert: braucht einen Windows-Rechner ohne Python, Scheibe und Kameras
