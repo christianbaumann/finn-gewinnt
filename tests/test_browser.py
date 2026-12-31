@@ -408,13 +408,14 @@ def tone(seconds=0.05):
     return content.getvalue()
 
 
-def serve_calls(page, missing=(), long=()):
+def serve_calls(page, missing=(), long=(), clips=()):
     """Stellt erzeugte Tondateien bereit und sammelt die abgerufenen Namen."""
     fetched = []
 
     def answer(route):
-        name = route.request.url.rsplit("/", 1)[1]
-        fetched.append(name.removesuffix(".mp3"))
+        folder, name = route.request.url.rsplit("/", 2)[1:]
+        prefix = "" if folder == "ansagen" else f"{folder}/"
+        fetched.append(prefix + name.removesuffix(".mp3"))
         if fetched[-1] in missing:
             route.fulfill(status=404)
         else:
@@ -422,6 +423,9 @@ def serve_calls(page, missing=(), long=()):
             route.fulfill(body=tone(seconds), content_type="audio/wav")
 
     page.route("**/ansagen/*", answer)
+    page.route("**/ansagen-echt/*", answer)
+    if clips:
+        page.route("**/api/recordings", lambda route: route.fulfill(json=list(clips)))
     return fetched
 
 
@@ -577,6 +581,67 @@ def test_paused_sound_does_not_stop_the_following(page, tmp_path):
         enter_turn(session, T20, T20, T20)
 
         wait_for(page, fetched, ["game-on", "180"])
+
+
+# Zufall festgelegt: nacheinander erster, letzter, mittlerer von 3 Clips
+FIXED_RANDOM = """
+const values = [0, 0.99, 0.5];
+Math.random = () => values.shift() ?? 0;
+"""
+
+
+def test_recorded_180_plays_a_random_clip_and_is_remembered(page, tmp_path):
+    ids = {name: name for name in calibrations()}
+    session = LiveSession(Board(throw(1, "before")), calibrations(), tmp_path, ids)
+    fetched = serve_calls(page, clips=("180-1.mp3", "180-2.mp3", "180-3.mp3"))
+    page.add_init_script(FIXED_RANDOM)
+    session.start_game(Game(("Anna", "Ben"), 1))
+    with serve(create_live_app(session)) as server_url:
+        expect = sync_api.expect
+        page.goto(server_url)
+        expect(page.locator("#players li")).to_have_count(2)
+        expect(page.locator("#voice")).to_have_value("ai")
+        enter_turn(session, T20, T20, T20)
+        expected = ["180"]
+        wait_for(page, fetched, expected)
+
+        page.select_option("#voice", "recording")
+        for _ in range(3):
+            enter_turn(session, T20, T20, T20)
+        expected += [f"ansagen-echt/180-{n}" for n in (1, 3, 2)]
+        expected += ["du-brauchst", "141"]
+        wait_for(page, fetched, expected)
+
+        page.reload()
+        expect(page.locator("#players li")).to_have_count(2)
+        expect(page.locator("#voice")).to_have_value("recording")
+        session.start_game(Game(("Anna",), 1))
+        expected += ["game-on"]
+        wait_for(page, fetched, expected)
+        enter_turn(session, T20, T20, T20)
+        expected += ["ansagen-echt/180-1"]
+        wait_for(page, fetched, expected)
+
+        page.select_option("#voice", "ai")
+        enter_turn(session, T20, T20, T20)
+        expected += ["180", "du-brauchst", "141"]
+        wait_for(page, fetched, expected)
+
+
+@pytest.mark.parametrize("answer", [{"json": []}, {"status": 404}], ids=["no-clips", "no-route"])
+def test_recorded_180_falls_back_to_the_voice(page, tmp_path, answer):
+    ids = {name: name for name in calibrations()}
+    session = LiveSession(Board(throw(1, "before")), calibrations(), tmp_path, ids)
+    fetched = serve_calls(page)
+    page.route("**/api/recordings", lambda route: route.fulfill(**answer))
+    session.start_game(Game(("Anna",), 1))
+    with serve(create_live_app(session)) as server_url:
+        page.goto(server_url)
+        sync_api.expect(page.locator("#players li")).to_have_count(1)
+        page.select_option("#voice", "recording")
+        enter_turn(session, T20, T20, T20)
+
+        wait_for(page, fetched, ["180"])
 
 
 def test_moved_camera_warning_leads_to_recalibration(page, tmp_path):

@@ -55,7 +55,7 @@
     #cameras { display: flex; flex-wrap: wrap; gap: 1rem; }
     #cameras figure { flex: 1 1 20rem; margin: 0; }
     #cameras img { width: 100%; }
-    header button { margin: 0; padding: 0.2rem 1rem; font-size: 1rem; }
+    header button, header select { margin: 0; padding: 0.2rem 1rem; font-size: 1rem; }
   </style>
 </head>
 <body>
@@ -116,6 +116,12 @@
     <span id="turn">Aufnahme</span>
     <strong id="total">Summe: 0</strong>
     <span id="status" role="status">Verbinde ...</span>
+    <label>180:
+      <select id="voice">
+        <option value="ai">KI-Stimme</option>
+        <option value="recording">Echte Aufnahme</option>
+      </select>
+    </label>
     <button type="button" data-switch="simulation" hidden>Simulation</button>
     <button type="button" data-switch="camera" hidden>Kamerabetrieb</button>
   </header>
