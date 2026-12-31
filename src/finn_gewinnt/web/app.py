@@ -1,6 +1,6 @@
 """HTTP-Schnittstelle für Kameraauswahl und Kalibrierung."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from pathlib import Path
 
 import cv2
@@ -61,11 +61,11 @@ def start_page(name: str) -> FileResponse:
 def create_app(
     catalog: CameraCatalog,
     data_dir: Path,
-    required: int = CAMERA_COUNT,
+    counts: Collection[int] = (CAMERA_COUNT,),
     on_save: Callable[[], None] | None = None,
     continues: bool = False,
 ) -> FastAPI:
-    """`required`: so viele Kameras werden zusammen aufgenommen und gespeichert.
+    """`counts`: erlaubte Anzahlen zusammen aufgenommener und gespeicherter Kameras.
 
     `continues`: nach dem Speichern folgt unter derselben Adresse der nächste Schritt.
     """
@@ -119,8 +119,9 @@ def create_app(
 
     @app.post("/api/capture")
     def capture(selection: Selection) -> dict:
-        if len(set(selection.ids)) != required:
-            raise CameraMissingError(f"Es braucht {required} verschiedene Kameras.")
+        if len(set(selection.ids)) != len(selection.ids) or len(selection.ids) not in counts:
+            allowed = " oder ".join(map(str, counts))
+            raise CameraMissingError(f"Es braucht {allowed} verschiedene Kameras.")
         frames = catalog.capture(selection.ids)
         images.clear()
         camera_ids.clear()
@@ -154,7 +155,7 @@ def create_app(
     @app.post("/api/save")
     def save(body: dict) -> dict:
         # Der JSON-Body verhindert, dass fremde Seiten ohne Preflight speichern
-        if len(calibrations) != required:
+        if not images or len(calibrations) != len(images):
             raise HTTPException(400, "Erst alle Kameras kalibrieren.")
         storage.save_calibration(data_dir, images, camera_ids, calibrations)
         if on_save:

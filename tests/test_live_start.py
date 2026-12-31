@@ -7,6 +7,8 @@ from sequence import Clock, calibrations, throw
 from finn_gewinnt import cli, storage
 from finn_gewinnt.cameras import live
 from finn_gewinnt.cameras.source import FrameSet, Renamed
+from finn_gewinnt.domain.board import polar
+from finn_gewinnt.domain.game import Game
 from finn_gewinnt.vision.calibration import click_points
 from finn_gewinnt.web import server
 from finn_gewinnt.web.assign_app import create_assign_app
@@ -129,6 +131,73 @@ def test_recalibrating_one_camera_keeps_the_others(data, tmp_path):
     assert [after[n][0] for n in NAMES] == ["a", "b", "c"]
     assert (after["cam1"][1].board_to_image == before["cam1"][1].board_to_image).all()
     assert client.get("/api/state").json()["moved"] == []
+
+
+@pytest.fixture
+def running_game(data, tmp_path):
+    """Live-Anzeige mit gewerteter erster Aufnahme und einem Dart in der zweiten."""
+    ids = dict(zip(NAMES, "abc", strict=True))
+    images = throw(1, "before")
+
+    class Source:
+        def read(self):
+            return next(Clock().frames(images))
+
+    session = LiveSession(
+        Source(), calibrations(), tmp_path / "turns", ids, storage.load_references(data)
+    )
+    session.step()
+    session.start_game(Game(("Anna", "Ben"), 1))
+    for _ in range(2):
+        session.add(session.snapshot()["turn"], polar(102, 0))
+        session.next_turn()
+    session.add(session.snapshot()["turn"], polar(135, 0))
+    client = TestClient(server.create_session_app(session, data), base_url="http://localhost")
+    return client, session
+
+
+def calibrate_all(client, data):
+    saved = storage.load_calibrations(data)
+    assert client.post("/kalibrierung/api/capture", json={"ids": list("abc")}).is_success
+    for name in NAMES:
+        clicks = click_points(saved[name][1])
+        url = f"/kalibrierung/api/calibrate/{name}"
+        assert client.post(url, json={"points": clicks}).is_success
+
+
+def test_recalibrating_all_cameras_keeps_the_game(running_game, data):
+    client, session = running_game
+    before = session.snapshot()["game"]
+    calibrate_all(client, data)
+
+    assert client.post("/kalibrierung/api/save", json={}).is_success
+
+    after = session.snapshot()
+    assert after["darts"] == []  # beim Speichern gewertet
+    assert [p["rest"] for p in after["game"]["players"]] == [p["rest"] for p in before["players"]]
+    assert after["game"]["thrower"] == "Ben"
+    assert [storage.load_calibrations(data)[n][0] for n in NAMES] == list("abc")
+
+
+def test_leaving_without_saving_changes_nothing(running_game, data):
+    client, session = running_game
+    meta = (data / "meta.json").read_bytes()
+    before = session.snapshot()
+
+    calibrate_all(client, data)
+
+    assert (data / "meta.json").read_bytes() == meta
+    assert session.snapshot() == before
+
+
+@pytest.mark.parametrize("ids", [[], ["a", "b"], ["a", "a", "a"]])
+def test_recalibration_takes_one_or_all_cameras(running_game, ids):
+    client, _ = running_game
+
+    response = client.post("/kalibrierung/api/capture", json={"ids": ids})
+
+    assert response.status_code == 400
+    assert "1 oder 3" in response.json()["detail"]
 
 
 def test_renamed_source_maps_names():

@@ -16,6 +16,15 @@
 - Ohne Kameras: `uv run finn-gewinnt web --replay tests/fixtures/throw-01`.
 - Die Ringradien in `domain/board.py` sind an einer Winmau Blade 6 gemessen (Drahtmitte). Andere Scheiben vorher prüfen.
 
+### Neu kalibrieren
+
+Auf der Spielseite "Kalibrierung" aufklappen, eine Kamera (`cam1` bis `cam3`) oder "alle" wählen, etwa nach dem Umhängen der Scheibe.
+
+1. Darts ziehen.
+2. "Bilder aufnehmen", je Kamera 4 Klicks, "Speichern".
+
+Danach erscheint wieder die Spielseite, das Spiel läuft weiter. Eine neue Aufnahme beginnt, noch nicht gewertete Darts werden gewertet. "Zurück" verlässt die Kalibrierung ohne Änderung.
+
 ## Spielen
 
 - Beim Start der Spielseite muss die Scheibe leer sein. Wer `web` und `live` einzeln nutzt, beendet `web` vorher, beide brauchen die Kameras.
@@ -72,7 +81,7 @@
 - Ist die Zuordnung nicht eindeutig, zeigt der Browser Kalibrierbilder und aktuelle Bilder zur Auswahl.
 - Bei ruhiger Szene prüft `live` die Lage der Drähte und Zahlen. Ab 3 px Verschiebung erscheint eine Warnung, die Kamera zählt nicht mit (Treffer höchstens "knapp").
 - Verdeckt etwas die Scheibe, wartet die Auswertung. Bleibt das 5 s so, gilt die Kamera als verrutscht. Mit weniger als 2 Kameras wird nichts erkannt.
-- Der Link in der Warnung kalibriert nur diese Kamera neu: Darts ziehen, "Bilder aufnehmen", 4 Klicks, "Speichern". Danach beginnt eine neue Aufnahme.
+- Der Link in der Warnung kalibriert nur diese Kamera neu, siehe [Neu kalibrieren](#neu-kalibrieren).
 
 ### Gespeicherte Aufnahmen
 
