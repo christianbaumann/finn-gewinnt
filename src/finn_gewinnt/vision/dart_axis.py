@@ -54,6 +54,12 @@ MAX_SHAFT_SEARCH_DEGREES = 40
 SEARCH_STEP_DEGREES = 2
 # Flights sitzen am Ende: liegen die breiten Stellen weiter vorn, wird ohne sie angepasst
 MIN_WIDE_POSITION = 0.6  # Anteil der Länge ab der Spitze
+# Bis zu diesem Anteil der Länge ab der Spitze liegen Barrel und Schaft. Schmale Stellen dahinter,
+# meist Teile der Flights, entfallen, wenn sie im Mittel weiter neben der Linie davor liegen
+SHAFT_POSITION = 0.63
+MAX_REAR_OFFSET_PX = 10
+# Auf weniger Scheibchen ist die Linie davor zu unsicher, um den Rest zu verwerfen
+MIN_FRONT_SLICES = 11
 # Flächen ab diesem Durchmesser entfallen dabei
 WIDE_AREA_PX = 41
 # Abstand des ersten Linienpunkts vom Spitzenende
@@ -218,8 +224,19 @@ def _touches(pixels: np.ndarray, target: np.ndarray) -> bool:
     return bool(target[rows, cols].any())
 
 
+def _hides_shaft(pixels: np.ndarray, calibration: Calibration) -> bool:
+    """Überwiegend breit und vorn kein Schaft, etwa Flights: seine Achse ist nicht die des Darts."""
+    center, direction = _principal_axis(pixels)
+    widths = _slices(pixels, center, _toward_tip(center, direction, calibration))[2]
+    if np.median(widths) <= MAX_SHAFT_WIDTH_PX:
+        return False
+    # Vom Spitzenende her bis zur ersten breiten Stelle
+    ahead = np.argmax(widths[::-1] > MAX_SHAFT_WIDTH_PX)
+    return ahead * SLICE_PX < MIN_LENGTH_PX
+
+
 def _dart_pixels(
-    blobs: list[np.ndarray], target: np.ndarray, calibration: Calibration
+    blobs: list[np.ndarray], target: np.ndarray, calibration: Calibration, rest: bool
 ) -> tuple[np.ndarray, np.ndarray] | None:
     """Pixel des Darts und seine Richtung: größte Gruppe von Flecken, die ins Ziel reicht."""
 
@@ -239,20 +256,38 @@ def _dart_pixels(
             and _continues(first, second)
             and is_possible(np.vstack([first, second]))
         ]
-    groups = []
-    for spine in spines or [pixels for pixels, _ in parts if is_possible(pixels)]:
+
+    def group(spine: np.ndarray, extend: bool):
+        """Fleck mit dem, was in seiner Verlängerung liegt, None wenn das kein Dart ist."""
         center, direction = _principal_axis(spine)
         members = [
             (pixels, hits)
             for pixels, hits in parts
-            if pixels is spine or (spines and _belongs(pixels, spine, center, direction))
+            if pixels is spine or (extend and _belongs(pixels, spine, center, direction))
         ]
         pixels = np.vstack([pixels for pixels, _ in members])
         if len(pixels) >= MIN_DART_PX and any(hits for _, hits in members):
-            if not spines:
-                pixels, direction = _with_fragments(spine, [p for p, _ in parts], calibration)
-            groups.append((pixels, direction))
-    return max(groups, key=lambda g: len(g[0]), default=None)
+            return pixels, direction
+
+    groups = []
+    for spine in spines or [pixels for pixels, _ in parts if is_possible(pixels)]:
+        found = group(spine, bool(spines))
+        # Aus zwei Stücken zusammengesetzt, zählte _with_fragments sie doppelt
+        single = any(spine is pixels for pixels, _ in parts)
+        if found and (not spines or (single and _hides_shaft(spine, calibration))):
+            extended = _with_fragments(spine, [p for p, _ in parts], calibration)
+            # Ohne Stücke davor bleibt, was zum länglichen Fleck gehört
+            if not spines or len(extended[0]) > len(spine):
+                found = extended
+        groups.append(found)
+    if rest and not any(groups):
+        # Vom Schaft erreicht nur ein kleiner Rest das Ziel: dann gilt das Stück davor
+        groups = [
+            group(pixels, True)
+            for pixels, _ in parts
+            if _is_elongated(pixels) and is_possible(pixels)
+        ]
+    return max(filter(None, groups), key=lambda g: len(g[0]), default=None)
 
 
 def _slices(pixels: np.ndarray, center: np.ndarray, direction: np.ndarray):
@@ -307,15 +342,37 @@ def _shaft_points(centers: np.ndarray) -> np.ndarray:
     return used
 
 
+def _shaft_slices(
+    centers: np.ndarray, widths: np.ndarray, direction: np.ndarray, calibration: Calibration
+) -> np.ndarray:
+    """Mitten der schmalen Scheibchen, ohne die hinteren, die der Linie davor widersprechen."""
+    toward_tip = direction if direction @ calibration.dart_direction(centers[0]) < 0 else -direction
+    along = centers @ toward_tip
+    narrow = widths <= MAX_SHAFT_WIDTH_PX
+    front = narrow & (along.max() - along <= SHAFT_POSITION * np.ptp(along))
+    rear = narrow & ~front
+    if front.sum() >= MIN_FRONT_SLICES and rear.any():
+        line = _principal_axis(_shaft_points(centers[front]))
+        if np.median(np.abs(_across(centers[rear], *line))) > MAX_REAR_OFFSET_PX:
+            return centers[front]
+    return centers[narrow]
+
+
 def _fit(
-    parts: list[np.ndarray], calibration: Calibration, disc: np.ndarray, margin: int
+    parts: list[np.ndarray], calibration: Calibration, disc: np.ndarray, margin: int, rest: bool
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
     """Pixel des Darts, sichtbares Spitzenende und Richtung dorthin."""
     # Weiter außen nur, wenn innen nichts ist: neben der Wertung, dann knapp neben der Scheibe
-    found = (
-        _dart_pixels(parts, disc_mask(calibration, TIP_RADIUS_MM), calibration)
-        or _dart_pixels(parts, disc, calibration)
-        or _dart_pixels(parts, _widened(disc, margin), calibration)
+    targets = (disc_mask(calibration, TIP_RADIUS_MM), disc, _widened(disc, margin))
+    # Ein Rest, der das Ziel erreicht, zählt erst, wenn keine Weite sonst etwas findet
+    found = next(
+        (
+            found
+            for with_rest in ((False, True) if rest else (False,))
+            for target in targets
+            if (found := _dart_pixels(parts, target, calibration, with_rest))
+        ),
+        None,
     )
     if found is None:
         return None
@@ -324,7 +381,7 @@ def _fit(
     positions, centers, widths = _slices(pixels, center, direction)
     if np.ptp(positions) < MIN_LENGTH_PX:
         return None
-    narrow = centers[widths <= MAX_SHAFT_WIDTH_PX]
+    narrow = _shaft_slices(centers, widths, direction, calibration)
     if len(narrow) >= MIN_SHAFT_SLICES:
         center, direction = _principal_axis(_shaft_points(narrow))
     direction = _toward_tip(center, direction, calibration)
@@ -369,11 +426,12 @@ def find_dart_axis(
     # Liegt ein Fleck in der Scheibe, ist weiter außen eher Bewegung im Hintergrund
     on_board = any(_touches(part, disc) for part in parts)
     margin = EDGE_MARGIN_PX if on_board else CLEAR_BOARD_MARGIN_PX
-    found = _fit(parts, calibration, disc, margin)
+    found = _fit(parts, calibration, disc, margin, rest=True)
     if found is None:
         return None
     if _wide_ahead(*found):
-        found = _fit(_parts(_without_wide_areas(changed)), calibration, disc, margin) or found
+        thin = _parts(_without_wide_areas(changed))
+        found = _fit(thin, calibration, disc, margin, rest=False) or found
     _, tip, direction = found
     tail = tip - LINE_LENGTH_PX * direction
     return (float(tail[0]), float(tail[1])), (float(tip[0]), float(tip[1]))

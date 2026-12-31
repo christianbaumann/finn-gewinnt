@@ -6,9 +6,13 @@ from sequence import throw
 
 from finn_gewinnt.domain import board
 from finn_gewinnt.domain.board import score_at
+from finn_gewinnt.vision import dart_axis
 from finn_gewinnt.vision.dart_axis import (
     _consensus,
+    _dart_pixels,
+    _parts,
     _shaft_points,
+    _shaft_slices,
     _wide_ahead,
     _with_fragments,
     _without_stuck_darts,
@@ -176,6 +180,117 @@ def test_broken_shaft_is_found_beside_impossible_change(name):
     assert tip == pytest.approx(spot, abs=10)
 
 
+@pytest.mark.parametrize("name", CAMERAS)
+def test_long_blob_that_is_mostly_flights_does_not_give_the_axis(name):
+    """Flights mit einem Rest Schaft sind länglich, das Stück davor zeigt die Richtung."""
+    before, calibration, spot, direction = _spot(name)
+    flights = spot + 170 * direction
+    toward_tip = _rotated(-direction, 30)
+    after = _bar(before, flights - 45 * direction, flights + 45 * direction, 40)
+    after = _bar(after, flights - 45 * direction, flights - 80 * direction, 8)
+    end = flights + 150 * toward_tip
+    after = _bar(after, end - 20 * toward_tip, end, 14)
+
+    _, tip = find_dart_axis(before, after, calibration)
+
+    assert tip == pytest.approx(end, abs=10)
+
+
+@pytest.mark.parametrize("name", CAMERAS)
+def test_narrow_blob_is_not_turned_toward_a_piece_beside_its_line(name):
+    before, calibration, spot, direction = _spot(name)
+    center = spot + 90 * direction
+    after = _bar(before, center - 40 * direction, center + 40 * direction, 8)
+    after = _spot_on(after, center + 100 * _rotated(-direction, 30), 7)
+
+    _, tip = find_dart_axis(before, after, calibration)
+
+    assert tip == pytest.approx(center - 44 * direction, abs=8)
+
+
+def _selected(before, after, calibration):
+    target = disc_mask(calibration, board.BOARD_RADIUS)
+    parts = _parts(change_mask(before, after))
+    pixels, _ = _dart_pixels(parts, target, calibration, rest=False)
+    return parts, pixels
+
+
+@pytest.mark.parametrize("name", CAMERAS)
+def test_two_wide_fragments_count_once(name):
+    before, calibration, spot, direction = _spot(name)
+    after = before
+    for start in (0, 88):
+        after = _bar(after, spot + start * direction, spot + (start + 38) * direction, 34)
+
+    parts, pixels = _selected(before, after, calibration)
+
+    assert len(parts) == 2
+    assert len(pixels) == sum(len(part) for part in parts)
+
+
+@pytest.mark.parametrize("name", CAMERAS)
+def test_wide_blob_without_pieces_ahead_keeps_what_lies_behind(name):
+    before, calibration, spot, direction = _spot(name)
+    after = _bar(before, spot + 40 * direction, spot + 140 * direction, 40)
+    after = _bar(after, spot + 185 * direction, spot + 215 * direction, 8)
+
+    parts, pixels = _selected(before, after, calibration)
+
+    assert len(parts) == 2
+    assert len(pixels) == sum(len(part) for part in parts)
+
+
+def test_long_piece_short_of_the_board_counts_with_its_rest_on_it():
+    """Ein steckender Dart verdeckt den Schaft bis auf ein kleines Stück vor dem Rand."""
+    before, after, calibration, (x, y) = _dart_above_board(20)
+    after[y + 35 : y + 51, x - 4 : x + 5] = (255, 0, 255)
+
+    _, tip = find_dart_axis(before, after, calibration)
+
+    assert tip == pytest.approx((x, y + 50), abs=10)
+
+
+@pytest.mark.parametrize("name", CAMERAS)
+@pytest.mark.parametrize("turn", [-30, 30])
+def test_wide_blob_with_shaft_at_its_front_keeps_its_axis(turn, name):
+    """Der Schaft gehört schon zum Fleck, ein Krümel schräg davor ändert nichts."""
+    before, calibration, spot, direction = _spot(name)
+    after = _bar(before, spot, spot + 70 * direction, 8)
+    after = _bar(after, spot + 70 * direction, spot + 160 * direction, 40)
+    after = _spot_on(after, spot + 115 * direction + 100 * _rotated(-direction, turn), 8)
+
+    _, tip = find_dart_axis(before, after, calibration)
+
+    assert tip == pytest.approx(spot, abs=10)
+
+
+def test_small_rest_on_the_board_does_not_beat_a_dart_farther_out():
+    """Erst alle Weiten ohne das Stück neben der Scheibe durchsuchen."""
+    before, after, calibration, end = _dart_above_board(6)
+    disc = disc_mask(calibration, board.BOARD_RADIUS)
+    x = end[0] + 90
+    y = int(np.argmax(disc[:, x])) - 25
+    after[y - 90 : y + 1, x - 4 : x + 5] = (255, 0, 255)
+    after[y + 40 : y + 56, x - 4 : x + 5] = (255, 0, 255)
+
+    _, tip = find_dart_axis(before, after, calibration)
+
+    assert tip == pytest.approx(end, abs=10)
+
+
+def test_refit_without_wide_areas_ignores_a_piece_short_of_the_board(monkeypatch):
+    before, after, calibration, (x, y) = _dart_above_board(6)
+    rest = np.zeros(after.shape[:2], np.uint8)
+    rest[y - 140 : y - 49, x - 4 : x + 5] = 1
+    rest[y + 20 : y + 36, x - 4 : x + 5] = 1
+    monkeypatch.setattr(dart_axis, "_wide_ahead", lambda *found: True)
+    monkeypatch.setattr(dart_axis, "_without_wide_areas", lambda mask: rest)
+
+    _, tip = find_dart_axis(before, after, calibration)
+
+    assert tip == pytest.approx((x, y), abs=10)
+
+
 def _rotated(direction, degrees):
     angle = np.radians(degrees)
     turn = np.array([[np.cos(angle), -np.sin(angle)], [np.sin(angle), np.cos(angle)]])
@@ -244,6 +359,43 @@ def test_wide_area_in_front_of_the_tail_does_not_turn_the_axis(name):
     tail, tip = np.array(find_dart_axis(before, after, calibration))
 
     assert (tail - tip) @ direction / np.linalg.norm(tail - tip) > np.cos(np.radians(5))
+
+
+@pytest.mark.parametrize("name", CAMERAS)
+def test_narrow_flight_part_beside_the_shaft_does_not_turn_the_axis(name):
+    """Halb sichtbare Flights sind so schmal wie ein Schaft, liegen aber hinten und daneben."""
+    before, calibration, spot, direction = _spot(name)
+    beside = 14 * np.array([-direction[1], direction[0]])
+    after = _bar(before, spot, spot + 110 * direction, 8)
+    after = _bar(after, spot + 110 * direction + beside, spot + 180 * direction + beside, 20)
+
+    tail, tip = np.array(find_dart_axis(before, after, calibration))
+
+    assert tip == pytest.approx(spot, abs=6)
+    assert (tail - tip) @ direction / np.linalg.norm(tail - tip) > np.cos(np.radians(1.5))
+
+
+def _front_and_rear(front: int, rear: int, beside: float):
+    """`front` Scheibchen ab der Spitze auf einer Geraden, `rear` weiter hinten daneben."""
+    calibration = recorded_calibrations()["cam1"]
+    spot = np.array((640.0, 360.0))
+    back = calibration.dart_direction(spot)
+    across = np.array([-back[1], back[0]])
+    along = np.r_[4.0 * np.arange(front), 160 + 4.0 * np.arange(rear)]
+    offsets = np.r_[np.zeros(front), np.full(rear, beside)]
+    centers = spot + along[:, None] * back + offsets[:, None] * across
+    kept = _shaft_slices(centers, np.full(len(centers), 8.0), back, calibration)
+    return len(kept)
+
+
+@pytest.mark.parametrize("beside, count", [(9, 20), (11, 14)], ids=["passt", "widerspricht"])
+def test_rear_slices_are_dropped_only_if_they_contradict_the_front(beside, count):
+    assert _front_and_rear(14, 6, beside) == count
+
+
+@pytest.mark.parametrize("front, count", [(10, 16), (11, 11)], ids=["zu wenig vorn", "genug"])
+def test_weakly_supported_front_line_drops_nothing(front, count):
+    assert _front_and_rear(front, 6, 30) == count
 
 
 def _square(back: int) -> np.ndarray:

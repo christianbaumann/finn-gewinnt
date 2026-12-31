@@ -3,8 +3,9 @@
 import cv2
 import numpy as np
 import pytest
-from sequence import FRAME_S, Clock, blacked, bumped, calibrations, hand, throw
+from sequence import FIXTURES, FRAME_S, Clock, blacked, bumped, calibrations, hand, throw
 
+from finn_gewinnt import storage
 from finn_gewinnt.domain import board
 from finn_gewinnt.domain.board import score_at
 from finn_gewinnt.domain.turn import Confidence
@@ -16,6 +17,7 @@ from finn_gewinnt.vision.scene import (
     NewDart,
     Phase,
     Scene,
+    Unrecognized,
     recognize,
 )
 
@@ -399,7 +401,7 @@ def recognize_with(monkeypatch, plain, retried=()):
 
     monkeypatch.setattr("finn_gewinnt.vision.scene.find_dart_axis", find)
     images = dict.fromkeys(cameras)
-    return recognize(images, images, images, cameras, list(cameras)), calls
+    return recognize(images, images, None, cameras, list(cameras)), calls
 
 
 def test_only_cameras_without_axis_are_searched_again(monkeypatch):
@@ -459,3 +461,74 @@ def test_second_search_sees_changes_above_20_grey_values(contrast, found):
     hit = recognize(before, after, before, cameras, list(cameras)).hit
 
     assert (hit and score_at(hit.point).label) == found
+
+
+def moved_only():
+    """Echte Aufnahme: ein Abpraller hat den steckenden Dart gedreht, kein neuer steckt."""
+    folder = FIXTURES / "real-moved-only-1"
+    _, (dart,) = storage.load_turn(folder)
+    saved = storage.load_calibrations(folder)
+    images = [storage.load_images(folder, label) for label in (dart.before, dart.after, dart.empty)]
+    return {name: c for name, (_, c) in saved.items()}, images, dart.changed
+
+
+def test_stuck_dart_that_only_moved_gives_no_axes():
+    cameras, images, changed = moved_only()
+
+    assert recognize(*images, cameras, changed).axes == {}
+
+
+def test_moved_stuck_dart_is_unrecognized_and_the_turn_goes_on():
+    cameras, (before, after, empty), _ = moved_only()
+    scene, clock, events = Scene(cameras), Clock(), []
+
+    for images in (empty, before, after, empty):
+        events += [e for f in clock.frames(images) if (e := scene.update(f))]
+
+    assert [type(e) for e in events] == [NewDart, Unrecognized, DartsPulled]
+
+
+def stuck_and_new():
+    """Zwei Darts stecken nacheinander, der zweite in der D6."""
+    return throw(2, "before"), throw(2, "after"), throw(1, "before")
+
+
+def recognized_field(before, after, empty):
+    cameras = calibrations()
+    hit = recognize(before, after, empty, cameras, list(cameras)).hit
+    return hit and score_at(hit.point).label
+
+
+@pytest.mark.parametrize("shift", [60, 120])
+def test_movement_beside_the_board_does_not_hide_a_new_dart(shift):
+    before, after, empty = stuck_and_new()
+    outside = ~disc_mask(calibrations()["cam1"], board.BOARD_RADIUS + 15)
+
+    def with_object(image, left):
+        block = np.zeros(outside.shape, bool)
+        block[:, left : left + 260] = True
+        result = image.copy()
+        result[block & outside] = (200, 60, 160)
+        return result
+
+    before = before | {"cam1": with_object(before["cam1"], 0)}
+    after = after | {"cam1": with_object(after["cam1"], shift)}
+
+    assert recognized_field(before, after, empty) == "D6"
+
+
+def test_tiny_change_does_not_hide_a_faint_dart():
+    empty, after = faint_darts(23)
+    camera = calibrations()["cam1"]
+    spot = tuple(int(v) for v in camera.project(np.array([(0.0, -100.0)]))[0])
+    before = empty | {"cam1": cv2.circle(empty["cam1"].copy(), spot, 4, (0, 255, 0), -1)}
+
+    assert recognized_field(before, after, empty) == "T20"
+
+
+def test_camera_turning_black_does_not_hide_a_new_dart():
+    before, after, empty = stuck_and_new()
+
+    after = after | {"cam3": np.zeros_like(after["cam3"])}
+
+    assert recognized_field(before, after, empty) == "D6"

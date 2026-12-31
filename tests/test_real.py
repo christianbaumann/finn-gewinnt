@@ -14,29 +14,18 @@ from finn_gewinnt.vision.scene import recognize
 
 FIXTURES = Path(__file__).parent / "fixtures"
 CAUSES = {
-    # Achse
-    "real-tip-1": "Schnittpunkt knapp jenseits des Drahts: 1 statt 18",
-    "real-tip-2": "Schnittpunkt knapp jenseits des Drahts: 16 statt D7",
-    "real-tip-3": "Achsen widersprechen sich, cam3 schief: 7 statt 16",
-    "real-tip-4": "Schnittpunkt knapp jenseits des Drahts, Nachbar dicht daneben: 20 statt 5",
     # Nachbar
-    "real-beside-stuck-1": "Achse in cam3 liegt auf den Flights: 9 statt 14",
-    "real-beside-stuck-2": "Schaft in cam2 verdeckt, dort keine Achse: nichts statt 5",
-    "real-beside-stuck-3": "Achse in cam2 liegt auf den Flights: T13 statt 13",
-    # Bewegt
-    "real-moved-only-1": "Nur der steckende Dart hat sich bewegt: 7 statt kein Treffer",
+    "real-beside-stuck-3": "cam3 etwa 6 px schief, auch ohne cam2 falsch: T13 statt 13",
 }
 
 
-@pytest.mark.parametrize(
-    "name",
-    [
-        pytest.param(
-            name, marks=pytest.mark.xfail(reason=cause, raises=AssertionError, strict=True)
-        )
-        for name, cause in CAUSES.items()
-    ],
-)
+def _case(name: str):
+    cause = CAUSES.get(name)
+    marks = pytest.mark.xfail(reason=cause, raises=AssertionError, strict=True) if cause else ()
+    return pytest.param(name, marks=marks)
+
+
+@pytest.mark.parametrize("name", [_case(f.name) for f in sorted(FIXTURES.glob("real-*"))])
 def test_real_dart_is_scored(name):
     folder = FIXTURES / name
     _, (dart,) = storage.load_turn(folder)

@@ -44,7 +44,7 @@ uv run pytest -k <Teil des Testnamens>
 - Fehler für den Nutzer: Unterklassen von `CameraError`, die CLI gibt sie ohne Stacktrace aus
 - OpenCV meldet fehlende macOS-Freigabe nicht gesondert, daher steht der Hinweis in den Meldungen
 - `vision/scene.py`: Schwellwerte sind an `tests/fixtures/dart-*` gemessen, die Folgen baut `tests/sequence.py`
-- `dart_axis.py`: am Scheibenrand ragt bewegter Hintergrund ins Bild, daher zuerst bis `TIP_RADIUS_MM` suchen, nur ohne Fund auf der ganzen Scheibe und zuletzt knapp daneben (`EDGE_MARGIN_PX`, ohne Fleck ab `MIN_PART_PX` in der Scheibe `CLEAR_BOARD_MARGIN_PX`)
+- `dart_axis.py`: am Scheibenrand ragt bewegter Hintergrund ins Bild, daher zuerst bis `TIP_RADIUS_MM` suchen, nur ohne Fund auf der ganzen Scheibe und zuletzt knapp daneben (`EDGE_MARGIN_PX`, ohne Fleck ab `MIN_PART_PX` in der Scheibe `CLEAR_BOARD_MARGIN_PX`); erst wenn keine Weite etwas findet, zählt der Schaft vor einem kleinen Rest, der das Ziel erreicht
 - Windows: Auflisten und Öffnen über DSHOW (MSMF fehlt in `opencv-python-headless`), MJPG erst nach der Bildgröße setzen, sonst öffnet die dritte Kamera nicht
 - Bilder nur über `image_file.py` lesen und schreiben, `cv2.imread`/`imwrite` scheitern unter Windows an Umlauten im Pfad; Ruff verbietet beide (`TID251`)
 - Kameras immer über die unique ID ansprechen, nie den Index vorgeben oder speichern
@@ -52,5 +52,6 @@ uv run pytest -k <Teil des Testnamens>
 - Scheibenmaße meinen die Drahtmitte (gemessen), nicht die Normmaße; Änderungen gegen `tests/fixtures/throw-01/calibration.json` prüfen
 - Live und Wiedergabe erkennen über `vision.scene.recognize` mit den Kameras aus `Shot.changed` und der leeren Scheibe aus `Shot.empty` (blendet steckende Darts aus); Aufnahmen speichern beides und das volle Bild, sonst weicht die Wiedergabe ab
 - `scene.recognize` durchsucht Kameras ohne Achse ein zweites Mal mit `RETRY_DIFF_THRESHOLD`, ein so gefundener Treffer ist höchstens "knapp"; `detect` und `tools/record.py` rufen ebenfalls `recognize`
+- `scene.recognize` liefert weder Achsen noch Treffer, wenn sich nur ein steckender Dart bewegt hat (`_only_moved`, braucht `Shot.empty`); `Scene` meldet `Unrecognized`
 - Dartrichtung: `Calibration.dart_direction` schätzt sie aus der Homographie. `dart_axis.py` bestimmt damit das Spitzenende (nicht über die Breite der Flights) und verwirft Flecken und Linien, die mehr als etwa 70° abweichen
 - `ImageLine` und `BoardLine`: der zweite Punkt ist das sichtbare Spitzenende, `locate` entscheidet damit bei widersprüchlichen Linien

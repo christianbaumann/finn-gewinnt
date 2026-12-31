@@ -415,3 +415,42 @@ Die gespeicherten Aufnahmen und künstlichen Bilder decken das nicht ab, mit Kam
 - Kontrastarme Darts werfen.
 - Darauf achten, ob der häufigere Status "knapp" stört.
 - `uv run python tools/record.py` kurz probieren.
+
+## Falsch gelesene Würfe (2026-12-31)
+
+Drei Änderungen an 8 Fehlwürfen (`tests/fixtures/real-*`), 7 sind behoben:
+
+- Schmale Stellen hinter Barrel und Schaft entfallen, wenn sie neben der Linie davor liegen.
+- Verdecken steckende Darts den Schaft, zählen auch die Stücke davor.
+- Hat sich nur ein steckender Dart bewegt, gibt es keinen Treffer.
+
+Echte Würfe mit `evaluate`, die künstlichen Sätze sind nicht neu gemessen.
+
+| Würfe | vorher | nachher |
+|---|---|---|
+| `data/turns` | 184/191 | 185/191 |
+| `data/turns-check` | 69/70 | 69/70 |
+| `data/turns-check2` | 85/86 | 86/86 |
+| gesamt | 338/347 | 340/347 |
+| Falsches Feld / kein Treffer | 7 / 2 | 5 / 2 |
+| Falsch mit "sicher" | 0 | 0 |
+| Richtig mit "sicher" | 213 | 224 |
+
+- Neu richtig sind 3 Würfe, neu falsch ist 1: `turns` 20261229-151749-012 Dart 3, D20 wird 20, 0,5 mm neben dem Draht.
+- Offen bleibt `real-beside-stuck-3`: Die Linie in cam3 liegt etwa 6 px schief, auch ohne cam2 ergibt sich T13 statt 13.
+
+Grenzen der neuen Schwellwerte, alle an denselben Würfen gewählt, unabhängige Daten gibt es nicht:
+
+- Achsanpassung (`SHAFT_POSITION`, `MAX_REAR_OFFSET_PX`, `MIN_FRONT_SLICES`): Einzeln um ±20 % verändert bleiben mindestens 338 echte Würfe richtig. Alle drei zusammen (45 Kombinationen, `SHAFT_POSITION` 0,57 bis 0,69, die anderen etwa ±20 %) geben 337 bis 340. Am empfindlichsten ist `SHAFT_POSITION`: ab 0,66 liegt das Ergebnis unter dem ohne diese Änderung (339), bei 0,504 kippt `real-tip-4`.
+- Achsanpassung, 23 Vergleiche, 22 davon gestört (andere Konstanten, Verschiebung, Helligkeit, Rauschen, JPEG, Unschärfe): 18-mal besser als ohne die Änderung, 4-mal gleich, 1-mal schlechter.
+- Verdeckter Schaft: Mit 36 statt 30 px (`MAX_SHAFT_WIDTH_PX`, nur an dieser Stelle) geht ein neu richtiger Wurf verloren.
+- Bewegter Dart: Gerückte Darts wachsen um etwa 1,0, echte neue mindestens um 2,07, die Grenze ist 1,4. Verschiebt der neue Dart steckende sehr weit oder wirft sie heraus, kann er unerkannt bleiben (nur künstlich ausgelöst).
+
+Zeit je Dart, 60 echte Darts (darunter die 15 langsamsten), ein Prozess, je 3 Messungen abwechselnd alt und neu, Last 5 bis 13 auf 16 Kernen. Die Grenze von 1 s gilt dem Ergebnis, also Rechnen plus 0,3 s Ruhe, wie `evaluate` es ausgibt.
+
+| Rechnen | vorher | nachher |
+|---|---|---|
+| Median | 0,18 s | 0,21 s |
+| langsamster Dart | 0,38 s | 0,41 s |
+
+Mit Ruhe braucht der langsamste Dart 0,71 s, die langsamste Einzelmessung nachher 0,90 s.
