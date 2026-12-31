@@ -137,22 +137,36 @@ def test_live_page_shows_darts_and_lost_connection(page, tmp_path):
         expect(page.locator("#total")).to_have_text("Summe: 50")
 
         # Auch der Punkt auf der Scheibe wählt den Treffer und hebt die Wahl wieder auf
-        for enabled in (True, False):
+        for count in (1, 0):
             page.locator("#board .marker").click()
-            expect(page.locator("#remove")).to_be_enabled(enabled=enabled)
+            expect(page.locator("#darts tr.selected")).to_have_count(count)
         expect(page.locator("#hint")).to_contain_text("Punkt auf der Scheibe")
 
-        page.click("#bounce")
+        # Nur erfasste Darts haben einen Mülleimer
+        buttons = page.locator("#darts button")
+        expect(buttons).to_have_count(1)
+        for count in (2, 3):
+            page.click("#bounce")
+            expect(buttons).to_have_count(count)
+            settled(page)
+        # Der zweite Klick eines Doppelklicks träfe den nachgerückten Dart
+        second = page.get_by_role("button", name="Treffer #2 löschen")
+        second.dispatch_event("click", {"detail": 2})
+        second.dblclick()
+        expect(buttons).to_have_count(2)
         expect(page.locator("#darts tr").nth(1)).to_contain_text("von Hand")
-        page.locator("#darts tr").nth(1).click()
-        page.locator("#remove").dblclick()
+        expect(page.locator("#darts tr.selected")).to_have_count(0)
+        settled(page)
+        second.click()
+        expect(buttons).to_have_count(1)
         expect(page.locator("#darts tr").first).to_contain_text("korrigiert")
-        expect(page.locator("#darts tr").nth(1)).not_to_contain_text("von Hand")
 
+        settled(page)
         page.click("#confirm")
         expect(page.locator("#confirm")).to_have_text("Gespeichert")
         assert len(list((tmp_path / "turns").iterdir())) == 1
 
+        settled(page)
         page.click("#next")
         expect(page.locator("#turn")).to_have_text("Aufnahme 2")
         expect(page.locator("#board .marker")).to_have_count(0)
