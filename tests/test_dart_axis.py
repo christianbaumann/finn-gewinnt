@@ -609,26 +609,29 @@ def test_axis_follows_barrel_pieces_instead_of_the_larger_flight_edge():
         (-30, (5, 70), 0, True),
         (-30, (5, 70), 45, False),
         (-30, (5,), 0, False),
+        (-30, (5, 240), 0, False),
         (0, (5, 70), 0, False),
     ],
-    ids=["Barrel", "Stücke quer", "nur ein Stück", "Rand gerade"],
+    ids=["Barrel", "Stücke quer", "nur ein Stück", "eins davon dahinter", "Rand gerade"],
 )
 def test_pieces_beside_the_line_of_a_blob_give_the_axis_only_if_it_is_slanted(
     slant, starts, turn, follows, name
 ):
-    """Etwa der Rand der Flights, davor Stücke vom Barrel neben seiner Linie."""
+    """Etwa der Rand der Flights und Stücke vom Barrel neben seiner Linie."""
     before, calibration, spot, direction = _spot(name)
-    center = spot + 170 * direction + 32 * np.array([-direction[1], direction[0]])
+    # Näher an die Kamera, damit auch ein Stück hinter dem Rand noch auf der Scheibe liegt
+    origin = spot - 80 * direction
+    center = origin + 170 * direction + 32 * np.array([-direction[1], direction[0]])
     half = 50 * _rotated(direction, slant)
     edge = _bar(before, center - half, center + half, 22)
     after = edge
     piece = 40 * _rotated(direction, turn)
     for start in starts:
-        middle = spot + (start + 20) * direction
+        middle = origin + (start + 20) * direction
         after = _bar(after, middle - piece / 2, middle + piece / 2, 8)
 
     _, tip = find_dart_axis(before, after, calibration)
 
     # Sonst bleibt es bei der Achse, die der Rand allein gibt
-    expected = spot + 5 * direction if follows else find_dart_axis(before, edge, calibration)[1]
+    expected = origin + 5 * direction if follows else find_dart_axis(before, edge, calibration)[1]
     assert tip == pytest.approx(expected, abs=10)
