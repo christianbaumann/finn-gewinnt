@@ -150,3 +150,10 @@ main lokal: real-* und Tests (xfail) anlegen, corrected/ löschen, noch kein Pus
 - **Decision:** Testdaten umziehen und Verlauf bereinigen, bevor der Feature-Branch entsteht
 - **Reason:** GitHub behält zu jedem PR eine feste Referenz (`refs/pull/<n>/head`). Ein Branch vom alten `main` hielte die gelöschten Bilder darüber erreichbar
 - **Trade-offs:** Der Umzug geht ohne PR direkt auf `main`, die 8 Tests stehen bis zur Korrektur auf `xfail`. Verworfen: erst nach dem Merge bereinigen
+
+## Abweichungen bei der Umsetzung
+
+- **Achse:** Ursache war nicht das Ende am Barrel. Schmale Flightränder am hinteren Ende drehten die Linie, sie entfallen jetzt bei Widerspruch zur Linie davor
+- **Nachbar:** Nr. 7 bleibt ungelöst, die Achse in cam3 liegt etwa 6 px schief
+- **bewegt:** Die Live-Ansicht zeigt `Unrecognized` nicht an, ein verdeckter echter Dart fehlt also ohne Hinweis in der Liste
+- **Git-Verlauf:** zusätzlich 7 `meta.json` entfernt, Task 01 lief bis zur Bereinigung auf einem lokalen Branch
