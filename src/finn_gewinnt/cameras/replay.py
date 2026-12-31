@@ -38,4 +38,7 @@ class ReplaySource:
     def _load(self, name: str) -> Frame:
         image = read_image(self._folder / f"{name}-{self._label}.png")
         crop = self._cameras[name]
-        return Frame(name, _restore(image, crop["crop_offset"], crop["original_size"]), 0.0)
+        try:
+            return Frame(name, _restore(image, crop["crop_offset"], crop["original_size"]), 0.0)
+        except (KeyError, TypeError, ValueError) as error:
+            raise RecordingError(f"{self._folder / META_FILE} ist unlesbar.") from error

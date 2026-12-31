@@ -119,6 +119,17 @@ function showMoved(names) {
   $("moved").replaceChildren(...warnings);
 }
 
+function offerRecalibration(names) {
+  const link = (text, query) => {
+    const anchor = document.createElement("a");
+    anchor.href = `kalibrierung/${query}`;
+    anchor.textContent = text;
+    return anchor;
+  };
+  const single = names.map((name) => link(name, `?camera=${name}`));
+  $("recalibrate").querySelector("nav").replaceChildren(...single, link("alle", ""));
+}
+
 // Neuer Stand vom Server, auch für die anderen Skripte
 function receive(state) {
   document.dispatchEvent(new CustomEvent("state", { detail: state }));
@@ -128,8 +139,13 @@ function receive(state) {
 function show(state) {
   if (current && current.turn !== state.turn) selected = null;
   current = state;
+  $("simulation").hidden = !state.simulated;
+  $("status").hidden = state.simulated;
+  $("confirm").hidden = state.simulated;
   connection(state.error);
   showMoved(state.moved);
+  // Die Simulation hat keine Kameras
+  $("recalibrate").hidden = Boolean(state.simulated);
   $("turn").textContent = `Aufnahme ${state.turn}`;
   $("total").textContent = `Summe: ${state.total}`;
   const count = `${state.darts.length}/${state.max_darts} Darts`;
@@ -191,7 +207,7 @@ function place(position) {
 }
 
 function lost() {
-  connection("Keine Verbindung zum Programm. Läuft 'finn-gewinnt live' noch?");
+  connection("Keine Verbindung zum Programm. Läuft es noch?");
   $("status").textContent = "getrennt";
 }
 
@@ -231,6 +247,7 @@ async function start() {
   }
   drawBoard(geometry);
   geometry.cameras.forEach(stream);
+  offerRecalibration(geometry.cameras);
   poll();
 }
 

@@ -19,6 +19,10 @@
 </head>
 <body>
   <h1>Kalibrierung</h1>
+  <p id="embedded" hidden>
+    <strong>Vorher Darts ziehen.</strong> Noch nicht gewertete Darts werden beim Speichern gewertet.
+    <a href="../">Zurück</a> zur Spielseite, ohne zu speichern.
+  </p>
   <details id="help" open>
     <summary>Anleitung: Wo muss ich klicken?</summary>
     <ol>
@@ -46,7 +50,8 @@
   </details>
   <section>
     <div class="slots" id="slots"></div>
-    <p><button id="capture">Bilder aufnehmen</button></p>
+    <p><button id="capture">Bilder aufnehmen</button>
+      <button type="button" data-switch="simulation" hidden>Simulation</button></p>
   </section>
   <p id="message" role="status"></p>
   <section id="calibration" hidden>
@@ -57,6 +62,7 @@
     </p>
     <canvas id="view" width="1280" height="720"></canvas>
   </section>
+  <script src="mode.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

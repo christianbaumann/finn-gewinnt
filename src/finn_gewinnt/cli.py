@@ -1,6 +1,7 @@
 import argparse
 import sys
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 
 import cv2
@@ -9,8 +10,11 @@ from finn_gewinnt import accuracy, storage
 from finn_gewinnt.cameras import live
 from finn_gewinnt.cameras.replay import ReplaySource
 from finn_gewinnt.cameras.source import (
+    CAMERA_COUNT,
+    CameraAccessError,
     CameraError,
     CameraMissingError,
+    CameraReadError,
     RecordingError,
     Renamed,
 )
@@ -22,6 +26,7 @@ from finn_gewinnt.measure import CameraStats, summarize
 from finn_gewinnt.vision.calibration import match_cameras
 from finn_gewinnt.vision.locate import Hit
 from finn_gewinnt.vision.scene import recognize
+from finn_gewinnt.web.mode_app import Switch
 
 DEFAULT_SECONDS = 30.0
 MIN_FPS = 25.0
@@ -137,6 +142,12 @@ def _live_cameras(saved_ids: list[str]) -> list[live.CameraInfo]:
 
 
 def _live(args: argparse.Namespace) -> int:
+    _play(args)
+    return 0
+
+
+def _play(args: argparse.Namespace, switching: bool = False) -> Switch | None:
+    """Spielseite mit Kameras, mit `switching` bis zum Schalter."""
     from finn_gewinnt.web.server import choose_cameras, serve_live
 
     saved = storage.load_calibrations(args.data)
@@ -154,9 +165,72 @@ def _live(args: argparse.Namespace) -> int:
         storage.save_camera_ids(args.data, camera_ids)
         source = Renamed(cameras, {key: name for name, key in assignment.items()})
         store = GameStorage(DATA_DIR)
-        serve_live(
-            args.port, source, calibrations, references, args.data, args.turns, store, camera_ids
+        return serve_live(
+            args.port,
+            source,
+            calibrations,
+            references,
+            args.data,
+            args.turns,
+            store,
+            camera_ids,
+            switching,
         )
+
+
+def _calibration_problem(folder: Path) -> str | None:
+    """Warum `start` erst kalibrieren muss, None wenn die Kalibrierung vollständig ist."""
+    try:
+        saved = storage.load_calibrations(folder)
+        storage.load_references(folder)
+    except RecordingError as error:
+        return str(error)
+    if any(f"cam{n}" not in saved for n in range(1, CAMERA_COUNT + 1)):
+        return f"Kalibrierung in {folder} unvollständig."
+    return None
+
+
+def _saved_ids(folder: Path) -> list[str]:
+    """Die Kameras der Kalibrierung, leer ohne lesbare."""
+    try:
+        saved = storage.load_calibrations(folder)
+    except RecordingError:
+        return []
+    return [saved[name][0] for name in sorted(saved)]
+
+
+def _search_cameras(folder: Path) -> None:
+    """Öffnet die Kameras probeweise, sonst CameraError."""
+    with _open(_live_cameras(_saved_ids(folder))):
+        pass
+
+
+def _camera_step(args: argparse.Namespace) -> Switch | None:
+    """Ein Schritt mit Kameras: Meldung, Erstkalibrierung oder Spielseite."""
+    from finn_gewinnt.web.server import calibrate_first, report_no_cameras
+
+    try:
+        _live_cameras(_saved_ids(args.data))
+        if problem := _calibration_problem(args.data):
+            print(problem)
+            return calibrate_first(args.port, args.data) or Switch.CAMERA
+        return _play(args, switching=True)
+    except (CameraMissingError, CameraAccessError, CameraReadError) as error:
+        print(error)
+        return report_no_cameras(args.port, str(error), partial(_search_cameras, args.data))
+
+
+def _start(args: argparse.Namespace) -> int:
+    from finn_gewinnt.web.server import serve_simulation
+
+    step = Switch.SIMULATION if args.simulate else Switch.CAMERA
+    while step:
+        if step is Switch.SIMULATION:
+            # Eigene Ablage: Testspiele laufen nie im Kamerabetrieb weiter
+            store = GameStorage(DATA_DIR / "simulation")
+            step = serve_simulation(args.port, args.turns, store)
+        else:
+            step = _camera_step(args)
     return 0
 
 
@@ -200,16 +274,24 @@ def build_parser() -> argparse.ArgumentParser:
     evaluate.add_argument("--turns", type=Path, default=DATA_DIR / "turns", help="Aufnahmen")
     evaluate.set_defaults(run=_evaluate)
 
+    playing = argparse.ArgumentParser(add_help=False)
+    playing.add_argument("--port", type=int, default=DEFAULT_PORT)
+    playing.add_argument("--data", type=Path, default=DATA_DIR / "calibration", help="Kalibrierung")
+    playing.add_argument("--turns", type=Path, default=DATA_DIR / "turns", help="Aufnahmen")
+
+    start = commands.add_parser("start", parents=[playing], help="Kalibrieren und spielen")
+    start.add_argument("--simulate", action="store_true", help="ohne Kameras, Klick zählt")
+    start.set_defaults(run=_start)
+
     web = commands.add_parser("web", help="Kalibrierung im Browser")
     web.add_argument("--port", type=int, default=DEFAULT_PORT)
     web.add_argument("--data", type=Path, default=DATA_DIR / "calibration", help="Ablage")
     web.add_argument("--replay", type=Path, help="gespeicherte Bilder statt Kameras")
     web.set_defaults(run=_web)
 
-    viewer = commands.add_parser("live", help="Aufnahme live im Browser anzeigen")
-    viewer.add_argument("--port", type=int, default=DEFAULT_PORT)
-    viewer.add_argument("--data", type=Path, default=DATA_DIR / "calibration", help="Kalibrierung")
-    viewer.add_argument("--turns", type=Path, default=DATA_DIR / "turns", help="Aufnahmen")
+    viewer = commands.add_parser(
+        "live", parents=[playing], help="Aufnahme live im Browser anzeigen"
+    )
     viewer.set_defaults(run=_live)
     return parser
 

@@ -1,4 +1,3 @@
-const RETRY_MS = 500;
 const $ = (id) => document.getElementById(id);
 
 function picture(source, caption) {
@@ -31,16 +30,6 @@ async function start() {
   });
 }
 
-// Bis die Live-Anzeige unter derselben Adresse antwortet
-async function openLive() {
-  try {
-    if ((await fetch("api/state")).ok) return location.reload();
-  } catch {
-    // Der Server startet gerade neu
-  }
-  setTimeout(openLive, RETRY_MS);
-}
-
 async function assign() {
   const selects = [...document.querySelectorAll("select")];
   const cameras = Object.fromEntries(selects.map((s) => [s.dataset.camera, s.value]));
@@ -54,7 +43,7 @@ async function assign() {
     return;
   }
   $("assign").disabled = true;
-  openLive();
+  openNextMode("assign");
 }
 
 $("assign").addEventListener("click", assign);
