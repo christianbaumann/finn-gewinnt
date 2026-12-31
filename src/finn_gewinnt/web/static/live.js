@@ -71,6 +71,31 @@ function drawBoard({ board, sectors, rings }) {
   markers = shape(svg, "g", {});
 }
 
+function trashIcon() {
+  const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  icon.setAttribute("viewBox", "0 0 24 24");
+  icon.setAttribute("aria-hidden", "true");
+  shape(icon, "path", { d: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" });
+  return icon;
+}
+
+function removeButton(index) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "remove";
+  button.title = `Treffer #${index + 1} löschen`;
+  button.setAttribute("aria-label", button.title);
+  button.append(trashIcon());
+  button.addEventListener("click", (event) => {
+    event.stopPropagation();
+    // Nach dem ersten Klick eines Doppelklicks liegt hier schon der nächste Dart
+    if (event.detail <= 1) {
+      change(`/api/darts/${index}?turn=${current.turn}`, null, "DELETE");
+    }
+  });
+  return button;
+}
+
 function showDarts(darts, maxDarts) {
   const rows = [];
   markers.replaceChildren();
@@ -86,6 +111,8 @@ function showDarts(darts, maxDarts) {
       row.addEventListener("click", () => select(i));
       row.classList.toggle("selected", i === selected);
     }
+    const action = row.insertCell();
+    if (dart) action.append(removeButton(i));
     rows.push(row);
     if (dart?.position) {
       const [x, y] = [dart.position[0], -dart.position[1]];
@@ -156,7 +183,6 @@ function show(state) {
   shown = content;
   const full = state.darts.length >= state.max_darts;
   $("hint").textContent = hint(full);
-  $("remove").disabled = selected === null;
   $("bounce").disabled = selected === null && full;
   $("confirm").disabled = !state.confirmable || state.verified;
   $("confirm").textContent = state.verified ? "Gespeichert" : "Aufnahme bestätigen";
@@ -177,9 +203,10 @@ function pick(event, index) {
 
 function hint(full) {
   if (selected !== null) {
-    return `#${selected + 1} gewählt: richtige Stelle auf der Scheibe anklicken oder löschen.`;
+    return `#${selected + 1} gewählt: richtige Stelle auf der Scheibe anklicken.`;
   }
-  const choose = "Zum Korrigieren oder Löschen den Treffer wählen (Liste oder Punkt auf der Scheibe).";
+  const choose = "Zum Korrigieren den Treffer wählen (Liste oder Punkt auf der Scheibe), "
+    + "zum Löschen der Mülleimer.";
   return full ? choose : `${choose} Ein Klick daneben ergänzt einen Dart.`;
 }
 
@@ -258,9 +285,6 @@ svg.addEventListener("click", (event) => {
   place([point.x, -point.y]);
 });
 $("bounce").addEventListener("click", () => place(null));
-$("remove").addEventListener("click", () =>
-  change(`/api/darts/${selected}?turn=${current.turn}`, null, "DELETE"),
-);
 $("confirm").addEventListener("click", () => change("/api/confirm", { turn: current.turn }));
 // Im Spiel zählt jede Aufnahme: ein Doppelklick gäbe auch den Nächsten weiter
 $("next").addEventListener("click", (event) => {

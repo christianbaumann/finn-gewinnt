@@ -69,7 +69,7 @@ Danach erscheint wieder die Spielseite, das Spiel läuft weiter. Eine neue Aufna
 
 ### Falsche Aufnahme nachträglich korrigieren
 
-1. Darts ziehen. Sind in der laufenden Aufnahme schon neue Darts erfasst, ist "Rückgängig" gesperrt: die Darts mit "Treffer löschen" entfernen, oder, vor dem Spielende, sie werten und zweimal "Rückgängig" drücken (dann neu eingeben).
+1. Darts ziehen. Sind in der laufenden Aufnahme schon neue Darts erfasst, ist "Rückgängig" gesperrt: die Darts mit dem Mülleimer in ihrer Zeile entfernen, oder, vor dem Spielende, sie werten und zweimal "Rückgängig" drücken (dann neu eingeben).
 2. "Rückgängig": der vorige Spieler ist wieder dran, seine Darts stehen in der Liste. Erneut drücken geht weiter zurück, auch über Leg-Grenzen, nach dem Spielende und bis zum Spielbeginn.
 3. Darts ändern, löschen oder ergänzen, wie unter "Korrigieren". Danach ist "Rückgängig" bis zur Wertung gesperrt, solange Darts in der Liste stehen.
 4. "Nächste Aufnahme" drücken. Mit neu geworfenen Darts reicht auch das Ziehen.
@@ -83,7 +83,7 @@ Danach erscheint wieder die Spielseite, das Spiel läuft weiter. Eine neue Aufna
 - Falscher Treffer: in der Liste oder seinen Punkt auf der Scheibe anklicken, dann die richtige Stelle auf der Scheibe. Außerhalb des Double-Rings zählt 0.
 - Fehlender Treffer: ohne Auswahl auf die Scheibe klicken.
 - "Abpraller (0)" ergänzt einen Dart mit 0 oder setzt den ausgewählten auf 0.
-- "Treffer löschen" entfernt den ausgewählten.
+- Der Mülleimer in einer Zeile löscht diesen Treffer, ohne Rückfrage.
 
 ### Neustart und verrutschte Kamera
 
