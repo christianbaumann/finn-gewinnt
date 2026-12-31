@@ -25,7 +25,7 @@ dependencies: []
 * [ ] `cli.py` übergibt `DATA_DIR / "ansagen-echt"` über `server.py`, auch an die Simulation
 * [ ] Tests für beide Routen und das Durchreichen
 * [ ] `docs/ansagen.md`: Ablage, Namensmuster, Zuschnitt mit `ffmpeg`, Kopieren auf den Windows-Rechner; `CLAUDE.md`: Ablage
-* [ ] Die 3 Clips nach `design.md#quelle` in `data/ansagen-echt/` des Haupt-Checkouts schneiden, nicht committen
+* [ ] Die 2 Clips (ohne `180-1`) nach `design.md#quelle` in `data/ansagen-echt/` des Haupt-Checkouts schneiden, nicht committen
 
 ## Verification
 
@@ -33,5 +33,5 @@ dependencies: []
 * [ ] Ohne Ordner oder ohne Ordnerangabe: leere Liste, kein Fehler
 * [ ] Nicht gelistete Namen (andere Datei im Ordner, Pfad nach außen) ergeben 404
 * [ ] In der Simulation kommt die Liste aus `data/ansagen-echt/`, nicht aus `data/simulation/`
-* [ ] Die 3 Clips liegen im Haupt-Checkout, `git status` zeigt sie nicht
+* [ ] Die 2 Clips liegen im Haupt-Checkout, `git status` zeigt sie nicht
 * [ ] Relevante Tests, `uv run ruff check` und `uv run ruff format --check` sind grün

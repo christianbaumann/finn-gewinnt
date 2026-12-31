@@ -27,7 +27,6 @@ Bei einer 180 spielt wahlweise die KI-Stimme oder zufällig eine echte Aufnahme.
 
 | Clip | Schnitt | Dauer | Stimme | Inhalt |
 |---|---|---|---|---|
-| `180-1.mp3` | 3,29 bis 4,10 s | 0,8 s | Reporter | kurz, als Frage |
 | `180-2.mp3` | 4,19 bis 9,72 s | 5,5 s | Reporter | lang gezogen |
 | `180-3.mp3` | 9,75 bis 16,08 s | 6,3 s | Russ Bray | lang gezogen |
 
@@ -36,8 +35,8 @@ Grenzen per Spektrogramm und Transkription bestimmt, **noch nicht angehört**.
 Nachschneiden (`yt-dlp -f bestaudio`), je Clip mit Start und Ende aus der Tabelle:
 
 ```sh
-ffmpeg -i source.webm -af "atrim=start=3.29:end=4.10,asetpts=PTS-STARTPTS,loudnorm=I=-18:TP=-1,aresample=44100" \
-  -ac 1 -codec:a libmp3lame -q:a 4 data/ansagen-echt/180-1.mp3
+ffmpeg -i source.webm -af "atrim=start=4.19:end=9.72,asetpts=PTS-STARTPTS,loudnorm=I=-18:TP=-1,aresample=44100" \
+  -ac 1 -codec:a libmp3lame -q:a 4 data/ansagen-echt/180-2.mp3
 ```
 
 ## Ablauf
@@ -69,9 +68,9 @@ web/live_app.py                           |
 
 ### Clips
 
-- **Decision:** alle 3, ungekürzt
+- **Decision:** `180-2` und `180-3`, ungekürzt; `180-1` (3,29 bis 4,10 s) entfällt auf Wunsch des Nutzers
 - **Reason:** alle sind "180", der lange Ruf ist der Spaß
-- **Trade-offs:** `180-1` klingt nach Frage. Nach `180-2`/`180-3` warten folgende Ansagen ("You require") bis zu 6 s; "Beenden" und "Rückgängig" brechen den laufenden Ton nicht ab
+- **Trade-offs:** Nach beiden warten folgende Ansagen ("You require") bis zu 6 s; "Beenden" und "Rückgängig" brechen den laufenden Ton nicht ab
 
 ### Ablage außerhalb von Git
 
