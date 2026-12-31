@@ -1,6 +1,10 @@
 import json
+import socket
+import threading
+import time
 from pathlib import Path
 
+import httpx
 import numpy as np
 import pytest
 from conftest import FIXTURE
@@ -237,6 +241,99 @@ def test_first_calibration_server_ends_with_saving(saves, monkeypatch, tmp_path)
     else:
         with pytest.raises(KeyboardInterrupt):
             server.calibrate_first(1234, tmp_path)
+
+
+def wait_until(condition):
+    deadline = time.monotonic() + 60
+    while not condition():
+        assert time.monotonic() < deadline
+        time.sleep(0.05)
+
+
+def test_start_switches_to_the_game_page_under_the_same_address(
+    monkeypatch, tmp_path, images, truth, capsys
+):
+    """Echte Server nacheinander auf einem Port, Kameras aus den gespeicherten Bildern."""
+
+    class Cameras(FakeCameras):
+        def read(self):
+            time.sleep(0.01)
+            return FrameSet(
+                tuple(
+                    Frame(f"cam{n}", images[f"cam{i + 1}"], time.monotonic())
+                    for n, i in enumerate(FakeCameras.indices, 1)
+                )
+            )
+
+    found = [live.CameraInfo(n, "Kamera", f"replay-cam{n + 1}", True) for n in range(3)]
+    monkeypatch.setattr(live, "list_cameras", lambda: found)
+    monkeypatch.setattr(live, "LiveCameras", Cameras)
+    monkeypatch.setattr(server, "LiveCatalog", lambda: ReplayCatalog(FIXTURE))
+    monkeypatch.setattr(cli, "DATA_DIR", tmp_path)
+    servers = []
+    original = server._server
+
+    def remember(app, port):
+        servers.append(original(app, port))
+        return servers[-1]
+
+    monkeypatch.setattr(server, "_server", remember)
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    data = tmp_path / "calibration"
+    args = ["start", "--port", str(port), "--data", str(data), "--turns", str(tmp_path / "turns")]
+    url = f"http://127.0.0.1:{port}"
+
+    def start():
+        servers.clear()
+        thread = threading.Thread(target=cli.main, args=(args,), daemon=True)
+        thread.start()
+        wait_until(lambda: servers and servers[0].started)
+        return thread
+
+    def stop(thread):
+        servers[-1].should_exit = True
+        thread.join(60)
+        assert not thread.is_alive()
+
+    def mode():
+        try:
+            return httpx.get(f"{url}/api/mode", trust_env=False).json()["mode"]
+        except httpx.TransportError:
+            return None
+
+    def calibrate():
+        assert mode() == "calibration"
+        with httpx.Client(base_url=url, trust_env=False, timeout=60) as client:
+            ids = [camera.unique_id for camera in found]
+            client.post("/api/capture", json={"ids": ids}).raise_for_status()
+            for name, camera in truth.items():
+                body = {"points": camera["clicks"]}
+                client.post(f"/api/calibrate/{name}", json=body).raise_for_status()
+            assert client.post("/api/save", json={}).json()["continues"] is True
+        wait_until(lambda: mode() == "live")
+        assert httpx.get(f"{url}/api/state", trust_env=False).is_success
+
+    try:
+        thread = start()
+        calibrate()
+        stop(thread)
+
+        # Mit vollständiger Kalibrierung sofort die Spielseite
+        thread = start()
+        assert mode() == "live"
+        stop(thread)
+
+        capsys.readouterr()
+        (data / "meta.json").write_text("{kaputt", encoding="utf-8")
+        thread = start()
+        assert "Keine lesbare Kalibrierung" in capsys.readouterr().out
+        calibrate()
+        stop(thread)
+    finally:
+        for running in servers:
+            running.should_exit = True
 
 
 def test_live_opens_cameras_of_the_calibration(monkeypatch, tmp_path):
