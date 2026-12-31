@@ -29,8 +29,11 @@ def test_embedded_python_sees_only_the_package():
     assert build.path_file_content().splitlines() == ["python314.zip", ".", "Lib\\site-packages"]
 
 
-def test_installer_has_the_project_version():
-    assert build.project_version() == "0.1.0"
+def test_installer_has_the_project_version(tmp_path):
+    pyproject = tmp_path / "pyproject.toml"
+    pyproject.write_text('[project]\nversion = "1.2.3"\n', encoding="utf-8")
+
+    assert build.project_version(pyproject) == "1.2.3"
 
 
 def test_tag_matching_the_project_version_passes():
