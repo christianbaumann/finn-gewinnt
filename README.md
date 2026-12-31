@@ -50,7 +50,7 @@ Für 501 vorher "501 spielen" aufklappen, Spieler und Gewinn-Legs wählen, "Spie
 
 ![501 zu viert: Reste, Checkout-Vorschlag und erkannter Dart](docs/images/spiel.png)
 
-Angesagt wird mit einer mitgelieferten künstlichen Stimme ([Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) `bm_george`, Apache-2.0). Für die 180 lassen sich stattdessen echte Aufnahmen wählen, die nicht im Repo liegen ([Ansagen](docs/ansagen.md)). Details: [Bedienung](docs/bedienung.md).
+Angesagt wird mit einer mitgelieferten künstlichen Stimme ([Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) `bm_george`, Apache-2.0). Für die 180 lassen sich stattdessen echte Aufnahmen wählen ([Ansagen](docs/ansagen.md#echte-aufnahmen-für-die-180)). Details: [Bedienung](docs/bedienung.md).
 
 ## Mehr
 

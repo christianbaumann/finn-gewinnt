@@ -5,19 +5,16 @@ let server = null;
 let listed = new Set(); // Nummern, die noch gelten
 let queue = Promise.resolve();
 
-// Echte Aufnahmen der 180, ohne sie spricht die KI-Stimme
-const recordings = fetch("api/recordings")
-  .then((response) => (response.ok ? response.json() : []))
-  .catch(() => []);
+// Echte Aufnahmen der 180 in ansagen-echt/
+const CLIPS = ["180-2.mp3", "180-3.mp3"];
 const VOICE_KEY = "voice-180";
 $("voice").value = localStorage.getItem(VOICE_KEY) ?? "ai";
 $("voice").addEventListener("change", () => localStorage.setItem(VOICE_KEY, $("voice").value));
 
 // Gewählt wird je Ansage, die Wahl gilt so auch während des Spiels
-async function source(file) {
+function source(file) {
   if (file === "180.mp3" && $("voice").value === "recording") {
-    const clips = await recordings;
-    if (clips.length) return `ansagen-echt/${clips[Math.floor(Math.random() * clips.length)]}`;
+    return `ansagen-echt/${CLIPS[Math.floor(Math.random() * CLIPS.length)]}`;
   }
   return `ansagen/${file}`;
 }
@@ -43,8 +40,7 @@ function speak({ number, file, delay_ms }) {
   const wait = () => new Promise((done) => setTimeout(done, delay_ms));
   queue = queue
     .then(() => listed.has(number) && wait())
-    .then(() => listed.has(number) && source(file))
-    .then((url) => url && listed.has(number) && sound(url));
+    .then(() => listed.has(number) && sound(source(file)));
 }
 
 document.addEventListener("state", ({ detail: { calls, calls_id, calls_last } }) => {
