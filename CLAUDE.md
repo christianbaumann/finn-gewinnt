@@ -32,7 +32,7 @@ uv run pytest -k <Teil des Testnamens>
 ## Hinweise
 
 - `tests/test_recorded.py` wertet die Würfe über `tools/record.py` aus, also ohne Bild der leeren Scheibe
-- `tests/fixtures/real-*`: falsch gelesene echte Würfe mit vollen Bildern, `tests/test_real.py` führt die noch ungelösten als `xfail(strict=True)`
+- `tests/fixtures/real-*`: falsch gelesene echte Würfe mit vollen Bildern, geprüft in `tests/test_real.py`; noch nicht lösbare Würfe dort als `xfail(strict=True)` mit Ursache
 - `resources/`: fremde Projekte als Referenz, nicht Teil dieses Codes
 - Sprache in Code-Kommentaren, Meldungen, Doku und Commits: Deutsch, Bezeichner Englisch
 - Design und Tasks: `.agents/changes/`
