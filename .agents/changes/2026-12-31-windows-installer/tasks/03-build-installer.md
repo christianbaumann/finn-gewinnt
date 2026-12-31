@@ -18,7 +18,7 @@ dependencies: []
 * neu: `tools/installer/` (Bauskript, `.iss`, `icon.svg`, `.ico`), `.github/workflows/installer.yml`, `LICENSE`, `web/static/favicon.ico`
 * `pyproject.toml`, `uv.lock`, `.github/workflows/windows.yml`, `.gitignore`
 * `tests/test_installer.py`
-* Voraussetzung: `2026-12-31-one-ui` ist in `main`; Icon-Variante mit dem Nutzer abgestimmt
+* Voraussetzung: `2026-12-31-one-ui` ist in `main`; Vorlage `icon.svg` im Änderungsordner
 * Feature-Dateien: keine
 
 ## Work
@@ -28,7 +28,7 @@ dependencies: []
 * [ ] `.iss`: Deutsch, je Nutzer nach `%LOCALAPPDATA%\Programs\finn-gewinnt`, Verknüpfungen Desktop und Startmenü auf `python.exe -I -m finn_gewinnt.desktop`, Version aus `pyproject.toml`
 * [ ] Update ersetzt den Programmordner vollständig und schließt die laufende App; Datenordner bleibt
 * [ ] `LICENSE` (MIT); Lizenztexte von Python und Bibliotheken sind im Paket
-* [ ] Icon "Objektiv = Scheibe" als SVG, daraus `.ico` (16 bis 256 px) und Favicon
+* [ ] `icon.svg` aus dem Änderungsordner unverändert übernehmen, daraus `.ico` (16 bis 256 px) und Favicon
 * [ ] `installer.yml` (Push auf `20*`, von Hand): bauen, still installieren, installiert `finn_gewinnt.cli start --simulate`, `/api/mode` und `/` abfragen, Installer als Artefakt
 * [ ] `CLAUDE.md` (Aufbau) ergänzen
 

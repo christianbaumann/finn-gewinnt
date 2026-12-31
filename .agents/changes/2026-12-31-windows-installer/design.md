@@ -112,9 +112,9 @@ Fenster schließen beendet das Programm.
 
 ### Icon: Objektiv = Scheibe
 
-- **Decision:** Kameragehäuse, dessen Objektiv eine vereinfachte Scheibe ist. Ein SVG, daraus `.ico` für Installer und Verknüpfungen sowie Favicon.
-- **Reason:** Sagt "Darts, automatisch erkannt" in einer Form, lesbar bei 16 px.
-- **Trade-offs:** Ohne Rot und Grün wirkt es wie eine Foto-App. Verworfen: Scheibe mit Dart, drei Achsen, Buchstabe, Kamera neben der Scheibe.
+- **Decision:** Kameragehäuse, dessen Objektiv eine vereinfachte Scheibe ist. [icon.svg](icon.svg) (8 Sektoren, kleines Objektiv, heller Gehäuserand), daraus `.ico` für Installer und Verknüpfungen sowie Favicon.
+- **Reason:** Sagt "Darts, automatisch erkannt" in einer Form.
+- **Trade-offs:** Bei 16 px ist die Scheibe nur ein Punkt. Verworfen auch: größeres Objektiv, Ringe ohne Sektoren. Verworfen: Scheibe mit Dart, drei Achsen, Buchstabe, Kamera neben der Scheibe.
 
 ## Prüfung
 
