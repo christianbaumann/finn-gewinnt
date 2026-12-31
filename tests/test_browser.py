@@ -17,11 +17,13 @@ import uvicorn
 from conftest import FIXTURE
 from sequence import Clock, calibrations, throw
 
-from finn_gewinnt import storage
+from finn_gewinnt import cli, storage
+from finn_gewinnt.cameras import live
 from finn_gewinnt.domain.board import SECTOR_DEGREES, SECTORS, BoardPoint, polar
 from finn_gewinnt.domain.game import Game
 from finn_gewinnt.game_storage import GameStorage
 from finn_gewinnt.vision.calibration import click_points
+from finn_gewinnt.web import server
 from finn_gewinnt.web.app import create_app
 from finn_gewinnt.web.cameras import ReplayCatalog
 from finn_gewinnt.web.live_app import create_live_app
@@ -93,6 +95,7 @@ def test_calibrate_all_cameras_and_save(url, page, truth, tmp_path):
     message = page.locator("#message")
     page.goto(url)
     expect(page.locator("#slots img")).to_have_count(3)
+    expect(page.locator("#embedded")).to_be_hidden()
     page.click("#capture")
 
     page.wait_for_selector("#calibration:not([hidden])")
@@ -613,6 +616,56 @@ def test_moved_camera_warning_leads_to_recalibration(page, tmp_path):
         session.stop()
 
 
+def test_recalibrating_all_cameras_from_a_running_game(page, tmp_path):
+    images = throw(1, "before")
+    ids = {name: name for name in images}
+    data = tmp_path / "calibration"
+    storage.save_calibration(data, images, ids, calibrations())
+    session = LiveSession(Board(images), calibrations(), tmp_path / "turns", ids, images)
+    session.start_game(Game(("Anna", "Ben"), 1))
+    enter_turn(session, T20)
+    with serve(create_session_app(session, data)) as server_url:
+        session.start()
+        expect = sync_api.expect
+        page.goto(server_url)
+        rest = page.locator("#players .rest")
+        expect(rest).to_have_text(["441", "501"])
+        expect(page.locator("#status")).to_have_text("0/3 Darts")
+        menu = page.locator("#recalibrate summary")
+        everything = page.get_by_role("link", name="alle", exact=True)
+        links = page.locator("#recalibrate a")
+        expect(links).to_have_text(["cam1", "cam2", "cam3", "alle"])
+
+        menu.click()
+        page.get_by_role("link", name="cam2", exact=True).click()
+        expect(page.locator("h1")).to_have_text("Neukalibrierung cam2")
+        expect(page.locator("#slots img")).to_have_count(1)
+        page.get_by_role("link", name="Zurück").click()
+        expect(rest).to_have_text(["441", "501"])
+
+        menu.click()
+        everything.click()
+        expect(page.locator("#embedded")).to_contain_text("Darts ziehen")
+        page.get_by_role("link", name="Zurück").click()
+        expect(rest).to_have_text(["441", "501"])
+
+        menu.click()
+        everything.click()
+        expect(page.locator("#slots img")).to_have_count(3)
+        page.click("#capture")
+        page.wait_for_selector("#calibration:not([hidden])")
+        for name in ("cam1", "cam2", "cam3"):
+            page.click(f"[data-camera={name}]")
+            for point in click_points(calibrations()[name]):
+                click_image(page, point)
+            expect(page.locator(f"[data-camera={name}]")).to_contain_text("✓")
+        page.click("#save")
+
+        expect(rest).to_have_text(["441", "501"])
+        expect(page.locator("#players li").nth(1)).to_have_class("thrower")
+        session.stop()
+
+
 def test_choosing_cameras_by_hand_ends_the_selection_server(page):
     images = throw(1, "before")
     with socket.socket() as sock:
@@ -637,3 +690,194 @@ def test_choosing_cameras_by_hand_ends_the_selection_server(page):
     thread.join(10)
 
     assert chosen == [{"cam1": "cam2", "cam2": "cam1", "cam3": "cam3"}]
+
+
+def settled(page):
+    """Solange `live.js` auf eine Antwort wartet, verfällt der nächste Klick."""
+    page.wait_for_function("!busy")
+
+
+def click_board(page, number, radius, turned=0):
+    """Klick auf die Stelle der Scheibe in mm, wartet auf den gezählten Dart."""
+    point = polar(radius, SECTORS.index(number) * SECTOR_DEGREES + turned)
+    settled(page)
+    page.locator("#board").scroll_into_view_if_needed()
+    darts = page.locator("#board .marker")
+    count = darts.count()
+    at = page.locator("#board").evaluate(
+        "(svg, [x, y]) => { const p = new DOMPoint(x, y).matrixTransform(svg.getScreenCTM());"
+        " return [p.x, p.y]; }",
+        [point.x, -point.y],
+    )
+    page.mouse.click(*at)
+    sync_api.expect(darts).to_have_count(count + 1)
+    settled(page)  # auch vor "Nächste Aufnahme"
+
+
+def test_simulation_plays_a_leg_by_clicking_the_board(page, tmp_path):
+    session = LiveSession(None, {}, tmp_path / "turns", {}, store=GameStorage(tmp_path))
+    t20, t19, d12 = (20, 102), (19, 102), (12, 165)
+    with serve(create_live_app(session)) as server_url:
+        session.start()
+        expect = sync_api.expect
+        page.goto(server_url)
+        expect(page.locator("#simulation")).to_be_visible()
+        for hidden in ("#status", "#confirm", "#recalibrate"):
+            expect(page.locator(hidden)).to_be_hidden()
+        expect(page.locator("#cameras img")).to_have_count(0)
+
+        page.get_by_text("501 spielen").click()
+        page.fill("#name", "Anna")
+        page.press("#name", "Enter")
+        expect(page.locator("#names li")).to_have_count(1)
+        # Das scrollt die Seite, die Scheibe ist danach ganz zu sehen
+        page.click("#start")
+        rest = page.locator("#players .rest")
+        expect(rest).to_have_text("501")
+
+        for remaining in ("321", "141"):
+            # Nebeneinander von rechts nach links: das Label steht rechts über dem Treffer,
+            # ein Klick darauf würde ihn nur wählen
+            for turned in (7, 0, -7):
+                click_board(page, *t20, turned)
+            page.click("#next")
+            expect(page.locator("#darts tr").first).not_to_contain_text("T20")
+            expect(rest).to_have_text(remaining)
+
+        for field in (t20, t19, d12):
+            click_board(page, *field)
+        page.click("#next")
+        expect(page.locator("#result")).to_be_visible()
+        session.stop()
+
+
+def test_start_calibrates_and_then_shows_the_game_page(page, images, truth, tmp_path, monkeypatch):
+    """`start` ohne Kalibrierung: nach "Speichern" folgt unter derselben Adresse die Spielseite."""
+
+    class Cameras:
+        def __init__(self, indices):
+            self.board = Board({f"cam{n}": images[f"cam{i + 1}"] for n, i in enumerate(indices, 1)})
+
+        def read(self):
+            return self.board.read()
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            pass
+
+    found = [live.CameraInfo(n, "Kamera", f"replay-cam{n + 1}", True) for n in range(3)]
+    monkeypatch.setattr(live, "list_cameras", lambda: found)
+    monkeypatch.setattr(live, "LiveCameras", Cameras)
+    monkeypatch.setattr(server, "LiveCatalog", lambda: ReplayCatalog(FIXTURE))
+    monkeypatch.setattr(cli, "DATA_DIR", tmp_path)
+    servers = []
+    original = server._server
+
+    def remember(app, port):
+        servers.append(original(app, port))
+        return servers[-1]
+
+    monkeypatch.setattr(server, "_server", remember)
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    data = tmp_path / "calibration"
+    args = ["start", "--port", str(port), "--data", str(data), "--turns", str(tmp_path / "turns")]
+    thread = threading.Thread(target=cli.main, args=(args,), daemon=True)
+    thread.start()
+    try:
+        while not (servers and servers[0].started):
+            assert thread.is_alive()
+            time.sleep(0.01)
+        expect = sync_api.expect
+        page.goto(f"http://127.0.0.1:{port}")
+        expect(page.locator("#slots img")).to_have_count(3)
+        page.click("#capture")
+        page.wait_for_selector("#calibration:not([hidden])")
+        for name in ("cam1", "cam2", "cam3"):
+            page.click(f"[data-camera={name}]")
+            for point in truth[name]["clicks"]:
+                click_image(page, point)
+            expect(page.locator(f"[data-camera={name}]")).to_contain_text("✓")
+        page.click("#save")
+
+        expect(page.locator("#status")).to_have_text("0/3 Darts")
+        expect(page.locator("#board")).to_be_visible()
+    finally:
+        for running in servers:
+            running.should_exit = True
+        thread.join(TIMEOUT_MS / 1000)
+    assert not thread.is_alive()
+
+
+def test_switches_between_no_cameras_simulation_and_calibration(
+    page, images, tmp_path, monkeypatch
+):
+    """`start` ohne Kameras: die Schalter führen unter derselben Adresse durch die Modi."""
+    plugged, once = [], []  # `once`: Antworten, die nur für eine Suche gelten
+
+    class Cameras:
+        def __init__(self, indices):
+            self.board = Board({f"cam{n}": images[f"cam{n}"] for n in (1, 2, 3)})
+
+        def read(self):
+            return self.board.read()
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            pass
+
+    monkeypatch.setattr(live, "list_cameras", lambda: once.pop() if once else list(plugged))
+    monkeypatch.setattr(live, "LiveCameras", Cameras)
+    monkeypatch.setattr(server, "LiveCatalog", lambda: ReplayCatalog(FIXTURE))
+    monkeypatch.setattr(cli, "DATA_DIR", tmp_path)
+    servers = []
+    original = server._server
+
+    def remember(app, port):
+        servers.append(original(app, port))
+        return servers[-1]
+
+    monkeypatch.setattr(server, "_server", remember)
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    args = ["start", "--port", str(port), "--data", str(tmp_path / "calibration")]
+    thread = threading.Thread(target=cli.main, args=(args,), daemon=True)
+    thread.start()
+    try:
+        while not (servers and servers[0].started):
+            assert thread.is_alive()
+            time.sleep(0.01)
+        expect = sync_api.expect
+        page.goto(f"http://127.0.0.1:{port}")
+        notice = page.locator("#switch-notice")
+        expect(notice).to_contain_text("0 USB-Kameras")
+        page.get_by_role("button", name="Erneut suchen").click()
+        expect(page.get_by_role("button", name="Erneut suchen")).to_be_enabled()
+
+        # Die Suche gelingt, danach fehlen die Kameras wieder: derselbe Modus, neuer Server
+        once.append([live.CameraInfo(n, "Kamera", f"replay-cam{n + 1}", True) for n in range(3)])
+        page.evaluate("window.stale = true")
+        page.get_by_role("button", name="Erneut suchen").click()
+        page.wait_for_function("!window.stale")
+        expect(notice).to_contain_text("0 USB-Kameras")
+
+        page.get_by_role("button", name="Simulation starten").click()
+        expect(page.locator("#simulation")).to_be_visible()
+
+        plugged.extend(live.CameraInfo(n, "Kamera", f"replay-cam{n + 1}", True) for n in range(3))
+        page.get_by_role("button", name="Kamerabetrieb").click()
+        expect(page.locator("#slots img")).to_have_count(3)
+
+        page.get_by_role("button", name="Simulation").click()
+        expect(page.locator("#simulation")).to_be_visible()
+        expect(page.get_by_role("button", name="Kamerabetrieb")).to_be_visible()
+    finally:
+        for running in servers:
+            running.should_exit = True
+        thread.join(60)

@@ -10,7 +10,7 @@
 
 ## Gates
 
-Am Mac läuft, was er prüfen kann. GitHub Actions (`.github/workflows/windows.yml`) führt die ganze Suite samt Browsertest unter Windows aus: bei Push auf Feature-Branches (`20*`), in PRs nach `main` und von Hand.
+Am Mac läuft, was er prüfen kann. GitHub Actions (`.github/workflows/windows.yml`) führt die ganze Suite samt Browsertest unter Windows aus: bei Push auf Feature-Branches (`20*`) und in PRs nach `main`. Von Hand auch nur einzelne Testdateien: `gh workflow run windows.yml --ref <branch> -f tests="tests/test_browser.py"`, ohne `-f` die ganze Suite.
 
 - Immer nur die Tests laufen lassen, die für die Änderung relevant sind (Testdateien der geänderten Module und ihrer Aufrufer), z. B. `uv run pytest tests/test_game.py`
 - Je Task, im Task-Worktree: relevante Tests, `uv run ruff check`, `uv run ruff format --check`, dazu Prüfung durch einen zweiten Agenten

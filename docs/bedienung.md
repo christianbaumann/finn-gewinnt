@@ -1,17 +1,42 @@
 # Bedienung
 
+## Start
+
+- `uv run finn-gewinnt start` kalibriert zuerst, wenn die Kalibrierung fehlt, unlesbar ist oder nicht alle 3 Kameras hat (die Ursache steht im Terminal), und zeigt sonst gleich die Spielseite.
+- Nach "Speichern" folgt die Spielseite unter derselben Adresse. Andere offene Tabs neu laden.
+- `--port`, `--data` (Kalibrierung) und `--turns` (Aufnahmen) wie bei `live`.
+- Fehlen die Kameras oder lassen sie sich nicht öffnen, zeigt die Seite "Keine Kameras" mit der Meldung: "Erneut suchen" oder "Simulation starten".
+
+## Simulation
+
+- Drei Wege: `uv run finn-gewinnt start --simulate`, "Simulation starten" auf "Keine Kameras" oder der Schalter "Simulation" auf Spielseite und Erstkalibrierung. Zurück: "Kamerabetrieb".
+- Ein Klick auf die gezeichnete Scheibe zählt als erkannter Dart, "Nächste Aufnahme" entspricht dem Ziehen der Darts. Korrigieren, 501, Rückgängig, Ansagen und Ergebnis wie mit Kameras, "Aufnahme bestätigen" gibt es nicht.
+- Spieler und Spiele liegen getrennt unter `data/simulation/`, Spieler dort neu anlegen.
+- Beim Wechsel gehen nur die Darts der offenen Aufnahme verloren, das laufende Spiel des Kamerabetriebs geht danach weiter. Die Kameras sind in der Simulation frei.
+- Die Schalter gibt es nur unter `start`, nicht unter `live`.
+
 ## Kalibrieren
 
 - Klickpunkte: die Drähte 20/1, 6/10, 3/19 und 11/14 am äußeren Rand des Triple-Rings.
 - Nach dem ersten Speichern markieren große Kreise und ein Pfeil die ungefähren Stellen, auch nach dem Umstecken.
 - Ein Klick ins Bild zeigt Feld und Punkte. Um eine gerade Zahl Felder gedrehte Klicks (z. B. Beginn bei 3/19) erkennt nur das Auge an den Zahlen.
+- Einzeln, etwa zur Fehlersuche: `uv run finn-gewinnt web`.
 - Ablage: `data/calibration/` (Kalibrierung und zugeschnittene Referenzbilder).
 - Ohne Kameras: `uv run finn-gewinnt web --replay tests/fixtures/throw-01`.
 - Die Ringradien in `domain/board.py` sind an einer Winmau Blade 6 gemessen (Drahtmitte). Andere Scheiben vorher prüfen.
 
+### Neu kalibrieren
+
+Auf der Spielseite "Kalibrierung" aufklappen, eine Kamera (`cam1` bis `cam3`) oder "alle" wählen, etwa nach dem Umhängen der Scheibe.
+
+1. Darts ziehen.
+2. "Bilder aufnehmen", je Kamera 4 Klicks, "Speichern".
+
+Danach erscheint wieder die Spielseite, das Spiel läuft weiter. Eine neue Aufnahme beginnt, noch nicht gewertete Darts werden gewertet. "Zurück" verlässt die Kalibrierung ohne Änderung.
+
 ## Spielen
 
-- `web` vorher beenden, beide brauchen die Kameras. Beim Start von `live` muss die Scheibe leer sein.
+- Beim Start der Spielseite muss die Scheibe leer sein. Wer `web` und `live` einzeln nutzt, beendet `web` vorher, beide brauchen die Kameras.
 - Korrigieren und Bestätigen gehen nur vor dem Ziehen der Darts. Im 501-Spiel holt "Rückgängig" die vorige Aufnahme zurück.
 - Nach dem Ziehen beginnt die nächste Aufnahme von selbst, sonst "Nächste Aufnahme" drücken.
 - "unklar": Position nicht bestimmbar, der Dart zählt 0.
@@ -37,7 +62,7 @@
 ### Ablage und Fortsetzen
 
 - Spieler: `data/players.json`. Spiele: je eine Datei `data/games/<Zeit>.json` mit Einstellungen, allen Aufnahmen und dem Stand `läuft`, `fertig` oder `abgebrochen`.
-- Geschrieben wird nach jeder gewerteten Aufnahme und nach "Rückgängig". `data/` liegt in dem Ordner, aus dem `live` gestartet wird, `--data` und `--turns` ändern das nicht.
+- Geschrieben wird nach jeder gewerteten Aufnahme und nach "Rückgängig". `data/` liegt in dem Ordner, aus dem `start` oder `live` gestartet wird, `--data` und `--turns` ändern das nicht.
 - Beim Start setzt `live` das jüngste Spiel fort, wenn es noch läuft. Nur die Darts der offenen Aufnahme gehen verloren. Unlesbare Dateien meldet das Terminal und überspringt sie.
 - Lässt sich nicht speichern, steht das oben auf der Seite, das Spiel läuft weiter. Scheitert es bei "Beenden", setzt ein Neustart das Spiel fort: dann nochmals "Beenden".
 
@@ -65,7 +90,7 @@
 - Ist die Zuordnung nicht eindeutig, zeigt der Browser Kalibrierbilder und aktuelle Bilder zur Auswahl.
 - Bei ruhiger Szene prüft `live` die Lage der Drähte und Zahlen. Ab 3 px Verschiebung erscheint eine Warnung, die Kamera zählt nicht mit (Treffer höchstens "knapp").
 - Verdeckt etwas die Scheibe, wartet die Auswertung. Bleibt das 5 s so, gilt die Kamera als verrutscht. Mit weniger als 2 Kameras wird nichts erkannt.
-- Der Link in der Warnung kalibriert nur diese Kamera neu: Darts ziehen, "Bilder aufnehmen", 4 Klicks, "Speichern". Danach beginnt eine neue Aufnahme.
+- Der Link in der Warnung kalibriert nur diese Kamera neu, siehe [Neu kalibrieren](#neu-kalibrieren).
 
 ### Gespeicherte Aufnahmen
 
@@ -80,6 +105,8 @@ Nur bestätigte Aufnahmen landen in `data/turns/<Zeit>-<Aufnahme>/` (anderer Ort
 ## Befehle
 
 ```sh
+uv run finn-gewinnt start                      # kalibrieren, falls nötig, dann spielen
+uv run finn-gewinnt start --simulate           # spielen ohne Kameras
 uv run finn-gewinnt cameras                    # Kameras mit unique ID auflisten
 uv run finn-gewinnt web                        # Kalibrierung im Browser
 uv run finn-gewinnt live                       # Aufnahme live im Browser

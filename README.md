@@ -20,11 +20,12 @@ Voraussetzung: [uv](https://docs.astral.sh/uv/), 3 USB-Kameras mit 1280x720 (ver
 
 ```sh
 uv sync
-uv run finn-gewinnt web     # 1. kalibrieren, danach beenden
-uv run finn-gewinnt live    # 2. spielen
+uv run finn-gewinnt start
 ```
 
-Beide Seiten laufen auf http://127.0.0.1:8000, Ende mit Strg+C.
+Die Seite läuft auf http://127.0.0.1:8000, Ende mit Strg+C. Ohne Kalibrierung führt sie erst durch das Kalibrieren und zeigt danach die Spielseite.
+
+Ohne Scheibe und Kameras: `uv run finn-gewinnt start --simulate`, ein Klick auf die gezeichnete Scheibe zählt als Dart.
 
 | | macOS | Windows |
 |---|---|---|
@@ -38,6 +39,8 @@ Python lädt `uv` bei Bedarf selbst. Stockt das Bild: `uv run finn-gewinnt measu
 Scheibe leeren, 3 Kameras wählen, "Bilder aufnehmen", je Kamera 4 Drahtkreuzungen am Triple-Ring anklicken (die Seite zeigt, welche), "Speichern". Die gelben Linien müssen auf den Drähten liegen und die Zahlen zur Scheibe passen:
 
 ![Kalibrierte Kamera mit Linien und Zahlen](docs/images/kalibrierung.png)
+
+Später geht das auch während des Spiels über "Kalibrierung" auf der Spielseite.
 
 ## Spielen
 

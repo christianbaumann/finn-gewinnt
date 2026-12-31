@@ -52,6 +52,10 @@ class RecalledTurnError(Exception):
     pass
 
 
+class SimulatedError(Exception):
+    pass
+
+
 def _label(dart: Dart) -> str:
     if dart.by_hand:
         return "von Hand"
@@ -131,7 +135,7 @@ class _Record:
 class LiveSession:
     def __init__(
         self,
-        source: FrameSource,
+        source: FrameSource | None,  # None: Simulation, Darts kommen nur von Hand
         calibrations: Mapping[str, Calibration],
         turns: Path,
         camera_ids: Mapping[str, str],
@@ -143,7 +147,8 @@ class LiveSession:
         self._camera_ids = dict(camera_ids)
         self._turns = turns
         self._scene = Scene(calibrations, references)
-        self.cameras = sorted(calibrations)
+        self.simulated = source is None
+        self.cameras = [] if self.simulated else sorted(calibrations)
         self._turn = Turn()
         self.store = store
         running = store.load_running_game() if store else None
@@ -303,6 +308,8 @@ class LiveSession:
         """Speichert die Aufnahme als geprüft."""
         with self._lock:
             self._check(turn)
+            if self.simulated:
+                raise SimulatedError("In der Simulation gibt es nichts zu bestätigen.")
             if self._record.recalled:
                 raise RecalledTurnError(
                     "Zurückgeholte Aufnahmen lassen sich nicht bestätigen, die Bilder fehlen."
@@ -381,7 +388,9 @@ class LiveSession:
                 "total": self._turn.total,
                 "max_darts": MAX_DARTS,
                 "darts": [_dart_state(d) for d in self._turn.darts],
-                "confirmable": not self._record.recalled
+                "simulated": self.simulated,
+                "confirmable": not self.simulated
+                and not self._record.recalled
                 and bool(self._turn.darts or self._record.removed),
                 "verified": self._record.verified,
                 "phase": self._scene.phase.value,
@@ -424,8 +433,10 @@ class LiveSession:
         self._stopped.wait(RETRY_S)
 
     def start(self) -> None:
-        self._thread.start()
+        if not self.simulated:
+            self._thread.start()
 
     def stop(self) -> None:
         self._stopped.set()
-        self._thread.join()
+        if not self.simulated:
+            self._thread.join()

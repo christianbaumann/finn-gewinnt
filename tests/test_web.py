@@ -61,6 +61,13 @@ def test_unusable_selection_is_reported(client, ids):
     assert client.post("/api/capture", json={"ids": ids}).status_code == 400
 
 
+def test_calibration_alone_needs_all_cameras(client):
+    response = client.post("/api/capture", json={"ids": IDS[:1]})
+
+    assert response.status_code == 400
+    assert "3 verschiedene" in response.json()["detail"]
+
+
 def test_foreign_host_is_rejected(client):
     assert client.get("/api/cameras", headers={"host": "evil.example"}).status_code == 400
 
@@ -131,7 +138,7 @@ def test_single_camera_recalibration_gets_its_hints(client, tmp_path, truth):
     for name in ("cam1", "cam2", "cam3"):
         client.post(f"/api/calibrate/{name}", json={"points": truth[name]["clicks"]})
     client.post("/api/save", json={})
-    app = create_app(ReplayCatalog(FIXTURE), tmp_path, required=1)
+    app = create_app(ReplayCatalog(FIXTURE), tmp_path, counts=(1,))
     single = TestClient(app, base_url="http://localhost")
 
     hints = single.post("/api/capture", json={"ids": ["replay-cam2"]}).json()["hints"]

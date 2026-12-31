@@ -7,7 +7,8 @@ from sequence import Clock, bumped, calibrations, throw
 from finn_gewinnt import accuracy, storage
 from finn_gewinnt.cameras.replay import ReplaySource
 from finn_gewinnt.cameras.source import CameraReadError, RecordingError
-from finn_gewinnt.domain.board import SECTOR_DEGREES, SECTORS, polar, score_at
+from finn_gewinnt.domain.board import SECTOR_DEGREES, SECTORS, BoardPoint, polar, score_at
+from finn_gewinnt.domain.game import Game
 from finn_gewinnt.vision.scene import recognize
 from finn_gewinnt.web import session as session_module
 from finn_gewinnt.web.live_app import create_live_app
@@ -703,3 +704,50 @@ def test_recalled_empty_turn_can_be_confirmed(client):
     undo(client)
 
     assert enter(client, T20)["confirmable"]
+
+
+def test_simulation_plays_with_darts_by_hand(turns):
+    session = LiveSession(None, {}, turns, {})
+    session.start()
+    client = TestClient(create_live_app(session), base_url="http://localhost")
+    client.post("/api/game", json={"players": ["Anna", "Ben"], "legs_to_win": 1})
+
+    client.post("/api/darts", json={"turn": 1, "position": [0, 0]})
+    state = client.get("/api/state").json()
+
+    assert (state["simulated"], state["confirmable"], state["total"]) == (True, False, 50)
+    assert client.get("/api/board").json()["cameras"] == []
+    assert client.post("/api/confirm", json={"turn": 1}).status_code == 409
+
+    state = client.post("/api/next", json={}).json()
+
+    assert (state["game"]["thrower"], state["game"]["players"][0]["rest"]) == ("Ben", 451)
+    state = client.post("/api/game/undo", json={}).json()
+    assert (state["game"]["thrower"], state["total"]) == ("Anna", 50)
+    assert not turns.exists()
+    session.stop()
+
+
+def test_session_with_cameras_is_not_simulated(session):
+    assert session.snapshot()["simulated"] is False
+
+
+def test_simulation_corrects_and_announces_like_with_cameras(turns):
+    def play(source):
+        session = LiveSession(source, {}, turns, {})
+        session.start_game(Game(("Anna", "Ben"), 1))
+        session.add(1, BoardPoint(0, 0))
+        session.add(1, None)
+        session.correct(1, 0, BoardPoint(0, 102))
+        session.remove(1, 1)
+        session.next_turn()
+        session.undo()
+        state = session.snapshot()
+        del state["calls_id"], state["simulated"], state["confirmable"]
+        return state
+
+    simulated = play(None)
+
+    assert simulated["total"] == 60
+    assert simulated["calls"]
+    assert simulated == play(object())  # die Quelle wird ohne start() nie gelesen

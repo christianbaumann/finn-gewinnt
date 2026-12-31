@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      tests:
+        description: Testdateien, durch Leerzeichen getrennt (leer = ganze Suite)
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -25,4 +30,7 @@ jobs:
           python-version: "3.13"
       - run: uv sync --locked
       - run: uv run playwright install chromium
-      - run: uv run pytest -rs
+      - run: uv run pytest -rs $TESTS
+        shell: bash
+        env:
+          TESTS: ${{ inputs.tests }}
