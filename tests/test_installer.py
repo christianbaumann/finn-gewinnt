@@ -33,6 +33,16 @@ def test_installer_has_the_project_version():
     assert build.project_version() == "0.1.0"
 
 
+def test_tag_matching_the_project_version_passes():
+    build.verify_tag("v0.1.0", "0.1.0")
+
+
+@pytest.mark.parametrize("tag", ["v0.2.0", "0.1.0", "v0.1.0-rc1"])
+def test_tag_differing_from_the_project_version_is_rejected(tag):
+    with pytest.raises(build.BuildError, match="0.1.0"):
+        build.verify_tag(tag, "0.1.0")
+
+
 def test_packages_without_license_text_are_named(tmp_path):
     (tmp_path / "frei-1.0.dist-info" / "licenses").mkdir(parents=True)
     (tmp_path / "frei-1.0.dist-info" / "licenses" / "LICENSE.md").write_text("MIT")
