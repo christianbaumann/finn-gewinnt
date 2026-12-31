@@ -57,9 +57,9 @@ web/live_app.py                           |
 
 ### Clips
 
-- **Decision:** alle 3, ungekürzt
+- **Decision:** `180-2` und `180-3`, ungekürzt; `180-1` (3,29 bis 4,10 s) entfällt auf Wunsch des Nutzers
 - **Reason:** alle sind "180", der lange Ruf ist der Spaß
-- **Trade-offs:** `180-1` klingt nach Frage. Nach `180-2`/`180-3` warten folgende Ansagen ("You require") bis zu 6 s; "Beenden" und "Rückgängig" brechen den laufenden Ton nicht ab
+- **Trade-offs:** Nach beiden warten folgende Ansagen ("You require") bis zu 6 s; "Beenden" und "Rückgängig" brechen den laufenden Ton nicht ab
 
 ### Ablage außerhalb von Git
 

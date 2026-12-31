@@ -19,12 +19,12 @@ dependencies:
 ## Work
 
 * [ ] Ein Browsertest mit echtem Ordner und echten Routen, ohne nachgestellte `/api/recordings`
-* [ ] Mit den 3 Clips aus dem Haupt-Checkout in der Simulation eine 180 werfen
-* [ ] Der Nutzer hört die 3 Clips an; Schnittgrenzen bei Bedarf nachziehen (nur in `data/`, Zeiten in `docs/ansagen.md`, falls dort genannt)
+* [ ] Mit den 2 Clips aus dem Haupt-Checkout in der Simulation eine 180 werfen
+* [ ] Der Nutzer hört die 2 Clips an; Schnittgrenzen bei Bedarf nachziehen (nur in `data/`, Zeiten in `docs/ansagen.md`, falls dort genannt)
 
 ## Verification
 
 * [ ] Der Test scheitert, wenn Pfad oder Antwortformat zwischen Server und Browser abweichen
 * [ ] In der Simulation ist bei "Echte Aufnahme" ein echter Clip zu hören
-* [ ] Der Nutzer hat die 3 Clips angehört und abgenommen
+* [ ] Der Nutzer hat die 2 Clips angehört und abgenommen
 * [ ] Relevante Tests, `uv run ruff check` und `uv run ruff format --check` sind grün, Windows-Lauf grün
