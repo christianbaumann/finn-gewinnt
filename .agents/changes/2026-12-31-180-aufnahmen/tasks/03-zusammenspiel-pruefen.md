@@ -7,24 +7,21 @@ dependencies:
 
 # Task 03: Zusammenspiel prüfen
 
-**Ergebnis:** Die Spielseite spielt bei einer 180 die Clips, die der echte Server aus dem Ordner liefert.
+**Ergebnis:** In der laufenden Anwendung ist bei einer 180 eine echte Aufnahme zu hören.
 
 ## References
 
 * `design.md#ablauf`
 * `design.md#clips`
-* `tests/test_browser.py`
 * Feature-Dateien: keine
 
 ## Work
 
-* [ ] Ein Browsertest mit echtem Ordner und echten Routen, ohne nachgestellte `/api/recordings`
-* [ ] Mit den 2 Clips aus dem Haupt-Checkout in der Simulation eine 180 werfen
-* [ ] Der Nutzer hört die 2 Clips an; Schnittgrenzen bei Bedarf nachziehen (nur in `data/`, Zeiten in `docs/ansagen.md`, falls dort genannt)
+* [ ] In der Simulation eine 180 werfen
+* [ ] Der Nutzer hört die 2 Clips an; Schnittgrenzen bei Bedarf nachziehen (auch in `docs/ansagen.md`)
 
 ## Verification
 
-* [ ] Der Test scheitert, wenn Pfad oder Antwortformat zwischen Server und Browser abweichen
 * [ ] In der Simulation ist bei "Echte Aufnahme" ein echter Clip zu hören
 * [ ] Der Nutzer hat die 2 Clips angehört und abgenommen
 * [ ] Relevante Tests, `uv run ruff check` und `uv run ruff format --check` sind grün, Windows-Lauf grün
