@@ -1,0 +1,172 @@
+{
+  "cameras": {
+    "cam1": {
+      "unique_id": "\\\\?\\usb#vid_0bda&pid_5844&mi_00#8&1b62442f&0&0000#{65e8773d-8f56-11d0-a3b9-00a0c9223196}\\global",
+      "crop_offset": [
+        0,
+        0
+      ],
+      "original_size": [
+        1280,
+        720
+      ],
+      "board_to_image": [
+        [
+          1.9605932240176027,
+          -0.9827528693164161,
+          634.7206088889545
+        ],
+        [
+          -0.4293768510723936,
+          -0.292344409060534,
+          331.6652281256726
+        ],
+        [
+          0.0016044175701517111,
+          0.0009555106097800001,
+          1.0
+        ]
+      ]
+    },
+    "cam2": {
+      "unique_id": "\\\\?\\usb#vid_0bda&pid_5844&mi_00#8&8a8938a&0&0000#{65e8773d-8f56-11d0-a3b9-00a0c9223196}\\global",
+      "crop_offset": [
+        0,
+        0
+      ],
+      "original_size": [
+        1280,
+        720
+      ],
+      "board_to_image": [
+        [
+          -0.0422846627135904,
+          2.1297178017269793,
+          595.1205622147125
+        ],
+        [
+          0.4620431390938139,
+          -0.27221727919396316,
+          326.8181104992277
+        ],
+        [
+          -0.0016316019783054509,
+          0.0008896613322610843,
+          1.0
+        ]
+      ]
+    },
+    "cam3": {
+      "unique_id": "\\\\?\\usb#vid_0bda&pid_5844&mi_00#8&3390689c&0&0000#{65e8773d-8f56-11d0-a3b9-00a0c9223196}\\global",
+      "crop_offset": [
+        0,
+        0
+      ],
+      "original_size": [
+        1280,
+        720
+      ],
+      "board_to_image": [
+        [
+          -1.796860430609623,
+          -1.292299865475717,
+          649.4853330835911
+        ],
+        [
+          -0.05684521253183419,
+          0.5188609917237774,
+          317.34206368593954
+        ],
+        [
+          7.694033404930478e-05,
+          -0.0018918574696036822,
+          1.0
+        ]
+      ]
+    }
+  },
+  "verified": false,
+  "darts": [
+    {
+      "before": "dart1-before",
+      "after": "dart1-after",
+      "empty": "empty1",
+      "changed": [
+        "cam1",
+        "cam2",
+        "cam3"
+      ],
+      "recognized": {
+        "field": "16",
+        "points": 16,
+        "position": [
+          -36.89707147276343,
+          -24.96616726646888
+        ],
+        "cameras": 3,
+        "confidence": "sicher"
+      },
+      "confirmed": {
+        "field": "16",
+        "points": 16,
+        "position": [
+          -36.89707147276343,
+          -24.96616726646888
+        ]
+      }
+    },
+    {
+      "before": "dart2-before",
+      "after": "dart2-after",
+      "empty": "empty1",
+      "changed": [
+        "cam1",
+        "cam2",
+        "cam3"
+      ],
+      "recognized": {
+        "field": "7",
+        "points": 7,
+        "position": [
+          -9.701363929171437,
+          -13.354290909312184
+        ],
+        "cameras": 2,
+        "confidence": "knapp"
+      },
+      "confirmed": {
+        "field": "0",
+        "points": 0,
+        "position": null
+      }
+    },
+    {
+      "before": "dart3-before",
+      "after": "dart3-after",
+      "empty": "empty1",
+      "changed": [
+        "cam1",
+        "cam2",
+        "cam3"
+      ],
+      "recognized": {
+        "field": "4",
+        "points": 4,
+        "position": [
+          101.35706750715543,
+          66.85953546365356
+        ],
+        "cameras": 3,
+        "confidence": "sicher"
+      },
+      "confirmed": {
+        "field": "4",
+        "points": 4,
+        "position": [
+          101.35706750715543,
+          66.85953546365356
+        ]
+      }
+    }
+  ]
+}
