@@ -28,7 +28,7 @@ from finn_gewinnt.vision.calibration import (
     match_cameras,
 )
 from finn_gewinnt.web.cameras import CameraCatalog
-from finn_gewinnt.web.mode_app import Mode, add_mode_route
+from finn_gewinnt.web.mode_app import Mode, Switch, add_mode_route
 from finn_gewinnt.web.overlay import outlines
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -64,6 +64,7 @@ def create_app(
     counts: Collection[int] = (CAMERA_COUNT,),
     on_save: Callable[[], None] | None = None,
     continues: bool = False,
+    switch: Callable[[Switch], None] | None = None,
 ) -> FastAPI:
     """`counts`: erlaubte Anzahlen zusammen aufgenommener und gespeicherter Kameras.
 
@@ -162,6 +163,6 @@ def create_app(
             on_save()
         return {"folder": str(data_dir), "continues": continues}
 
-    add_mode_route(app, Mode.CALIBRATION)
+    add_mode_route(app, Mode.CALIBRATION, switch)
     app.mount("/", StaticFiles(directory=STATIC_DIR, html=True))
     return app

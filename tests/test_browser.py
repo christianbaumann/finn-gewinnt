@@ -810,3 +810,67 @@ def test_start_calibrates_and_then_shows_the_game_page(page, images, truth, tmp_
             running.should_exit = True
         thread.join(TIMEOUT_MS / 1000)
     assert not thread.is_alive()
+
+
+def test_switches_between_no_cameras_simulation_and_calibration(
+    page, images, tmp_path, monkeypatch
+):
+    """`start` ohne Kameras: die Schalter führen unter derselben Adresse durch die Modi."""
+    plugged = []
+
+    class Cameras:
+        def __init__(self, indices):
+            self.board = Board({f"cam{n}": images[f"cam{n}"] for n in (1, 2, 3)})
+
+        def read(self):
+            return self.board.read()
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            pass
+
+    monkeypatch.setattr(live, "list_cameras", lambda: list(plugged))
+    monkeypatch.setattr(live, "LiveCameras", Cameras)
+    monkeypatch.setattr(server, "LiveCatalog", lambda: ReplayCatalog(FIXTURE))
+    monkeypatch.setattr(cli, "DATA_DIR", tmp_path)
+    servers = []
+    original = server._server
+
+    def remember(app, port):
+        servers.append(original(app, port))
+        return servers[-1]
+
+    monkeypatch.setattr(server, "_server", remember)
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    args = ["start", "--port", str(port), "--data", str(tmp_path / "calibration")]
+    thread = threading.Thread(target=cli.main, args=(args,), daemon=True)
+    thread.start()
+    try:
+        while not (servers and servers[0].started):
+            assert thread.is_alive()
+            time.sleep(0.01)
+        expect = sync_api.expect
+        page.goto(f"http://127.0.0.1:{port}")
+        notice = page.locator("#switch-notice")
+        expect(notice).to_contain_text("0 USB-Kameras")
+        page.get_by_role("button", name="Erneut suchen").click()
+        expect(page.get_by_role("button", name="Erneut suchen")).to_be_enabled()
+
+        page.get_by_role("button", name="Simulation starten").click()
+        expect(page.locator("#simulation")).to_be_visible()
+
+        plugged.extend(live.CameraInfo(n, "Kamera", f"replay-cam{n + 1}", True) for n in range(3))
+        page.get_by_role("button", name="Kamerabetrieb").click()
+        expect(page.locator("#slots img")).to_have_count(3)
+
+        page.get_by_role("button", name="Simulation").click()
+        expect(page.locator("#simulation")).to_be_visible()
+        expect(page.get_by_role("button", name="Kamerabetrieb")).to_be_visible()
+    finally:
+        for running in servers:
+            running.should_exit = True
+        thread.join(60)

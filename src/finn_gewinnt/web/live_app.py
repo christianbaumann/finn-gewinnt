@@ -1,5 +1,7 @@
 """HTTP-Schnittstelle der Live-Anzeige."""
 
+from collections.abc import Callable
+
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
@@ -13,7 +15,7 @@ from finn_gewinnt.domain.game import Game, GameError
 from finn_gewinnt.domain.turn import TurnFullError, UnknownDartError
 from finn_gewinnt.game_storage import GameStorage
 from finn_gewinnt.web.app import ALLOWED_HOSTS, STATIC_DIR, jpeg, start_page
-from finn_gewinnt.web.mode_app import Mode, add_mode_route
+from finn_gewinnt.web.mode_app import Mode, Switch, add_mode_route
 from finn_gewinnt.web.session import (
     LiveSession,
     NoGameError,
@@ -80,7 +82,11 @@ def _add_player_routes(app: FastAPI, store: GameStorage) -> None:
         return store.remove_player(name)
 
 
-def create_live_app(session: LiveSession, calibration_app: FastAPI | None = None) -> FastAPI:
+def create_live_app(
+    session: LiveSession,
+    calibration_app: FastAPI | None = None,
+    switch: Callable[[Switch], None] | None = None,
+) -> FastAPI:
     app = FastAPI(title="finn-gewinnt")
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=ALLOWED_HOSTS)
 
@@ -162,7 +168,7 @@ def create_live_app(session: LiveSession, calibration_app: FastAPI | None = None
     if session.store:
         _add_player_routes(app, session.store)
 
-    add_mode_route(app, Mode.LIVE)
+    add_mode_route(app, Mode.SIMULATION if session.simulated else Mode.LIVE, switch)
     if calibration_app:
         app.mount("/kalibrierung", calibration_app)
     app.mount("/", StaticFiles(directory=STATIC_DIR))

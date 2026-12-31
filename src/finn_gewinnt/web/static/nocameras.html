@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>finn-gewinnt: Keine Kameras</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 1rem auto; max-width: 70rem; padding: 0 1rem; }
+    button { margin-right: 0.5rem; padding: 0.8rem 2rem; font-size: 1.1rem; }
+    #switch-notice { color: #b00020; font-size: 1.2rem; }
+  </style>
+</head>
+<body>
+  <h1>Keine Kameras</h1>
+  <p id="switch-notice" role="alert"></p>
+  <button type="button" data-switch="camera" hidden>Erneut suchen</button>
+  <button type="button" data-switch="simulation" hidden>Simulation starten</button>
+  <script src="mode.js"></script>
+  <script>
+    fetch("api/problem")
+      .then((response) => response.json())
+      .then(({ detail }) => (document.getElementById("switch-notice").textContent = detail));
+  </script>
+</body>
+</html>

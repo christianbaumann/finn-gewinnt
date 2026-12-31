@@ -207,7 +207,7 @@ function place(position) {
 }
 
 function lost() {
-  connection("Keine Verbindung zum Programm. Läuft 'finn-gewinnt live' noch?");
+  connection("Keine Verbindung zum Programm. Läuft es noch?");
   $("status").textContent = "getrennt";
 }
 

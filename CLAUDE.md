@@ -23,6 +23,7 @@ uv run pytest -k <Teil des Testnamens>
 - Ansagen: `web/calls.py` leitet sie aus altem und neuem `Standing` ab (`LiveSession._announcing` um jede Änderung am Spiel), `static/calls.js` spielt sie nur ab
 - `web/app.py` (Kalibrierung) läuft allein (`web`) und in `live` zur Neukalibrierung einer oder aller Kameras; `web/server.py` verdrahtet
 - `start` (`cli.py`) ist eine Schleife: je Modus ein eigener Server auf demselben Port; `GET /api/mode` (`web/mode_app.py`) nennt den laufenden, `static/mode.js` wartet auf den nächsten und lädt neu
+- Nur unter `start` beendet `POST /api/mode` den Server mit dem Wechsel zwischen Simulation und Kamerabetrieb; ohne Kameras läuft `web/no_cameras_app.py`; die Simulation speichert unter `data/simulation/`
 - `tools/synth/`: künstliche Testwürfe, Rendern mit `uv run --group synth`, Befehle in [docs/bedienung.md](docs/bedienung.md#künstliche-testsätze); ohne die Gruppe werden die Rendertests übersprungen
 
 ## Hinweise
