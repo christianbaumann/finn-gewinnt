@@ -18,7 +18,7 @@ dependencies:
 ## Work
 
 * [ ] In der Simulation eine 180 werfen
-* [ ] Der Nutzer hört die 2 Clips an; Schnittgrenzen bei Bedarf nachziehen (auch in `docs/ansagen.md`)
+* [ ] Der Nutzer hört die 2 Clips an; Schnittgrenzen bei Bedarf nachziehen (Datei im Repo ersetzen)
 
 ## Verification
 

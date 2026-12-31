@@ -43,7 +43,7 @@ web/calls.py               static/calls.js
 | `web/static/ansagen-echt/` | `180-2.mp3`, `180-3.mp3` in Git |
 | `static/live.html` | Auswahl in der Kopfzeile |
 | `static/calls.js` | feste Liste der Clips, bei `180.mp3` Datei wählen, Auswahl merken |
-| `docs/ansagen.md`, `docs/bedienung.md`, `README.md`, `CLAUDE.md` | Herkunft und Zuschnitt, Auswahl |
+| `docs/ansagen.md`, `docs/bedienung.md`, `README.md`, `CLAUDE.md` | Ablage, Auswahl |
 | `tests/test_web.py`, `tests/test_browser.py` | Clips werden ausgeliefert, Auswahl bleibt nach Neuladen, Zufall |
 
 `web/calls.py` und der Server bleiben unverändert.
@@ -52,7 +52,7 @@ web/calls.py               static/calls.js
 
 ### Clips
 
-- **Decision:** `180-2` und `180-3`, ungekürzt; `180-1` (3,29 bis 4,10 s) entfällt auf Wunsch des Nutzers
+- **Decision:** `180-2` und `180-3`, ungekürzt; `180-1` entfällt auf Wunsch des Nutzers
 - **Reason:** alle sind "180", der lange Ruf ist der Spaß
 - **Trade-offs:** Nach beiden warten folgende Ansagen ("You require") bis zu 6 s; "Beenden" und "Rückgängig" brechen den laufenden Ton nicht ab
 
@@ -60,7 +60,7 @@ web/calls.py               static/calls.js
 
 - **Decision:** `web/static/ansagen-echt/` in Git, Teil der Anwendung (Wunsch des Nutzers, ersetzt `data/ansagen-echt/`)
 - **Reason:** nach dem Klonen und auf dem Windows-Rechner ohne Handarbeit vorhanden, keine neuen Routen
-- **Trade-offs:** fremdes Material mit Stimmen echter Personen im öffentlichen Repo, bleibt in der Historie und könnte eine Löschforderung auslösen
+- **Trade-offs:** fremdes Material im öffentlichen Repo, bleibt in der Historie und könnte eine Löschforderung auslösen
 
 ### Einstellung im Browser
 

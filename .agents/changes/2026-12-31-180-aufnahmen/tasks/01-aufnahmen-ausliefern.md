@@ -9,7 +9,7 @@ dependencies: []
 
 ## References
 
-* `design.md#quelle`
+* `design.md#clips`
 * `design.md#betroffen`
 * `design.md#clips-im-repo`
 * `src/finn_gewinnt/web/static/calls.js`
@@ -22,7 +22,7 @@ dependencies: []
 * [ ] `180-2.mp3` und `180-3.mp3` nach `web/static/ansagen-echt/`, committet
 * [ ] `calls.js`: feste Liste statt `api/recordings`
 * [ ] Tests anpassen
-* [ ] Doku: Herkunft und Zuschnitt; keine Ablage unter `data/` mehr
+* [ ] Doku: Ablage der Clips; keine Ablage unter `data/` mehr
 
 ## Verification
 
