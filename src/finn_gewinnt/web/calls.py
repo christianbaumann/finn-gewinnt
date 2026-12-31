@@ -52,8 +52,9 @@ def _need(standing: Standing) -> tuple[Call, ...]:
     """Rest des Nächsten, nur wenn er mit einer Aufnahme zu beenden ist."""
     if standing.over:
         return ()
-    rest = next(p.rest for p in standing.players if p.name == standing.thrower)
-    if not suggest_checkout(rest):
+    player = next(p for p in standing.players if p.name == standing.thrower)
+    rest = player.rest
+    if not suggest_checkout(rest, double_out=player.double_out):
         return ()
     return (
         Call("du-brauchst", NEED_DELAY_MS, pending=True),

@@ -79,3 +79,7 @@ Die Ansage allein neu aufnehmen und ihren Namen angeben, die anderen Dateien ble
 ```sh
 uv run python tools/cut_calls.py data/ansagen/neu.m4a=57
 ```
+
+## Echte Aufnahmen für die 180
+
+Die Clips in `src/finn_gewinnt/web/static/ansagen-echt/` sind echte Aufnahmen und liegen im Repo. Die Spielseite spielt die in `static/calls.js` aufgezählten: Ein weiterer Clip braucht dort einen Eintrag in `CLIPS`.

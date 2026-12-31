@@ -46,7 +46,7 @@ Danach erscheint wieder die Spielseite, das Spiel läuft weiter. Eine neue Aufna
 - "501 spielen" aufklappen, gespeicherte Spieler mit "Auswählen" aufstellen (1 bis 4) oder neue Namen eingeben ("Hinzufügen" oder Enter), mit den Pfeilen in die Startreihenfolge bringen.
 - "Abwählen" nimmt aus der Aufstellung, "Entfernen" löscht den gespeicherten Namen. Gespeicherte Spiele bleiben dabei unverändert.
 - Gewinn-Legs wählen, "Spiel starten". "bis alle fertig sind" gibt es mit 1 Leg ab 3 Spielern: Fertige werden übersprungen, bis nur noch einer übrig ist.
-- Regeln: Double Out. Unter 0, Rest 1 oder Rest 0 ohne Double ist überworfen und zählt 0. Jedes neue Leg beginnt der nächste Spieler.
+- Regeln: Je Spieler wählbar neben dem Namen, ob "Double Out" gilt (Standard). Mit Double Out ist unter 0, Rest 1 oder Rest 0 ohne Double überworfen und zählt 0. Ohne (Single Out) macht jedes Feld aus, überworfen ist nur unter 0, und die Doppelquote entfällt. Jedes neue Leg beginnt der nächste Spieler.
 - Gewertet wird erst beim Ziehen der Darts, dann ist der Nächste dran. Bis dahin ändert eine Korrektur auch Überworfen und Finish.
 - Ohne erkannten Dart bleibt der Spieler beim Ziehen dran. "Nächste Aufnahme" wertet dann 0, nach dem Ziehen also nicht noch einmal drücken.
 - Ergänzte Darts zählen wie erkannte.
@@ -56,6 +56,7 @@ Danach erscheint wieder die Spielseite, das Spiel läuft weiter. Eine neue Aufna
 - "Revanche" startet mit denselben Spielern und Einstellungen, "Neues Spiel" führt zum Spielstart.
 - "Rückgängig" holt die vorige Aufnahme mit ihren Darts zurück, siehe [Falsche Aufnahme](#falsche-aufnahme-nachträglich-korrigieren).
 - Ansagen: "Game On", die Punkte nach dem 3. Dart (nach einer Korrektur erneut), "0" bei Überworfen, "Game Shot" beim Finish ("Game Shot and the Match" beim letzten), 2 s nach dem Wechsel "You require" mit dem Rest, wenn er mit 3 Darts zu beenden ist. Fehlende Dateien ([Ansagen](ansagen.md)) bleiben still.
+- 180: oben auf der Spielseite "KI-Stimme" (Vorgabe) oder "Echte Aufnahme", auch während des Spiels. "Echte Aufnahme" spielt zufällig einen [Clip](ansagen.md#echte-aufnahmen-für-die-180). Die Wahl merkt sich der Browser.
 - Nach einem Neuladen sperrt der Browser womöglich den Ton, dann "Ton einschalten" drücken. Jedes offene Fenster spricht.
 - "Beenden" bricht das Spiel ohne Rückfrage ab, es läuft auch nach einem Neustart nicht weiter.
 

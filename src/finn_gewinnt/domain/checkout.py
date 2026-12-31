@@ -1,4 +1,4 @@
-"""Checkout-Vorschlag: ein Weg vom Rest zum Double mit den verbleibenden Darts."""
+"""Checkout-Vorschlag: ein Weg vom Rest zum Ausmachen mit den verbleibenden Darts."""
 
 from functools import cache
 from itertools import combinations_with_replacement
@@ -14,6 +14,8 @@ _DOUBLES = (*(Score(f"D{n}", 2 * n) for n in _PREFERRED_DOUBLES), _BULL)
 _SINGLES = (*(Score(str(n), n) for n in _NUMBERS), Score("25", OUTER_BULL_POINTS))
 _TRIPLES = tuple(Score(f"T{n}", 3 * n) for n in _NUMBERS)
 _SETUP_FIELDS = (*_SINGLES, *_TRIPLES)
+# Single Out: in der Reihenfolge, wie leicht sich damit ausmachen lässt
+_ANY_FINISH = (_SINGLES, _DOUBLES, _TRIPLES)
 
 # Kleinere Felder stellt man nur, wenn es nicht anders geht
 _MIN_SINGLE = 8  # nur über dem höchsten Double, darunter stellt man auch mit 1 oder 3
@@ -24,18 +26,31 @@ _BIG_TRIPLES = _TRIPLES[:2]
 
 
 @cache
-def suggest_checkout(rest: int, darts: int = MAX_DARTS) -> tuple[Score, ...] | None:
+def suggest_checkout(
+    rest: int, darts: int = MAX_DARTS, double_out: bool = True
+) -> tuple[Score, ...] | None:
     """Der übliche Weg mit möglichst wenigen Darts, sonst None."""
+    finishers = _DOUBLES if double_out else tuple(f for group in _ANY_FINISH for f in group)
+    preference = _preference if double_out else _single_out_preference
     for count in range(darts):
         ways = [
-            (*_high_first(setup), double)
+            (*_high_first(setup), last)
             for setup in combinations_with_replacement(_SETUP_FIELDS, count)
-            for double in _DOUBLES
-            if sum(field.points for field in setup) + double.points == rest
+            for last in finishers
+            if sum(field.points for field in setup) + last.points == rest
         ]
         if ways:
-            return min(ways, key=lambda way: _preference(rest, way))
+            return min(ways, key=lambda way: preference(rest, way))
     return None
+
+
+def _single_out_preference(rest: int, way: tuple[Score, ...]) -> tuple:
+    *setup, last = way
+    return (
+        next(rank for rank, group in enumerate(_ANY_FINISH) if last in group),
+        sum(field in _TRIPLES for field in setup),
+        [-field.points for field in setup],
+    )
 
 
 def _high_first(setup: tuple[Score, ...]) -> list[Score]:
