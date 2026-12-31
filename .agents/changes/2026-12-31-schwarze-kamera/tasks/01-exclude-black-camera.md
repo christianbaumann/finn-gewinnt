@@ -1,5 +1,6 @@
 ---
 id: 01
+status: done
 dependencies: []
 ---
 
@@ -17,16 +18,22 @@ dependencies: []
 
 ## Work
 
-* [ ] `Scene.black: frozenset[str]` ergänzen (Schnittstelle für Task 03): Kameras, deren aktuelles Bild `max() == 0` hat, sofort ab dem ersten Bild
-* [ ] Schwarze Kameras wie `moved` nicht auswerten und nicht auf Verrutschen prüfen; `MIN_CAMERAS` zählt beide zusammen
-* [ ] Rückkehr nach Design: `black` leert sich sofort, ausgewertet wird die Kamera erst ab der nächsten leeren Scheibe (Ziehen oder `next_turn`), bei leerer Scheibe ab dem nächsten ruhigen Bild
-* [ ] Tests zuerst, mit den Bildfolgen aus `tests/sequence.py`
+* [x] `Scene.black: frozenset[str]` ergänzen (Schnittstelle für Task 03): Kameras, deren aktuelles Bild `max() == 0` hat, sofort ab dem ersten Bild
+* [x] Schwarze Kameras wie `moved` nicht auswerten und nicht auf Verrutschen prüfen; `MIN_CAMERAS` zählt beide zusammen
+* [x] Rückkehr nach Design: `black` leert sich sofort, ausgewertet wird die Kamera erst ab der nächsten leeren Scheibe (Ziehen oder `next_turn`), bei leerer Scheibe ab dem nächsten ruhigen Bild
+* [x] Tests zuerst, mit den Bildfolgen aus `tests/sequence.py`
 
 ## Verification
 
-* [ ] Kamera wird im Lauf schwarz: `black` nennt sie, sie steht nicht in `moved`, der nächste Dart zählt mit 2 Kameras
-* [ ] Schwarz ab dem ersten Bild: ebenso
-* [ ] Rückkehr mit steckendem Dart: kein "Hand im Bild", das Ziehen wird erkannt, danach zählt die Kamera wieder
-* [ ] Rückkehr bei leerer Scheibe: der nächste Dart nutzt wieder alle 3 Kameras
-* [ ] Weniger als 2 nutzbare Kameras: keine Treffer
-* [ ] `test_scene.py`, `test_recorded.py`, `test_session.py` und Ruff ohne Fehler
+* [x] Kamera wird im Lauf schwarz: `black` nennt sie, sie steht nicht in `moved`, der nächste Dart zählt mit 2 Kameras
+* [x] Schwarz ab dem ersten Bild: ebenso
+* [x] Rückkehr mit steckendem Dart: kein "Hand im Bild", das Ziehen wird erkannt, danach zählt die Kamera wieder
+* [x] Rückkehr bei leerer Scheibe: der nächste Dart nutzt wieder alle 3 Kameras
+* [x] Weniger als 2 nutzbare Kameras: keine Treffer
+* [x] `test_scene.py`, `test_recorded.py`, `test_session.py` und Ruff ohne Fehler
+
+## Abweichungen vom Design
+
+* Unter `MIN_CAMERAS` nutzbaren Kameras werden zurückgekehrte auch ohne Ziehen wieder aufgenommen, wenn kein Dart gezählt ist und sie ihrem früheren Bild gleichen, sonst blieben sie für immer ausgeschlossen
+* Steckende Darts: ältere Leerbilder übernehmen das Bild der Rückkehrer nur, wenn nichts dazugekommen ist
+* Fallen 2 Kameras aus, während Darts stecken, braucht es nach der Rückkehr "Nächste Aufnahme"

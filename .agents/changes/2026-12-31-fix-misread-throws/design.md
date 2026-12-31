@@ -8,7 +8,7 @@ tags: [vision, detection, tests, fixtures, git]
 
 ## Ziel
 
-Die 8 Fehlwürfe aus `1e63783` und `34b49bf` richtig erkennen und als Regressionstests behalten. Alle übrigen Bilder und JSONs aus `tests/fixtures/corrected/` löschen, auch aus dem Git-Verlauf.
+Die 8 Fehlwürfe aus `585a7a6` und `0d8de0a` richtig erkennen und als Regressionstests behalten. Alle übrigen Bilder und JSONs aus `tests/fixtures/corrected/` löschen, auch aus dem Git-Verlauf.
 
 **Nicht dabei:** schwarze Bilder von cam1, siehe [Backlog](../../../backlog.md#kamera-liefert-nur-schwarze-bilder).
 
@@ -81,7 +81,7 @@ Ergebnis als Abschnitt in [`genauigkeit.md`](../../../docs/genauigkeit.md).
 
 ## Git-Verlauf
 
-Andere gelöschte Bilder gibt es im Verlauf nicht. Zu entfernen sind 36 Bildinhalte, 40 MB. Das Repo sinkt von 148 auf etwa 108 MB.
+Andere gelöschte Bilder gibt es im Verlauf nicht. Entfernt sind 36 Bildinhalte und 7 `meta.json`, 40 MB. Das Repo sank von 148 auf 113 MiB.
 
 Der Verlauf wird zuerst bereinigt, die Korrektur beginnt danach auf dem sauberen `main`:
 
@@ -97,7 +97,7 @@ main lokal: real-* und Tests (xfail) anlegen, corrected/ löschen, noch kein Pus
                               └─ Feature-Branch: korrigieren, xfail je Wurf entfernen, PR
 ```
 
-- Neue Hashes für alle Commits ab `1e63783`, auch für den Tag `v0.1.0`. Die ältere Historie bleibt gleich
+- Neue Hashes für alle Commits ab `585a7a6`, auch für den Tag `v0.1.0`. Die ältere Historie bleibt gleich
 - Ein Tag-Push startet [`installer.yml`](../../../.github/workflows/installer.yml), daher vorher abschalten. Die veröffentlichte `finn-gewinnt-setup.exe` bleibt
 - Den Windows-Klon neu anlegen, sonst kann ein Push den alten Verlauf zurückbringen
 
