@@ -46,7 +46,7 @@ Alle diese Würfe dienten zum Nachbessern, die Gegenprobe mit neuen steht aus.
 
 ## Künstliche Würfe im Vergleich
 
-Alle 347 Würfe von oben mit dem Referenzdart nachgebaut, beide mit `evaluate` und denselben Kameras ausgewertet. Echt sind es damit 333 richtige statt damals 336, weil ältere Aufnahmen nur die damals ausgewerteten Kameras nennen.
+Alle 347 Würfe von oben mit dem Referenzdart nachgebaut, beide mit `evaluate` und denselben Kameras ausgewertet. Echt sind es damit 333 richtige statt damals 336, weil ältere Aufnahmen damals nur die beim Werfen ausgewerteten Kameras nannten ([inzwischen ergänzt](#berichtigte-aufnahmen)).
 
 Nicht alles am Nachbau ist von der Erkennung unabhängig: Bei 315 unkorrigierten Würfen ist der Einstich der Punkt, den die Erkennung beim Werfen fand, an das Bild angepasst sind nur Neigung und Drehung. Bei 32 korrigierten oder ergänzten ist nur das Feld bekannt, dort ist auch der Einstich angepasst.
 
@@ -459,7 +459,7 @@ Mit Ruhe braucht der langsamste Dart 0,71 s, die langsamste Einzelmessung nachhe
 
 ### Berichtigte Aufnahmen
 
-17 Darts in `data/turns` (15:11 bis 15:34) nannten nur 2 Kameras in `changed`: gespeichert, bevor alle nicht verrutschten Kameras ausgewertet wurden. `evaluate` rechnete sie deshalb anders als `live` heute. Die fehlende Kamera ist in den `meta.json` ergänzt (keine war verrutscht, 0,0 px), Bilder und bestätigte Felder sind unverändert. D20 in `20261229-151749-012` Dart 3 war damit ein Datenfehler: Die ergänzte cam3 zeigt die Spitze.
+17 Darts in `data/turns` (2026-12-29, 15:11 bis 15:34) nannten nur 2 Kameras in `changed`: gespeichert, bevor alle nicht verrutschten Kameras ausgewertet wurden. `evaluate` rechnete sie deshalb anders als `live` heute. Die fehlende Kamera ist in den `meta.json` ergänzt (keine war verrutscht, 0,0 px), Bilder und bestätigte Felder sind unverändert. D20 in `20261229-151749-012` Dart 3 war damit ein Datenfehler: Die ergänzte cam3 zeigt die Spitze.
 
 Alle drei Stände an den berichtigten Aufnahmen; `a492bfb` ist der Stand vor, `de1c934` der nach den Änderungen an [falsch gelesenen Würfen](#falsch-gelesene-würfe-2026-12-31).
 
@@ -477,7 +477,7 @@ Offen sind `turns` 20261229-152512-030 Dart 3 (0 als 5) und `turns-check` 202612
 
 ### Achsen (A)
 
-`real-beside-stuck-3` las 13 statt T13. Zwei der drei Achsen waren falsch, beide Korrekturen sind nötig:
+`real-beside-stuck-3` zählte als T13 statt 13. Zwei der drei Achsen waren falsch, beide Korrekturen sind nötig:
 
 - cam2: Der schräge Flügelrand war größer als die Barrel-Stücke. Liegen mindestens 2 Stücke in Dartrichtung davor, folgt die Achse ihnen. Abstand zur sichtbaren Spitze 0,43 statt 30,2 mm.
 - cam3: Flights drehten die Linie hinter einem kurzen Schaft. Reichen die Scheibchen vorn nicht für den Vergleich, enden Schaft und Barrel an der ersten breiten Stelle, sofern das Stück davor 40 px lang ist.

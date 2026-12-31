@@ -60,7 +60,7 @@ MIN_WIDE_POSITION = 0.6  # Anteil der Länge ab der Spitze
 # meist Teile der Flights, entfallen, wenn sie im Mittel weiter neben der Linie davor liegen
 SHAFT_POSITION = 0.63
 MAX_REAR_OFFSET_PX = 10
-# Auf weniger Scheibchen ist die Linie davor zu unsicher, um den Rest zu verwerfen
+# Auf weniger Scheibchen ist die Linie davor für diesen Vergleich zu unsicher
 MIN_FRONT_SLICES = 11
 # Flächen ab diesem Durchmesser entfallen dabei
 WIDE_AREA_PX = 41
