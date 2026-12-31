@@ -3,7 +3,7 @@
 import cv2
 import numpy as np
 import pytest
-from sequence import FRAME_S, Clock, bumped, calibrations, hand, throw
+from sequence import FRAME_S, Clock, blacked, bumped, calibrations, hand, throw
 
 from finn_gewinnt.domain import board
 from finn_gewinnt.domain.board import score_at
@@ -43,6 +43,11 @@ class Player:
             for _, e in self.events
             if isinstance(e, NewDart)
         ]
+
+    @property
+    def cameras(self):
+        """Je Dart die ausgewerteten Kameras."""
+        return [e.shot.changed for _, e in self.events if isinstance(e, NewDart)]
 
     @property
     def pulled(self):
@@ -208,6 +213,110 @@ def test_moved_camera_is_not_evaluated():
 
     assert player.scene.moved == {"cam3"}
     assert player.events[0][1].shot.changed == ("cam1", "cam2")
+
+
+ALL = ("cam1", "cam2", "cam3")
+
+
+@pytest.mark.parametrize("from_start", [False, True], ids=["im Lauf", "ab dem ersten Bild"])
+def test_black_camera_is_not_evaluated(from_start):
+    empty = throw(1, "before")
+    player = Player()
+    player.scene = Scene(calibrations(), empty)
+    if not from_start:
+        player.show(empty)
+
+    player.show(blacked(empty, "cam3"))
+    assert player.scene.black == {"cam3"}
+    assert player.scene.moved == set()
+    player.show(blacked(throw(1, "after"), "cam3"))
+
+    assert player.fields == ["D20"]
+    assert player.cameras == [("cam1", "cam2")]
+
+
+def test_black_is_known_with_the_first_frame():
+    player = Player()
+
+    player.show(blacked(throw(1, "before"), "cam2"), FRAME_S)
+
+    assert player.scene.black == {"cam2"}
+
+
+def test_returned_camera_waits_for_the_pull(player):
+    empty = throw(1, "before")
+    player.show(blacked(empty, "cam3")).show(blacked(throw(1, "after"), "cam3"))
+
+    player.show(throw(1, "after"))
+    assert player.scene.black == set()
+    assert player.scene.phase is Phase.QUIET
+    player.show(throw(2, "after")).show(empty).show(throw(1, "after"))
+
+    assert player.fields == ["D20", "D6", "D20"]
+    assert player.cameras == [("cam1", "cam2")] * 2 + [ALL]
+    assert player.pulled == 1
+
+
+@pytest.mark.parametrize("from_start", [False, True], ids=["im Lauf", "ab dem ersten Bild"])
+def test_returned_camera_counts_again_on_an_empty_board(from_start):
+    empty = throw(1, "before")
+    player = Player()
+    if not from_start:
+        player.show(empty)
+
+    player.show(blacked(empty, "cam3")).show(empty)
+    player.show(throw(1, "after")).show(empty)
+
+    assert player.fields == ["D20"]
+    assert player.cameras == [ALL]
+    assert player.pulled == 1
+
+
+def test_next_turn_takes_the_returned_camera_back(player):
+    empty = throw(1, "before")
+    player.show(blacked(empty, "cam3")).show(blacked(throw(1, "after"), "cam3"))
+    player.show(throw(1, "after"))
+
+    player.scene.next_turn()
+    player.show(throw(2, "after"))
+
+    assert player.cameras == [("cam1", "cam2"), ALL]
+
+
+@pytest.mark.parametrize("from_start", [False, True], ids=["im Lauf", "ab dem ersten Bild"])
+def test_one_usable_camera_gives_no_hit(from_start):
+    empty = throw(1, "before")
+    player = Player()
+    if not from_start:
+        player.show(empty)
+
+    player.show(blacked(empty, "cam2", "cam3"))
+    player.show(blacked(throw(1, "after"), "cam2", "cam3"))
+    player.show(blacked(empty, "cam2", "cam3"))
+    assert player.events == []
+    player.show(empty).show(throw(1, "after"))
+
+    assert player.cameras == [ALL]
+
+
+def test_cameras_returning_to_a_dart_wait_until_it_is_pulled(player):
+    empty = throw(1, "before")
+    player.show(blacked(empty, "cam2", "cam3"))
+    player.show(blacked(throw(1, "after"), "cam2", "cam3"))
+
+    player.show(throw(1, "after")).show(empty)
+    assert player.events == []
+    player.show(throw(1, "after"))
+
+    assert player.cameras == [ALL]
+
+
+def test_all_cameras_black_and_back(player):
+    empty = throw(1, "before")
+
+    player.show(blacked(empty, *ALL)).show(empty).show(throw(1, "after"))
+
+    assert player.cameras == [ALL]
 
 
 @pytest.mark.parametrize(
