@@ -1,6 +1,6 @@
 """Baut den Windows-Installer: eingebettetes Python, Abhängigkeiten aus uv.lock, Inno Setup.
 
-Aufruf: uv run python tools/installer/build.py [--stage-only]
+Aufruf: uv run python tools/installer/build.py [--stage-only | --check-tag TAG]
 """
 
 import argparse
@@ -41,6 +41,12 @@ def verify(file: Path, sha256: str) -> None:
     found = hashlib.sha256(file.read_bytes()).hexdigest()
     if found != sha256:
         raise BuildError(f"{file.name}: Prüfsumme {found} statt {sha256}")
+
+
+def verify_tag(tag: str, version: str) -> None:
+    """Ein Release-Tag muss zur Version passen, sonst meldet die App falsche Updates."""
+    if tag != f"v{version}":
+        raise BuildError(f"Tag {tag} passt nicht zur Version {version} in pyproject.toml")
 
 
 def path_file_content() -> str:
@@ -139,7 +145,11 @@ def compile_setup(app: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--stage-only", action="store_true", help="ohne Inno Setup")
+    parser.add_argument("--check-tag", metavar="TAG", help="nur Tag und Version vergleichen")
     args = parser.parse_args()
+    if args.check_tag is not None:
+        verify_tag(args.check_tag, project_version())
+        return
     app = stage()
     if not args.stage_only:
         compile_setup(app)
