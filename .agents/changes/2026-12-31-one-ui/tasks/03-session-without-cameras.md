@@ -1,5 +1,6 @@
 ---
 id: 03
+status: done
 dependencies: []
 ---
 
@@ -20,14 +21,19 @@ dependencies: []
 
 ## Work
 
-* [ ] `LiveSession` mit `source=None`: keine Auswertung, kein Thread; Zustand meldet `"simulated": true`
-* [ ] "Bestätigen" lehnt der Server ab
-* [ ] Seite blendet Kamerabilder, Warnungen, Erkennungsstatus und "Aufnahme bestätigen" aus, zeigt "Simulation"
+* [x] `LiveSession` mit `source=None`: keine Auswertung, kein Thread; Zustand meldet `"simulated": true`
+* [x] "Bestätigen" lehnt der Server ab
+* [x] Seite blendet Kamerabilder, Warnungen, Erkennungsstatus und "Aufnahme bestätigen" aus, zeigt "Simulation"
 
 ## Verification
 
-* [ ] Im Browser ohne Kameras ein 501-Leg bis zum Ergebnis spielen, "Nächste Aufnahme" wertet
-* [ ] Korrektur, Löschen, Abpraller, Rückgängig und Ansagen wirken wie mit Kameras
-* [ ] `POST /api/confirm` antwortet in der Simulation mit 409
-* [ ] Mit Kameras sieht und verhält sich die Seite wie bisher
-* [ ] Relevante Tests, `uv run ruff check` und `uv run ruff format --check` sind grün
+* [x] Im Browser ohne Kameras ein 501-Leg bis zum Ergebnis spielen, "Nächste Aufnahme" wertet
+  **Note:** `test_simulation_plays_a_leg_by_clicking_the_board`, Windows-Lauf 52936593683
+* [x] Korrektur, Löschen, Abpraller, Rückgängig und Ansagen wirken wie mit Kameras
+  **Note:** Vergleichstest in `tests/test_session.py`; hörbare Ansagen prüft kein Test
+* [x] `POST /api/confirm` antwortet in der Simulation mit 409
+  **Note:** `tests/test_session.py`
+* [x] Mit Kameras sieht und verhält sich die Seite wie bisher
+  **Note:** bestehende Browsertests, Lauf 52936593683
+* [x] Relevante Tests, `uv run ruff check` und `uv run ruff format --check` sind grün
+  **Note:** Lauf 52936593683 (131 passed), Ruff lokal
