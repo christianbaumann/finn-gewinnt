@@ -1,6 +1,6 @@
 # Übergabe
 
-Stand 2026-12-30. Phase: implement, Umfang Tasks 14 bis 21 plus 22 bis 28. Gemergt: 14 bis 20, 22 bis 28, dazu die Abnahme aus 21. Offen: Rückfrage zum Kontrollsatz, dann PR.
+Stand 2026-12-31. Phase: implement, Umfang Tasks 14 bis 21 plus 22 bis 28. Gemergt: 14 bis 20, 22 bis 28, dazu die Abnahme aus 21. Offen: Merge des PR durch den Nutzer.
 
 Ziele: `synthetic-throws.md#ziele-je-problemfall`.
 
@@ -24,8 +24,8 @@ Ferner:
 
 ## Nächste Schritte
 
-1. Antwort des Nutzers zu "angestoßen" im Kontrollsatz (29 statt 30 von 40) abwarten, dann Task 21 auf `done`. Am Kontrollsatz nicht einstellen.
-2. Ordner abschließen nach `.claude/rules/delivery-workflow.md`: README und CLAUDE.md prüfen, PR nach `main`. Den mergt der Nutzer.
+1. Nach dem Merge des PR: `main` im Haupt-Checkout aktualisieren, Feature-Worktree und Branch entfernen, diese Übergabe löschen.
+2. Gegenprobe mit neuen Würfen (Task 07) und Live-Tests: `docs/genauigkeit.md`, "Live zu prüfen".
 
 ## Gut zu wissen
 
@@ -44,4 +44,4 @@ Ferner:
 - Künstliche Darts ununterscheidbar machen: zwei Blindproben, je 20 von 20 richtig zugeordnet. Keine weitere Runde, für die Fehlersuche genügt es.
 - Pi: Server `aikeys.maibornwolff.de` war nicht erreichbar.
 
-Offene Frage: PR trotz "angestoßen" 29 statt 30 von 40 im Kontrollsatz? Blockiert, nicht committete Änderungen: keine.
+Blockiert, offene Fragen, nicht committete Änderungen: keine. "angestoßen" 29 statt 30 von 40 im Kontrollsatz hat der Nutzer angenommen.
