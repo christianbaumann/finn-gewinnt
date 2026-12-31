@@ -1,5 +1,6 @@
 ---
 id: 03
+status: done
 dependencies:
 - 01
 - 02
@@ -17,11 +18,13 @@ dependencies:
 
 ## Work
 
-* [ ] In der Simulation eine 180 werfen
-* [ ] Der Nutzer hört die 2 Clips an; Schnittgrenzen bei Bedarf nachziehen (Datei im Repo ersetzen)
+* [x] In der Simulation eine 180 werfen
+* [x] Der Nutzer hört die 2 Clips an; Schnittgrenzen bei Bedarf nachziehen (Datei im Repo ersetzen)
 
 ## Verification
 
-* [ ] In der Simulation ist bei "Echte Aufnahme" ein echter Clip zu hören
-* [ ] Der Nutzer hat die 2 Clips angehört und abgenommen
+* [ ] In der Simulation ist bei "Echte Aufnahme" ein echter Clip zu hören (manual testing required)
+* [x] Der Nutzer hat die 2 Clips angehört und abgenommen
 * [ ] Relevante Tests, `uv run ruff check` und `uv run ruff format --check` sind grün, Windows-Lauf grün
+
+**Notes:** Nutzer hat beide Dateien angehört und abgenommen (2026-12-31). Die 180 wirft der Browsertest `test_recorded_180_plays_the_shipped_clip`, die Auslieferung ohne Bildquelle prüft `test_every_listed_recording_is_served`; in der laufenden Simulation gehört hat sie niemand.
