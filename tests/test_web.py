@@ -171,7 +171,9 @@ def test_every_listed_recording_is_served(tmp_path):
     script = client.get("/calls.js").text
     listed = json.loads(re.search(r"const CLIPS = (\[.*?\]);", script).group(1))
 
-    assert sorted(listed) == sorted(path.name for path in (STATIC_DIR / "ansagen-echt").iterdir())
+    assert sorted(listed) == sorted(
+        path.name for path in (STATIC_DIR / "ansagen-echt").glob("*.mp3")
+    )
     for name in listed:
         answer = client.get(f"/ansagen-echt/{name}")
         assert answer.headers["content-type"] == "audio/mpeg"

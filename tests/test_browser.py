@@ -626,9 +626,9 @@ def test_recorded_180_plays_a_random_clip_and_is_remembered(page, tmp_path):
         wait_for(page, fetched, expected)
 
 
-@pytest.mark.parametrize("random", [0, 0.99], ids=["first", "last"])
-def test_recorded_180_loads_the_shipped_clip(page, tmp_path, random):
-    """Ohne nachgestellte Route: die Pfade in calls.js müssen zu den Dateien passen."""
+@pytest.mark.parametrize(("random", "clip"), [(0, "180-2.mp3"), (0.99, "180-3.mp3")])
+def test_recorded_180_plays_the_shipped_clip(page, tmp_path, random, clip):
+    """Ohne nachgestellte Route: der Browser spielt die Datei aus dem Repo."""
     ids = {name: name for name in calibrations()}
     session = LiveSession(Board(throw(1, "before")), calibrations(), tmp_path, ids)
     page.add_init_script(f"Math.random = () => {random};")
@@ -637,10 +637,12 @@ def test_recorded_180_loads_the_shipped_clip(page, tmp_path, random):
         page.goto(server_url)
         sync_api.expect(page.locator("#players li")).to_have_count(1)
         page.select_option("#voice", "recording")
-        with page.expect_response("**/ansagen-echt/*") as clip:
-            enter_turn(session, T20, T20, T20)
+        enter_turn(session, T20, T20, T20)
 
-        assert clip.value.ok
+        page.wait_for_function(
+            "path => player.src.endsWith(path) && player.currentTime > 0",
+            arg=f"ansagen-echt/{clip}",
+        )
 
 
 def test_moved_camera_warning_leads_to_recalibration(page, tmp_path):
