@@ -22,13 +22,15 @@ class PlayerStatistics:
     high_tons: int  # 140 bis 179
     maximums: int  # 180
     highest_finish: int | None
-    double_rate: float | None  # None ohne Dart auf ein Double
+    double_rate: float | None  # None ohne Dart auf ein Double und bei Single Out
 
 
 def statistics(game: Game) -> tuple[PlayerStatistics, ...]:
     """In der Reihenfolge der Rangliste."""
     standing = game.standing()
-    return tuple(_player(name, standing) for name in _ranking(game, standing))
+    return tuple(
+        _player(name, standing, name not in game.single_out) for name in _ranking(game, standing)
+    )
 
 
 def _ranking(game: Game, standing: Standing) -> list[str]:
@@ -40,11 +42,11 @@ def _ranking(game: Game, standing: Standing) -> list[str]:
     return [player.name for player in players]
 
 
-def _player(name: str, standing: Standing) -> PlayerStatistics:
+def _player(name: str, standing: Standing, double_out: bool) -> PlayerStatistics:
     turns = [turn for turn in standing.turns if turn.player == name]
     points = [turn.points for turn in turns]
     finishes = [turn.rests[0] for turn in turns if turn.finish]
-    doubles = _darts_at_double(turns)
+    doubles = _darts_at_double(turns) if double_out else 0
     legs = sorted({turn.leg for turn in turns})
     return PlayerStatistics(
         name,

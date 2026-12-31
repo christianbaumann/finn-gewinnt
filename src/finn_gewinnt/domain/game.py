@@ -1,4 +1,4 @@
-"""501 Double Out: Aus Spielern und Aufnahmen folgt der Spielstand."""
+"""501: Aus Spielern und Aufnahmen folgt der Spielstand."""
 
 from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
@@ -40,6 +40,10 @@ class PlayOnError(GameError):
     pass
 
 
+class SingleOutError(GameError):
+    pass
+
+
 class GameOverError(GameError):
     pass
 
@@ -72,6 +76,7 @@ class PlayerStanding:
     average_leg: float
     average_game: float
     last_turn: int | None  # Punkte der letzten gewerteten Aufnahme
+    double_out: bool
 
 
 @dataclass(frozen=True)
@@ -118,6 +123,7 @@ class Game:
     legs_to_win: int
     play_on: bool = False  # bis alle fertig sind
     turns: tuple[tuple[Dart, ...], ...] = ()
+    single_out: frozenset[str] = frozenset()  # Spieler, die ohne Double ausmachen
 
     def __post_init__(self) -> None:
         if not 1 <= len(self.players) <= MAX_PLAYERS:
@@ -128,6 +134,10 @@ class Game:
             check_name(name)
         if len(set(names)) < len(names):
             raise DuplicatePlayerError("Jeder Name darf nur einmal vorkommen.")
+        single_out = frozenset(name.strip() for name in self.single_out)
+        object.__setattr__(self, "single_out", single_out)
+        if not single_out <= set(names):
+            raise SingleOutError("Single Out gibt es nur für Spieler im Spiel.")
         if self.legs_to_win < 1:
             raise LegsError("Es braucht mindestens 1 Gewinn-Leg.")
         if self.play_on and (self.legs_to_win > 1 or len(self.players) < MIN_PLAY_ON_PLAYERS):
@@ -160,6 +170,7 @@ class _Score:
     """Mitgeführte Werte eines Spielers beim Durchrechnen."""
 
     name: str
+    double_out: bool
     rest: int = START_REST
     legs: int = 0
     darts_leg: int = 0
@@ -190,6 +201,7 @@ class _Score:
             average(self.points_leg, self.darts_leg),
             average(self.points_game, self.darts_game),
             self.last_turn,
+            self.double_out,
         )
 
 
@@ -203,7 +215,7 @@ class _Replay:
     turns: list[TurnResult] = field(default_factory=list)
 
     def __post_init__(self) -> None:
-        self.scores = [_Score(name) for name in self.game.players]
+        self.scores = [_Score(name, name not in self.game.single_out) for name in self.game.players]
 
     def score(self, darts: tuple[Dart, ...]) -> None:
         player = self.scores[self.thrower]
@@ -252,8 +264,9 @@ class _Replay:
                 continue
             rest -= score.points
             double = score.label == "BULL" or score.label.startswith("D")
-            finish = rest == 0 and double
-            bust = rest <= 1 and not finish
+            finish = rest == 0 and (double or not player.double_out)
+            # Mit Double Out ist auch Rest 1 nicht mehr zu beenden
+            bust = rest <= (1 if player.double_out else 0) and not finish
             if finish or bust:
                 break
         return TurnResult(
