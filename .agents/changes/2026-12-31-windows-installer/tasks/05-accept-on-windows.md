@@ -1,5 +1,6 @@
 ---
 id: 05
+status: blocked
 dependencies:
 - 02
 - 04
@@ -29,3 +30,7 @@ dependencies:
 * [ ] Spiele und Kalibrierung überstehen Update und Deinstallieren
 * [ ] Icon stimmt auf Desktop, Taskleiste und Browser-Tab; die Spielseite zeigt `0.1.0`
 * [ ] Mängel sind als Task oder im `backlog.md` festgehalten
+
+## Notes
+
+* Blockiert: braucht den Merge nach `main`, das Release `v0.1.0`, einen Windows-Rechner ohne Python, Scheibe und Kameras
