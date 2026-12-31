@@ -63,3 +63,9 @@ Soll: Auswertung je Spieler über alle gespeicherten Spiele, z. B. Average, höc
 Ist: Die Ansagen spricht die männliche britische KI-Stimme `bm_george` (Kokoro-82M).
 
 Soll: Weibliche, hauchige Variante mit der Kokoro-Stimme `af_nicole` (amerikanisch). Zu prüfen: Verständlichkeit aus Wurfentfernung.
+
+## Kamera liefert nur schwarze Bilder
+
+Ist: Am 2026-12-31 lieferte cam1 in 3 gespeicherten Aufnahmen (12:20 bis 12:24) nur schwarze Bilder, ab 12:43 wieder normale. Die Erkennung lief mit 2 Kameras weiter, dabei entstanden 4 Fehlwürfe. Einen eigenen Hinweis auf schwarze Bilder gibt es nicht, nur "verrutscht" mit Link zur Neukalibrierung.
+
+Soll: Ursache klären. Die Live-Anzeige meldet eine schwarze Kamera als solche.
