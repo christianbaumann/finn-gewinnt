@@ -28,6 +28,7 @@ from finn_gewinnt.vision.calibration import (
     match_cameras,
 )
 from finn_gewinnt.web.cameras import CameraCatalog
+from finn_gewinnt.web.mode_app import Mode, add_mode_route
 from finn_gewinnt.web.overlay import outlines
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -62,8 +63,12 @@ def create_app(
     data_dir: Path,
     required: int = CAMERA_COUNT,
     on_save: Callable[[], None] | None = None,
+    continues: bool = False,
 ) -> FastAPI:
-    """`required`: so viele Kameras werden zusammen aufgenommen und gespeichert."""
+    """`required`: so viele Kameras werden zusammen aufgenommen und gespeichert.
+
+    `continues`: nach dem Speichern folgt unter derselben Adresse der nächste Schritt.
+    """
     app = FastAPI(title="finn-gewinnt")
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=ALLOWED_HOSTS)
     images: dict[str, np.ndarray] = {}
@@ -154,7 +159,8 @@ def create_app(
         storage.save_calibration(data_dir, images, camera_ids, calibrations)
         if on_save:
             on_save()
-        return {"folder": str(data_dir)}
+        return {"folder": str(data_dir), "continues": continues}
 
+    add_mode_route(app, Mode.CALIBRATION)
     app.mount("/", StaticFiles(directory=STATIC_DIR, html=True))
     return app

@@ -9,6 +9,7 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
 from finn_gewinnt.web.app import ALLOWED_HOSTS, STATIC_DIR, jpeg, start_page
+from finn_gewinnt.web.mode_app import Mode, add_mode_route
 
 
 class Assignment(BaseModel):
@@ -31,6 +32,12 @@ def create_assign_app(
     @app.get("/assign.js")
     def script() -> FileResponse:
         return FileResponse(STATIC_DIR / "assign.js")
+
+    @app.get("/mode.js")
+    def mode_script() -> FileResponse:
+        return FileResponse(STATIC_DIR / "mode.js")
+
+    add_mode_route(app, Mode.ASSIGN)
 
     @app.get("/api/cameras")
     def cameras() -> dict:

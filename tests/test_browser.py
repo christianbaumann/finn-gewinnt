@@ -17,11 +17,13 @@ import uvicorn
 from conftest import FIXTURE
 from sequence import Clock, calibrations, throw
 
-from finn_gewinnt import storage
+from finn_gewinnt import cli, storage
+from finn_gewinnt.cameras import live
 from finn_gewinnt.domain.board import SECTOR_DEGREES, SECTORS, BoardPoint, polar
 from finn_gewinnt.domain.game import Game
 from finn_gewinnt.game_storage import GameStorage
 from finn_gewinnt.vision.calibration import click_points
+from finn_gewinnt.web import server
 from finn_gewinnt.web.app import create_app
 from finn_gewinnt.web.cameras import ReplayCatalog
 from finn_gewinnt.web.live_app import create_live_app
@@ -696,3 +698,64 @@ def test_simulation_plays_a_leg_by_clicking_the_board(page, tmp_path):
         page.click("#next")
         expect(page.locator("#result")).to_be_visible()
         session.stop()
+
+
+def test_start_calibrates_and_then_shows_the_game_page(page, images, truth, tmp_path, monkeypatch):
+    """`start` ohne Kalibrierung: nach "Speichern" folgt unter derselben Adresse die Spielseite."""
+
+    class Cameras:
+        def __init__(self, indices):
+            self.board = Board({f"cam{n}": images[f"cam{i + 1}"] for n, i in enumerate(indices, 1)})
+
+        def read(self):
+            return self.board.read()
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            pass
+
+    found = [live.CameraInfo(n, "Kamera", f"replay-cam{n + 1}", True) for n in range(3)]
+    monkeypatch.setattr(live, "list_cameras", lambda: found)
+    monkeypatch.setattr(live, "LiveCameras", Cameras)
+    monkeypatch.setattr(server, "LiveCatalog", lambda: ReplayCatalog(FIXTURE))
+    monkeypatch.setattr(cli, "DATA_DIR", tmp_path)
+    servers = []
+    original = server._server
+
+    def remember(app, port):
+        servers.append(original(app, port))
+        return servers[-1]
+
+    monkeypatch.setattr(server, "_server", remember)
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    data = tmp_path / "calibration"
+    args = ["start", "--port", str(port), "--data", str(data), "--turns", str(tmp_path / "turns")]
+    thread = threading.Thread(target=cli.main, args=(args,), daemon=True)
+    thread.start()
+    try:
+        while not (servers and servers[0].started):
+            assert thread.is_alive()
+            time.sleep(0.01)
+        expect = sync_api.expect
+        page.goto(f"http://127.0.0.1:{port}")
+        expect(page.locator("#slots img")).to_have_count(3)
+        page.click("#capture")
+        page.wait_for_selector("#calibration:not([hidden])")
+        for name in ("cam1", "cam2", "cam3"):
+            page.click(f"[data-camera={name}]")
+            for point in truth[name]["clicks"]:
+                click_image(page, point)
+            expect(page.locator(f"[data-camera={name}]")).to_contain_text("✓")
+        page.click("#save")
+
+        expect(page.locator("#status")).to_have_text("0/3 Darts")
+        expect(page.locator("#board")).to_be_visible()
+    finally:
+        for running in servers:
+            running.should_exit = True
+        thread.join(TIMEOUT_MS / 1000)
+    assert not thread.is_alive()

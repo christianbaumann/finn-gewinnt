@@ -9,6 +9,7 @@ from finn_gewinnt import accuracy, storage
 from finn_gewinnt.cameras import live
 from finn_gewinnt.cameras.replay import ReplaySource
 from finn_gewinnt.cameras.source import (
+    CAMERA_COUNT,
     CameraError,
     CameraMissingError,
     RecordingError,
@@ -160,6 +161,27 @@ def _live(args: argparse.Namespace) -> int:
     return 0
 
 
+def _calibration_problem(folder: Path) -> str | None:
+    """Warum `start` erst kalibrieren muss, None wenn die Kalibrierung vollständig ist."""
+    try:
+        saved = storage.load_calibrations(folder)
+        storage.load_references(folder)
+    except RecordingError as error:
+        return str(error)
+    if any(f"cam{n}" not in saved for n in range(1, CAMERA_COUNT + 1)):
+        return f"Kalibrierung in {folder} unvollständig."
+    return None
+
+
+def _start(args: argparse.Namespace) -> int:
+    from finn_gewinnt.web.server import calibrate_first
+
+    while problem := _calibration_problem(args.data):
+        print(problem)
+        calibrate_first(args.port, args.data)
+    return _live(args)
+
+
 def _positive(text: str) -> float:
     value = float(text)
     if value <= 0:
@@ -200,16 +222,23 @@ def build_parser() -> argparse.ArgumentParser:
     evaluate.add_argument("--turns", type=Path, default=DATA_DIR / "turns", help="Aufnahmen")
     evaluate.set_defaults(run=_evaluate)
 
+    playing = argparse.ArgumentParser(add_help=False)
+    playing.add_argument("--port", type=int, default=DEFAULT_PORT)
+    playing.add_argument("--data", type=Path, default=DATA_DIR / "calibration", help="Kalibrierung")
+    playing.add_argument("--turns", type=Path, default=DATA_DIR / "turns", help="Aufnahmen")
+
+    start = commands.add_parser("start", parents=[playing], help="Kalibrieren und spielen")
+    start.set_defaults(run=_start)
+
     web = commands.add_parser("web", help="Kalibrierung im Browser")
     web.add_argument("--port", type=int, default=DEFAULT_PORT)
     web.add_argument("--data", type=Path, default=DATA_DIR / "calibration", help="Ablage")
     web.add_argument("--replay", type=Path, help="gespeicherte Bilder statt Kameras")
     web.set_defaults(run=_web)
 
-    viewer = commands.add_parser("live", help="Aufnahme live im Browser anzeigen")
-    viewer.add_argument("--port", type=int, default=DEFAULT_PORT)
-    viewer.add_argument("--data", type=Path, default=DATA_DIR / "calibration", help="Kalibrierung")
-    viewer.add_argument("--turns", type=Path, default=DATA_DIR / "turns", help="Aufnahmen")
+    viewer = commands.add_parser(
+        "live", parents=[playing], help="Aufnahme live im Browser anzeigen"
+    )
     viewer.set_defaults(run=_live)
     return parser
 

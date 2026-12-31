@@ -29,6 +29,21 @@ def serve(port: int, data_dir: Path, replay: Path | None) -> None:
     _server(create_app(catalog, data_dir), port).run()
 
 
+def calibrate_first(port: int, data_dir: Path) -> None:
+    """Erstkalibrierung: der Server endet nach "Speichern"."""
+    saved = False
+
+    def done() -> None:
+        nonlocal saved
+        saved = True
+        server.should_exit = True
+
+    server = _server(create_app(LiveCatalog(), data_dir, on_save=done, continues=True), port)
+    server.run()
+    if not saved:
+        raise KeyboardInterrupt
+
+
 def choose_cameras(
     port: int, references: Mapping[str, np.ndarray], images: Mapping[str, np.ndarray]
 ) -> dict[str, str]:

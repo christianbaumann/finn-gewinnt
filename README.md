@@ -20,11 +20,10 @@ Voraussetzung: [uv](https://docs.astral.sh/uv/), 3 USB-Kameras mit 1280x720 (ver
 
 ```sh
 uv sync
-uv run finn-gewinnt web     # 1. kalibrieren, danach beenden
-uv run finn-gewinnt live    # 2. spielen
+uv run finn-gewinnt start
 ```
 
-Beide Seiten laufen auf http://127.0.0.1:8000, Ende mit Strg+C.
+Die Seite läuft auf http://127.0.0.1:8000, Ende mit Strg+C. Ohne Kalibrierung führt sie erst durch das Kalibrieren und zeigt danach die Spielseite.
 
 | | macOS | Windows |
 |---|---|---|

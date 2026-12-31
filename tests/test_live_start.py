@@ -89,6 +89,8 @@ def test_assign_page_accepts_only_a_complete_choice():
 
     assert "zuordnen" in client.get("/").text
     assert client.get("/assign.js").status_code == 200
+    assert client.get("/mode.js").status_code == 200
+    assert client.get("/api/mode").json() == {"mode": "assign", "switches": []}
     assert client.get("/api/current/cam1.jpg").status_code == 200
     assert client.get("/api/other/cam1.jpg").status_code == 404
     twice = dict.fromkeys(NAMES, "cam1")
@@ -119,7 +121,9 @@ def test_recalibrating_one_camera_keeps_the_others(data, tmp_path):
     response = client.post("/kalibrierung/api/capture", json={"ids": ["b"]})
     assert response.json()["cameras"] == ["cam2"]
     assert client.post("/kalibrierung/api/calibrate/cam2", json={"points": clicks}).is_success
-    assert client.post("/kalibrierung/api/save", json={}).is_success
+    # Unter `live` folgt nach dem Speichern kein neuer Server
+    assert client.post("/kalibrierung/api/save", json={}).json()["continues"] is False
+    assert client.get("/api/mode").json() == {"mode": "live", "switches": []}
 
     after = storage.load_calibrations(data)
     assert [after[n][0] for n in NAMES] == ["a", "b", "c"]

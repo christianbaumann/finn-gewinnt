@@ -1,17 +1,24 @@
 # Bedienung
 
+## Start
+
+- `uv run finn-gewinnt start` kalibriert zuerst, wenn die Kalibrierung fehlt, unlesbar ist oder nicht alle 3 Kameras hat (die Ursache steht im Terminal), und zeigt sonst gleich die Spielseite.
+- Nach "Speichern" folgt die Spielseite unter derselben Adresse. Andere offene Tabs neu laden.
+- `--port`, `--data` (Kalibrierung) und `--turns` (Aufnahmen) wie bei `live`.
+
 ## Kalibrieren
 
 - Klickpunkte: die Drähte 20/1, 6/10, 3/19 und 11/14 am äußeren Rand des Triple-Rings.
 - Nach dem ersten Speichern markieren große Kreise und ein Pfeil die ungefähren Stellen, auch nach dem Umstecken.
 - Ein Klick ins Bild zeigt Feld und Punkte. Um eine gerade Zahl Felder gedrehte Klicks (z. B. Beginn bei 3/19) erkennt nur das Auge an den Zahlen.
+- Einzeln, etwa zur Fehlersuche: `uv run finn-gewinnt web`.
 - Ablage: `data/calibration/` (Kalibrierung und zugeschnittene Referenzbilder).
 - Ohne Kameras: `uv run finn-gewinnt web --replay tests/fixtures/throw-01`.
 - Die Ringradien in `domain/board.py` sind an einer Winmau Blade 6 gemessen (Drahtmitte). Andere Scheiben vorher prüfen.
 
 ## Spielen
 
-- `web` vorher beenden, beide brauchen die Kameras. Beim Start von `live` muss die Scheibe leer sein.
+- Beim Start der Spielseite muss die Scheibe leer sein. Wer `web` und `live` einzeln nutzt, beendet `web` vorher, beide brauchen die Kameras.
 - Korrigieren und Bestätigen gehen nur vor dem Ziehen der Darts. Im 501-Spiel holt "Rückgängig" die vorige Aufnahme zurück.
 - Nach dem Ziehen beginnt die nächste Aufnahme von selbst, sonst "Nächste Aufnahme" drücken.
 - "unklar": Position nicht bestimmbar, der Dart zählt 0.
@@ -80,6 +87,7 @@ Nur bestätigte Aufnahmen landen in `data/turns/<Zeit>-<Aufnahme>/` (anderer Ort
 ## Befehle
 
 ```sh
+uv run finn-gewinnt start                      # kalibrieren, falls nötig, dann spielen
 uv run finn-gewinnt cameras                    # Kameras mit unique ID auflisten
 uv run finn-gewinnt web                        # Kalibrierung im Browser
 uv run finn-gewinnt live                       # Aufnahme live im Browser
