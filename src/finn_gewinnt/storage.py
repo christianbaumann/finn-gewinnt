@@ -3,6 +3,7 @@
 import contextlib
 import json
 import shutil
+import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -20,6 +21,9 @@ from finn_gewinnt.vision.scene import Shot
 
 CALIBRATION_LABEL = "empty"
 CROP_MARGIN_PX = 20
+# Windows verweigert das Umbenennen kurz, solange etwa ein Virenscanner den Ordner offen hält
+RENAME_TRIES = 10
+RENAME_PAUSE_S = 0.1
 
 
 def _crop_box(calibration: Calibration) -> tuple[int, int, int, int]:
@@ -117,6 +121,18 @@ def _recognized(dart: Dart) -> dict | None:
     }
 
 
+def _replace_folder(draft: Path, folder: Path) -> None:
+    for attempt in range(1, RENAME_TRIES + 1):
+        shutil.rmtree(folder, ignore_errors=True)
+        try:
+            draft.rename(folder)
+            return
+        except OSError:
+            if attempt == RENAME_TRIES:
+                raise
+            time.sleep(RENAME_PAUSE_S)
+
+
 def save_turn(
     folder: Path,
     darts: Sequence[tuple[Dart, Shot | None, bool]],
@@ -165,8 +181,7 @@ def save_turn(
         meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
         meta |= {"verified": verified, "darts": entries}
         meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
-        shutil.rmtree(folder, ignore_errors=True)
-        draft.rename(folder)
+        _replace_folder(draft, folder)
     except OSError as error:
         raise RecordingError(f"Speichern nach {folder} fehlgeschlagen: {error}") from error
 

@@ -39,7 +39,7 @@ class Evaluation:
     throws: tuple[Throw, ...]
     bounces: int
     removed: int
-    unverified: int  # Aufnahmen, die nach dem Bestätigen geändert wurden
+    unverified: int  # Korrigierte oder geänderte Aufnahmen ohne Bestätigung
 
     @property
     def right(self) -> int:

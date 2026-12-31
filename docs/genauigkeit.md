@@ -14,7 +14,7 @@ Zählweise:
 
 - `unklar` und übersehene Darts zählen als falsch.
 - Ergänzte Abpraller und gelöschte Treffer zählen nicht als Wurf. Ein erkannter Dart, der auf "Abpraller" gesetzt wird, zählt als falsch.
-- Nach dem Bestätigen geänderte, nicht erneut bestätigte Aufnahmen fehlen in der Quote, ihre Anzahl wird ausgegeben.
+- Unbestätigte Aufnahmen (nur korrigiert, oder nach dem Bestätigen geändert) fehlen in der Quote, ihre Anzahl wird ausgegeben.
 
 ## Ergebnis 2026-12-29
 
