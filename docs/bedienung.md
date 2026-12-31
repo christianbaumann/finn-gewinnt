@@ -83,6 +83,7 @@ Danach erscheint wieder die Spielseite, das Spiel läuft weiter. Eine neue Aufna
 - Falscher Treffer: in der Liste oder seinen Punkt auf der Scheibe anklicken, dann die richtige Stelle auf der Scheibe. Außerhalb des Double-Rings zählt 0.
 - Fehlender Treffer: ohne Auswahl auf die Scheibe klicken.
 - "Abpraller (0)" ergänzt einen Dart mit 0 oder setzt den ausgewählten auf 0.
+- Hat ein Abpraller nur einen steckenden Dart verschoben, wird kein Treffer gemeldet: "Abpraller (0)".
 - Der Mülleimer in einer Zeile löscht diesen Treffer, ohne Rückfrage.
 
 ### Neustart und verrutschte Kamera

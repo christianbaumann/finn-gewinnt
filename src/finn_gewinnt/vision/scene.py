@@ -7,6 +7,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from enum import Enum
 
+import cv2
 import numpy as np
 
 from finn_gewinnt.cameras.source import FrameSet
@@ -15,6 +16,7 @@ from finn_gewinnt.domain.turn import Confidence
 from finn_gewinnt.vision.calibration import Calibration, ImageLine, align
 from finn_gewinnt.vision.dart_axis import (
     DIFF_THRESHOLD,
+    MAX_CHANGED_SHARE,
     change_mask,
     disc_mask,
     find_dart_axis,
@@ -42,6 +44,11 @@ CHECK_S = 1.0
 MIN_CAMERAS = 2
 # Zweiter Versuch für Kameras, die den Dart wegen geringen Kontrasts nicht sehen
 RETRY_DIFF_THRESHOLD = 20
+# Rückt nur ein steckender Dart, kommt etwa so viel hinzu, wie frei wird (gemessen 1,0).
+# Bei den echten Würfen mit neuem Dart ist es mindestens doppelt so viel.
+MAX_MOVED_GROWTH = 1.4
+# Weniger frei gewordene Pixel sind Rauschen, gerückte Darts gaben mindestens 736 frei
+MIN_MOVED_FREED_PX = 500
 
 Images = Mapping[str, np.ndarray]
 
@@ -79,7 +86,11 @@ def recognize(
 
     Kameras ohne Achse werden empfindlicher noch einmal durchsucht. Ergibt das einen Treffer,
     ist er höchstens "knapp", sonst bleibt es beim ersten Ergebnis.
+    Hat sich nur ein steckender Dart bewegt, gibt es weder Achsen noch Treffer.
     """
+    changed = list(changed)
+    if empty and _only_moved(before, after, empty, calibrations, changed):
+        return Recognition(None, {})
 
     def search(names: Iterable[str], threshold: int) -> dict[str, ImageLine]:
         found = {}
@@ -90,7 +101,6 @@ def recognize(
                 found[name] = axis
         return found
 
-    changed = list(changed)
     axes = search(changed, DIFF_THRESHOLD)
     added = search([name for name in changed if name not in axes], RETRY_DIFF_THRESHOLD)
     if added:
@@ -101,6 +111,38 @@ def recognize(
         if hit:
             return Recognition(replace(hit, confidence=Confidence.CLOSE), merged)
     return Recognition(_hit(axes, calibrations), axes)
+
+
+def _only_moved(
+    before: Images,
+    after: Images,
+    empty: Images,
+    calibrations: Mapping[str, Calibration],
+    changed: Iterable[str],
+) -> bool:
+    """Ein neuer Dart belegt über alle Kameras mehr Bildfläche, ein gerückter nur eine andere."""
+    freed = added = 0
+    for name in changed:
+        same = cv2.inRange(cv2.absdiff(before[name], after[name]), (0, 0, 0), (DIFF_THRESHOLD,) * 3)
+        # Ohne einzelne Rauschpunkte, die den Ausschnitt aufblähen
+        differs = cv2.morphologyEx(cv2.bitwise_not(same), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+        disc = disc_mask(calibrations[name], board.BOARD_RADIUS)
+        x, y, width, height = cv2.boundingRect(differs)
+        # Ein schwarzes oder verdecktes Bild gäbe alle steckenden Darts frei
+        if not width or differs[disc].mean() / 255 > MAX_CHANGED_SHARE:
+            continue
+        # Nur dort kann etwas frei werden oder hinzukommen, das ganze Bild wäre viel langsamer
+        area = np.s_[y : y + height, x : x + width]
+        old, new = (
+            change_mask(relit(empty[name], image, disc)[area], image[area]).astype(bool)
+            for image in (before[name], after[name])
+        )
+        # Nur Flecken, die auf die Scheibe reichen: daneben bewegt sich auch der Hintergrund
+        _, labels = cv2.connectedComponents((old | new).astype(np.uint8))
+        on_board = np.isin(labels, np.unique(labels[disc[area] & (old | new)]))
+        freed += np.count_nonzero(old & ~new & on_board)
+        added += np.count_nonzero(new & ~old & on_board)
+    return freed >= MIN_MOVED_FREED_PX and added < MAX_MOVED_GROWTH * freed
 
 
 def _hit(axes: Mapping[str, ImageLine], calibrations: Mapping[str, Calibration]) -> Hit | None:

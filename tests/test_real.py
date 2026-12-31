@@ -23,20 +23,16 @@ CAUSES = {
     "real-beside-stuck-1": "Achse in cam3 liegt auf den Flights: 9 statt 14",
     "real-beside-stuck-2": "Schaft in cam2 verdeckt, dort keine Achse: nichts statt 5",
     "real-beside-stuck-3": "Achse in cam2 liegt auf den Flights: T13 statt 13",
-    # Bewegt
-    "real-moved-only-1": "Nur der steckende Dart hat sich bewegt: 7 statt kein Treffer",
 }
 
 
-@pytest.mark.parametrize(
-    "name",
-    [
-        pytest.param(
-            name, marks=pytest.mark.xfail(reason=cause, raises=AssertionError, strict=True)
-        )
-        for name, cause in CAUSES.items()
-    ],
-)
+def _case(name: str):
+    cause = CAUSES.get(name)
+    marks = pytest.mark.xfail(reason=cause, raises=AssertionError, strict=True) if cause else ()
+    return pytest.param(name, marks=marks)
+
+
+@pytest.mark.parametrize("name", [_case(f.name) for f in sorted(FIXTURES.glob("real-*"))])
 def test_real_dart_is_scored(name):
     folder = FIXTURES / name
     _, (dart,) = storage.load_turn(folder)
