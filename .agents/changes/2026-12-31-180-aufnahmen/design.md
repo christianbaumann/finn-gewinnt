@@ -20,23 +20,12 @@ Bei einer 180 spielt wahlweise die KI-Stimme oder zufällig eine echte Aufnahme.
 | 180 kommt aus `ansagen/180.mp3` (1,4 s, `bm_george`, [docs/ansagen.md](../../../docs/ansagen.md)) | bleibt Standard |
 | Es gibt noch keine Einstellung für den Ton | neue Auswahl |
 
-## Quelle
+## Clips
 
-[Russ Bray 180 CHALLENGE](https://youtube.com/shorts/eUAnYixvcGQ), talkSPORT Darts, 21 s: Wer hält "180" länger?
-
-| Clip | Schnitt | Dauer | Stimme | Inhalt |
-|---|---|---|---|---|
-| `180-2.mp3` | 4,19 bis 9,72 s | 5,5 s | Reporter | lang gezogen |
-| `180-3.mp3` | 9,75 bis 16,08 s | 6,3 s | Russ Bray | lang gezogen |
-
-Grenzen per Spektrogramm und Transkription bestimmt, **noch nicht angehört**.
-
-Nachschneiden (`yt-dlp -f bestaudio`), je Clip mit Start und Ende aus der Tabelle:
-
-```sh
-ffmpeg -i source.webm -af "atrim=start=4.19:end=9.72,asetpts=PTS-STARTPTS,loudnorm=I=-18:TP=-1,aresample=44100" \
-  -ac 1 -codec:a libmp3lame -q:a 4 src/finn_gewinnt/web/static/ansagen-echt/180-2.mp3
-```
+| Clip | Dauer | Inhalt |
+|---|---|---|
+| `180-2.mp3` | 5,5 s | lang gezogen |
+| `180-3.mp3` | 6,3 s | lang gezogen |
 
 ## Ablauf
 
@@ -54,7 +43,7 @@ web/calls.py               static/calls.js
 | `web/static/ansagen-echt/` | `180-2.mp3`, `180-3.mp3` in Git |
 | `static/live.html` | Auswahl in der Kopfzeile |
 | `static/calls.js` | feste Liste der Clips, bei `180.mp3` Datei wählen, Auswahl merken |
-| `docs/ansagen.md`, `docs/bedienung.md`, `README.md`, `CLAUDE.md` | Herkunft und Zuschnitt, Auswahl |
+| `docs/ansagen.md`, `docs/bedienung.md`, `README.md`, `CLAUDE.md` | Ablage, Auswahl |
 | `tests/test_web.py`, `tests/test_browser.py` | Clips werden ausgeliefert, Auswahl bleibt nach Neuladen, Zufall |
 
 `web/calls.py` und der Server bleiben unverändert.
@@ -63,7 +52,7 @@ web/calls.py               static/calls.js
 
 ### Clips
 
-- **Decision:** `180-2` und `180-3`, ungekürzt; `180-1` (3,29 bis 4,10 s) entfällt auf Wunsch des Nutzers
+- **Decision:** `180-2` und `180-3`, ungekürzt; `180-1` entfällt auf Wunsch des Nutzers
 - **Reason:** alle sind "180", der lange Ruf ist der Spaß
 - **Trade-offs:** Nach beiden warten folgende Ansagen ("You require") bis zu 6 s; "Beenden" und "Rückgängig" brechen den laufenden Ton nicht ab
 
@@ -71,7 +60,7 @@ web/calls.py               static/calls.js
 
 - **Decision:** `web/static/ansagen-echt/` in Git, Teil der Anwendung (Wunsch des Nutzers, ersetzt `data/ansagen-echt/`)
 - **Reason:** nach dem Klonen und auf dem Windows-Rechner ohne Handarbeit vorhanden, keine neuen Routen
-- **Trade-offs:** fremdes Material mit Stimmen echter Personen im öffentlichen Repo, bleibt in der Historie und könnte eine Löschforderung auslösen
+- **Trade-offs:** fremdes Material im öffentlichen Repo, bleibt in der Historie und könnte eine Löschforderung auslösen
 
 ### Einstellung im Browser
 
