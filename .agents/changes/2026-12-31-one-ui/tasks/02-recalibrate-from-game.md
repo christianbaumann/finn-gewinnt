@@ -1,5 +1,6 @@
 ---
 id: 02
+status: done
 dependencies: []
 ---
 
@@ -19,15 +20,20 @@ dependencies: []
 
 ## Work
 
-* [ ] `create_app` nimmt erlaubte Kamerazahlen, eingebettet 1 und 3
-* [ ] Knopf "Kalibrierung" auf der Spielseite mit cam1, cam2, cam3, "alle"; nur wenn die Sitzung Kameras hat
-* [ ] Eingebettete Kalibrierung: "Zurück" ohne Speichern, nach "Speichern" zurück zur Spielseite, Hinweis "Darts ziehen"
-* [ ] `docs/bedienung.md`: Neu kalibrieren
+* [x] `create_app` nimmt erlaubte Kamerazahlen, eingebettet 1 und 3
+* [x] Knopf "Kalibrierung" auf der Spielseite mit cam1, cam2, cam3, "alle"; nur wenn die Sitzung Kameras hat
+* [x] Eingebettete Kalibrierung: "Zurück" ohne Speichern, nach "Speichern" zurück zur Spielseite, Hinweis "Darts ziehen"
+* [x] `docs/bedienung.md`: Neu kalibrieren
 
 ## Verification
 
-* [ ] Während eines 501-Spiels alle drei Kameras in einem Durchgang speichern: Spielstand bleibt
-* [ ] Eine einzelne Kamera lässt sich weiter neu kalibrieren, auch über die Verrutscht-Warnung
-* [ ] "Zurück" ändert weder Kalibrierung noch Spiel
-* [ ] `web` verlangt weiter 3 Kameras
-* [ ] Relevante Tests, `uv run ruff check` und `uv run ruff format --check` sind grün
+* [x] Während eines 501-Spiels alle drei Kameras in einem Durchgang speichern: Spielstand bleibt
+  **Note:** `tests/test_live_start.py`, Browsertest im Lauf 52939010043; an echten Kameras in Task 05
+* [x] Eine einzelne Kamera lässt sich weiter neu kalibrieren, auch über die Verrutscht-Warnung
+  **Note:** `tests/test_live_start.py`, Browsertest im Lauf 52939010043
+* [x] "Zurück" ändert weder Kalibrierung noch Spiel
+  **Note:** `tests/test_live_start.py`
+* [x] `web` verlangt weiter 3 Kameras
+  **Note:** `tests/test_web.py`
+* [x] Relevante Tests, `uv run ruff check` und `uv run ruff format --check` sind grün
+  **Note:** Lauf 52939010043 (118 passed), Ruff lokal
