@@ -12,7 +12,7 @@
 
 Am Mac läuft, was er prüfen kann. GitHub Actions (`.github/workflows/windows.yml`) führt die ganze Suite samt Browsertest unter Windows aus: bei Push auf Feature-Branches (`20*`) und in PRs nach `main`. Von Hand auch nur einzelne Testdateien: `gh workflow run windows.yml --ref <branch> -f tests="tests/test_browser.py"`, ohne `-f` die ganze Suite.
 
-- Immer nur die Tests laufen lassen, die für die Änderung relevant sind (Testdateien der geänderten Module und ihrer Aufrufer), z. B. `uv run pytest tests/test_game.py`
+- Ganze Suite möglichst vermeiden, am Mac wie in GitHub Actions: nur die Tests laufen lassen, die für die Änderung relevant sind (Testdateien der geänderten Module und ihrer Aufrufer), z. B. `uv run pytest tests/test_game.py`, unter Windows mit `-f tests="..."`. Ausnahme: der Windows-Lauf vor dem Merge nach `main`
 - Je Task, im Task-Worktree: relevante Tests, `uv run ruff check`, `uv run ruff format --check`, dazu Prüfung durch einen zweiten Agenten
 - Vor dem PR dasselbe im Feature-Worktree für alles, was der Branch berührt, Ergebnis in die PR-Beschreibung
 - Den Feature-Branch nach jedem Task-Merge pushen
