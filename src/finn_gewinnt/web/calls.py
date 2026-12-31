@@ -26,6 +26,11 @@ class Call:
 GAME_ON = Call("game-on")
 
 
+def camera_call(camera: str, state: str) -> Call:
+    """`state` ist "black" oder "back", aus "cam1" wird "camera-1-black"."""
+    return Call(f"camera-{camera.removeprefix('cam')}-{state}")
+
+
 def announce(old: Standing, new: Standing) -> tuple[Call, ...]:
     """Ansagen für den Weg von einem Stand desselben Spiels zum nächsten."""
     if len(new.turns) < len(old.turns):

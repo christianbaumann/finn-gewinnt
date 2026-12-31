@@ -85,13 +85,15 @@ Danach erscheint wieder die Spielseite, das Spiel läuft weiter. Eine neue Aufna
 - "Abpraller (0)" ergänzt einen Dart mit 0 oder setzt den ausgewählten auf 0.
 - Der Mülleimer in einer Zeile löscht diesen Treffer, ohne Rückfrage.
 
-### Neustart und verrutschte Kamera
+### Neustart, verrutschte und schwarze Kamera
 
 - Beim Start ordnet `live` die Kameras anhand der Kalibrierbilder zu, auch nach dem Umstecken. Die neuen IDs landen in `data/calibration/meta.json`.
 - Ist die Zuordnung nicht eindeutig, zeigt der Browser Kalibrierbilder und aktuelle Bilder zur Auswahl.
 - Bei ruhiger Szene prüft `live` die Lage der Drähte und Zahlen. Ab 3 px Verschiebung erscheint eine Warnung, die Kamera zählt nicht mit (Treffer höchstens "knapp").
 - Verdeckt etwas die Scheibe, wartet die Auswertung. Bleibt das 5 s so, gilt die Kamera als verrutscht. Mit weniger als 2 Kameras wird nichts erkannt.
 - Der Link in der Warnung kalibriert nur diese Kamera neu, siehe [Neu kalibrieren](#neu-kalibrieren).
+- Liefert eine Kamera nur schwarze Bilder, erscheint ein roter Balken und die Ansage "Camera one is black" (bzw. two, three), erneut bei jedem Spielstart. Die Kamera zählt nicht mit. USB-Kabel neu stecken oder neu starten, neu kalibrieren hilft nicht. Beides steht im Log.
+- Kommt wieder ein Bild, verschwindet der Balken mit der Ansage "Camera one is back". Die Kamera zählt ab der nächsten leeren Scheibe.
 
 ### Gespeicherte Aufnahmen
 

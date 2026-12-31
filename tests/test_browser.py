@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 import uvicorn
 from conftest import FIXTURE
-from sequence import Clock, calibrations, throw
+from sequence import Clock, blacked, calibrations, throw
 
 from finn_gewinnt import cli, storage
 from finn_gewinnt.cameras import live
@@ -715,6 +715,30 @@ def test_moved_camera_warning_leads_to_recalibration(page, tmp_path):
         page.click("#save")
 
         expect(page.locator("#status")).to_contain_text("0/3 Darts")
+        expect(page.locator("#moved")).to_be_empty()
+        session.stop()
+
+
+def test_black_camera_warning_disappears_with_the_picture(page, tmp_path):
+    images = throw(1, "before")
+    board = Board(blacked(images, "cam1"))
+    ids = {name: name for name in images}
+    session = LiveSession(board, calibrations(), tmp_path / "turns", ids, dict(images))
+    serve_calls(page)
+    with serve(create_live_app(session)) as server_url:
+        session.start()
+        expect = sync_api.expect
+        page.goto(server_url)
+        warning = page.locator("#black")
+        expect(warning).to_have_text(
+            "cam1 liefert nur schwarze Bilder und zählt nicht. "
+            "USB-Kabel neu stecken oder neu starten."
+        )
+        expect(warning.get_by_role("link")).to_have_count(0)
+        expect(page.locator("#moved")).to_be_empty()
+
+        board.images = images
+        expect(warning).to_be_empty()
         expect(page.locator("#moved")).to_be_empty()
         session.stop()
 
