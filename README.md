@@ -14,9 +14,24 @@ Jede Kamera liefert eine Linie entlang des Darts, der Schnittpunkt ist der Einst
 
 <img src="docs/brainstorm/achsen-schnittpunkt.png" alt="Drei Dartachsen schneiden sich im Feld D15" width="480">
 
+## Installation unter Windows
+
+Für Windows 10 und 11 (64 Bit) mit 3 USB-Kameras, ohne Python und ohne Adminrechte.
+
+1. Von der [neuesten Version](https://github.com/christianbaumann/finn-gewinnt/releases/latest) `finn-gewinnt-setup.exe` herunterladen. Hält der Browser die Datei zurück, sie behalten.
+2. Datei öffnen. Der Installer ist nicht signiert, Windows meldet daher "Der Computer wurde durch Windows geschützt": "Weitere Informationen", dann "Trotzdem ausführen".
+3. Kamerazugriff erlauben: Einstellungen > Datenschutz und Sicherheit (Windows 10: Datenschutz) > Kamera: Kamerazugriff und Zugriff für Desktop-Apps.
+4. finn-gewinnt über das Symbol auf dem Desktop oder im Startmenü starten. Ein Konsolenfenster und der Browser öffnen sich, weiter mit [Kalibrieren](#kalibrieren). Das Konsolenfenster zu schließen beendet das Programm.
+
+**Smart App Control** (intelligente App-Steuerung, Windows 11) blockiert den Installer ohne "Trotzdem ausführen" und kennt keine Ausnahme für einzelne Programme. Dann hilft nur, sie abzuschalten (Windows-Sicherheit > App- und Browsersteuerung), was den Schutz für alle Programme aufhebt. Ältere Windows-Stände lassen sie danach nicht wieder einschalten ([Microsoft-FAQ](https://support.microsoft.com/de-de/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions)).
+
+- **Daten:** Kalibrierung, Aufnahmen, Spiele und Spieler liegen in `%LOCALAPPDATA%\finn-gewinnt\data`, das Log daneben in `log` (Pfad in die Adresszeile des Explorers eingeben).
+- **Update:** Die Spielseite zeigt die Version und verlinkt eine neuere. finn-gewinnt schließen und den neuen Installer darüber installieren, die Daten bleiben.
+- **Deinstallieren:** finn-gewinnt schließen, dann Einstellungen > Apps > Installierte Apps (Windows 10: Apps & Features) > finn-gewinnt. Die Daten bleiben, den Ordner `%LOCALAPPDATA%\finn-gewinnt` bei Bedarf von Hand löschen.
+
 ## Start
 
-Voraussetzung: [uv](https://docs.astral.sh/uv/), 3 USB-Kameras mit 1280x720 (verwendet: OV9732).
+Aus dem Repo, auch unter macOS. Voraussetzung: [uv](https://docs.astral.sh/uv/), 3 USB-Kameras mit 1280x720 (verwendet: OV9732).
 
 ```sh
 uv sync
@@ -72,4 +87,10 @@ uv run ruff check
 uv run ruff format --check
 ```
 
-GitHub Actions führt bei Push auf Feature-Branches und in PRs nach `main` alle Tests unter Windows aus.
+GitHub Actions führt bei Push auf Feature-Branches und in PRs nach `main` alle Tests unter Windows aus. Bei Push auf Feature-Branches baut es außerdem den Windows-Installer `finn-gewinnt-setup.exe` und prüft ihn.
+
+Release: Version in `pyproject.toml` setzen, `uv lock`, nach dem Merge den Tag `v<Version>` pushen. GitHub Actions baut, prüft und veröffentlicht den Installer; weicht der Tag von der Version ab, bricht der Lauf ab.
+
+## Lizenz
+
+[MIT](LICENSE)

@@ -3,7 +3,8 @@ name = "finn-gewinnt"
 version = "0.1.0"
 description = "Darterkennung mit 3 USB-Kameras"
 readme = "README.md"
-requires-python = ">=3.11,<3.14"
+requires-python = ">=3.11,<3.15"
+license = "MIT"
 dependencies = [
     "cv2-enumerate-cameras>=1.1,<2",
     "fastapi>=0.132,<1",

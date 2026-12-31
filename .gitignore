@@ -9,3 +9,6 @@ __pycache__/
 /data/
 resources
 /.agents/worktrees/
+# Bau des Windows-Installers
+/build/
+/dist/

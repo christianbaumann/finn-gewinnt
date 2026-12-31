@@ -24,6 +24,7 @@ from finn_gewinnt.web.session import (
     TurnEndedError,
     UndoBlockedError,
 )
+from finn_gewinnt.web.version_app import add_version_route
 
 ERROR_STATUS = {
     TurnEndedError: 409,
@@ -172,6 +173,7 @@ def create_live_app(
         _add_player_routes(app, session.store)
 
     add_mode_route(app, Mode.SIMULATION if session.simulated else Mode.LIVE, switch)
+    add_version_route(app)
     if calibration_app:
         app.mount("/kalibrierung", calibration_app)
     app.mount("/", StaticFiles(directory=STATIC_DIR))

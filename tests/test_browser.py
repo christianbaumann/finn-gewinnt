@@ -23,7 +23,7 @@ from finn_gewinnt.domain.board import SECTOR_DEGREES, SECTORS, BoardPoint, polar
 from finn_gewinnt.domain.game import Game
 from finn_gewinnt.game_storage import GameStorage
 from finn_gewinnt.vision.calibration import click_points
-from finn_gewinnt.web import server
+from finn_gewinnt.web import server, version_app
 from finn_gewinnt.web.app import create_app
 from finn_gewinnt.web.cameras import ReplayCatalog
 from finn_gewinnt.web.live_app import create_live_app
@@ -409,6 +409,29 @@ def test_saved_players_are_offered_as_text(page, tmp_path):
         expect(page.locator("#players .name")).to_have_text(["Anna"])
         expect(page.locator("#storage-error")).to_contain_text("games")
         session.stop()
+
+
+@pytest.mark.parametrize("installed", [True, False])
+def test_newer_release_is_linked_only_in_the_installed_app(page, tmp_path, monkeypatch, installed):
+    monkeypatch.setattr(version_app, "version", lambda name: "0.9.0")
+    monkeypatch.setattr(version_app, "latest_release", lambda: "0.10.0")
+    if installed:
+        monkeypatch.setenv("FINN_GEWINNT_INSTALLED", "1")
+    else:
+        monkeypatch.delenv("FINN_GEWINNT_INSTALLED", raising=False)
+    session = LiveSession(None, {}, tmp_path / "turns", {})
+    with serve(create_live_app(session)) as server_url:
+        expect = sync_api.expect
+        with page.expect_response("**/api/version"):
+            page.goto(server_url)
+
+        footer = page.locator("#version")
+        if installed:
+            expect(footer).to_contain_text("Version 0.9.0")
+            link = footer.get_by_role("link", name="Neue Version 0.10.0")
+            expect(link).to_have_attribute("href", re.compile("/releases/tag/v0.10.0$"))
+        else:
+            expect(footer).to_be_hidden()
 
 
 def tone(seconds=0.05):
