@@ -35,6 +35,10 @@ def create_no_cameras_app(
     def mode_script() -> FileResponse:
         return FileResponse(STATIC_DIR / "mode.js")
 
+    @app.get("/favicon.ico")
+    def favicon() -> FileResponse:
+        return FileResponse(STATIC_DIR / "favicon.ico")
+
     @app.get("/api/problem")
     def message() -> dict:
         return {"detail": problem}

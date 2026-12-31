@@ -37,6 +37,10 @@ def create_assign_app(
     def mode_script() -> FileResponse:
         return FileResponse(STATIC_DIR / "mode.js")
 
+    @app.get("/favicon.ico")
+    def favicon() -> FileResponse:
+        return FileResponse(STATIC_DIR / "favicon.ico")
+
     add_mode_route(app, Mode.ASSIGN)
 
     @app.get("/api/cameras")
