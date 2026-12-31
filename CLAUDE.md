@@ -26,6 +26,7 @@ uv run pytest -k <Teil des Testnamens>
 - `web/app.py` (Kalibrierung) läuft allein (`web`) und in `live` zur Neukalibrierung einer oder aller Kameras; `web/server.py` verdrahtet
 - `start` (`cli.py`) ist eine Schleife: je Modus ein eigener Server auf demselben Port; `GET /api/mode` (`web/mode_app.py`) nennt den laufenden, `static/mode.js` wartet auf den nächsten und lädt neu
 - Nur unter `start` beendet `POST /api/mode` den Server mit dem Wechsel zwischen Simulation und Kamerabetrieb; ohne Kameras läuft `web/no_cameras_app.py`; die Simulation speichert unter `data/simulation/`
+- `tools/installer/`: Windows-Installer, `build.py` (eingebettetes Python mit Prüfsumme, Abhängigkeiten aus `uv.lock`) und `finn-gewinnt.iss`; `.github/workflows/installer.yml` baut und prüft ihn, am Mac geht nur `--stage-only`. `make_icon.py` erzeugt aus `icon.svg` beide `.ico`
 - `tools/synth/`: künstliche Testwürfe, Rendern mit `uv run --group synth`, Befehle in [docs/bedienung.md](docs/bedienung.md#künstliche-testsätze); ohne die Gruppe werden die Rendertests übersprungen
 
 ## Hinweise
