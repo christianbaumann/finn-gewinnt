@@ -639,9 +639,15 @@ def test_choosing_cameras_by_hand_ends_the_selection_server(page):
     assert chosen == [{"cam1": "cam2", "cam2": "cam1", "cam3": "cam3"}]
 
 
+def settled(page):
+    """Solange `live.js` auf eine Antwort wartet, verfällt der nächste Klick."""
+    page.wait_for_function("!busy")
+
+
 def click_board(page, number, radius, turned=0):
     """Klick auf die Stelle der Scheibe in mm, wartet auf den gezählten Dart."""
     point = polar(radius, SECTORS.index(number) * SECTOR_DEGREES + turned)
+    settled(page)
     page.locator("#board").scroll_into_view_if_needed()
     darts = page.locator("#board .marker")
     count = darts.count()
@@ -652,6 +658,7 @@ def click_board(page, number, radius, turned=0):
     )
     page.mouse.click(*at)
     sync_api.expect(darts).to_have_count(count + 1)
+    settled(page)  # auch vor "Nächste Aufnahme"
 
 
 def test_simulation_plays_a_leg_by_clicking_the_board(page, tmp_path):
@@ -676,8 +683,9 @@ def test_simulation_plays_a_leg_by_clicking_the_board(page, tmp_path):
         expect(rest).to_have_text("501")
 
         for remaining in ("321", "141"):
-            # Nebeneinander, ein Klick auf einen Treffer würde ihn nur wählen
-            for turned in (-7, 0, 7):
+            # Nebeneinander von rechts nach links: das Label steht rechts über dem Treffer,
+            # ein Klick darauf würde ihn nur wählen
+            for turned in (7, 0, -7):
                 click_board(page, *t20, turned)
             page.click("#next")
             expect(page.locator("#darts tr").first).not_to_contain_text("T20")
