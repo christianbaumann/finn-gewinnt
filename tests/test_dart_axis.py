@@ -12,6 +12,7 @@ from finn_gewinnt.vision.dart_axis import (
     _dart_pixels,
     _parts,
     _shaft_points,
+    _shaft_slices,
     _wide_ahead,
     _with_fragments,
     _without_stuck_darts,
@@ -358,6 +359,43 @@ def test_wide_area_in_front_of_the_tail_does_not_turn_the_axis(name):
     tail, tip = np.array(find_dart_axis(before, after, calibration))
 
     assert (tail - tip) @ direction / np.linalg.norm(tail - tip) > np.cos(np.radians(5))
+
+
+@pytest.mark.parametrize("name", CAMERAS)
+def test_narrow_flight_part_beside_the_shaft_does_not_turn_the_axis(name):
+    """Halb sichtbare Flights sind so schmal wie ein Schaft, liegen aber hinten und daneben."""
+    before, calibration, spot, direction = _spot(name)
+    beside = 14 * np.array([-direction[1], direction[0]])
+    after = _bar(before, spot, spot + 110 * direction, 8)
+    after = _bar(after, spot + 110 * direction + beside, spot + 180 * direction + beside, 20)
+
+    tail, tip = np.array(find_dart_axis(before, after, calibration))
+
+    assert tip == pytest.approx(spot, abs=6)
+    assert (tail - tip) @ direction / np.linalg.norm(tail - tip) > np.cos(np.radians(1.5))
+
+
+def _front_and_rear(front: int, rear: int, beside: float):
+    """`front` Scheibchen ab der Spitze auf einer Geraden, `rear` weiter hinten daneben."""
+    calibration = recorded_calibrations()["cam1"]
+    spot = np.array((640.0, 360.0))
+    back = calibration.dart_direction(spot)
+    across = np.array([-back[1], back[0]])
+    along = np.r_[4.0 * np.arange(front), 160 + 4.0 * np.arange(rear)]
+    offsets = np.r_[np.zeros(front), np.full(rear, beside)]
+    centers = spot + along[:, None] * back + offsets[:, None] * across
+    kept = _shaft_slices(centers, np.full(len(centers), 8.0), back, calibration)
+    return len(kept)
+
+
+@pytest.mark.parametrize("beside, count", [(9, 20), (11, 14)], ids=["passt", "widerspricht"])
+def test_rear_slices_are_dropped_only_if_they_contradict_the_front(beside, count):
+    assert _front_and_rear(14, 6, beside) == count
+
+
+@pytest.mark.parametrize("front, count", [(10, 16), (11, 11)], ids=["zu wenig vorn", "genug"])
+def test_weakly_supported_front_line_drops_nothing(front, count):
+    assert _front_and_rear(front, 6, 30) == count
 
 
 def _square(back: int) -> np.ndarray:

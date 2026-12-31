@@ -54,6 +54,12 @@ MAX_SHAFT_SEARCH_DEGREES = 40
 SEARCH_STEP_DEGREES = 2
 # Flights sitzen am Ende: liegen die breiten Stellen weiter vorn, wird ohne sie angepasst
 MIN_WIDE_POSITION = 0.6  # Anteil der Länge ab der Spitze
+# Bis zu diesem Anteil der Länge ab der Spitze liegen Barrel und Schaft. Schmale Stellen dahinter,
+# meist Teile der Flights, entfallen, wenn sie im Mittel weiter neben der Linie davor liegen
+SHAFT_POSITION = 0.63
+MAX_REAR_OFFSET_PX = 10
+# Auf weniger Scheibchen ist die Linie davor zu unsicher, um den Rest zu verwerfen
+MIN_FRONT_SLICES = 11
 # Flächen ab diesem Durchmesser entfallen dabei
 WIDE_AREA_PX = 41
 # Abstand des ersten Linienpunkts vom Spitzenende
@@ -336,6 +342,22 @@ def _shaft_points(centers: np.ndarray) -> np.ndarray:
     return used
 
 
+def _shaft_slices(
+    centers: np.ndarray, widths: np.ndarray, direction: np.ndarray, calibration: Calibration
+) -> np.ndarray:
+    """Mitten der schmalen Scheibchen, ohne die hinteren, die der Linie davor widersprechen."""
+    toward_tip = direction if direction @ calibration.dart_direction(centers[0]) < 0 else -direction
+    along = centers @ toward_tip
+    narrow = widths <= MAX_SHAFT_WIDTH_PX
+    front = narrow & (along.max() - along <= SHAFT_POSITION * np.ptp(along))
+    rear = narrow & ~front
+    if front.sum() >= MIN_FRONT_SLICES and rear.any():
+        line = _principal_axis(_shaft_points(centers[front]))
+        if np.median(np.abs(_across(centers[rear], *line))) > MAX_REAR_OFFSET_PX:
+            return centers[front]
+    return centers[narrow]
+
+
 def _fit(
     parts: list[np.ndarray], calibration: Calibration, disc: np.ndarray, margin: int, rest: bool
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
@@ -359,7 +381,7 @@ def _fit(
     positions, centers, widths = _slices(pixels, center, direction)
     if np.ptp(positions) < MIN_LENGTH_PX:
         return None
-    narrow = centers[widths <= MAX_SHAFT_WIDTH_PX]
+    narrow = _shaft_slices(centers, widths, direction, calibration)
     if len(narrow) >= MIN_SHAFT_SLICES:
         center, direction = _principal_axis(_shaft_points(narrow))
     direction = _toward_tip(center, direction, calibration)

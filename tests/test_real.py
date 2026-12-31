@@ -14,11 +14,6 @@ from finn_gewinnt.vision.scene import recognize
 
 FIXTURES = Path(__file__).parent / "fixtures"
 CAUSES = {
-    # Achse
-    "real-tip-1": "Schnittpunkt knapp jenseits des Drahts: 1 statt 18",
-    "real-tip-2": "Schnittpunkt knapp jenseits des Drahts: 16 statt D7",
-    "real-tip-3": "Achsen widersprechen sich, cam3 schief: 7 statt 16",
-    "real-tip-4": "Schnittpunkt knapp jenseits des Drahts, Nachbar dicht daneben: 20 statt 5",
     # Nachbar
     "real-beside-stuck-3": "cam3 etwa 6 px schief, auch ohne cam2 falsch: T13 statt 13",
 }
