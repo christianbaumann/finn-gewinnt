@@ -703,3 +703,29 @@ def test_recalled_empty_turn_can_be_confirmed(client):
     undo(client)
 
     assert enter(client, T20)["confirmable"]
+
+
+def test_simulation_plays_with_darts_by_hand(turns):
+    session = LiveSession(None, {}, turns, {})
+    session.start()
+    client = TestClient(create_live_app(session), base_url="http://localhost")
+    client.post("/api/game", json={"players": ["Anna", "Ben"], "legs_to_win": 1})
+
+    client.post("/api/darts", json={"turn": 1, "position": [0, 0]})
+    state = client.get("/api/state").json()
+
+    assert (state["simulated"], state["confirmable"], state["total"]) == (True, False, 50)
+    assert client.get("/api/board").json()["cameras"] == []
+    assert client.post("/api/confirm", json={"turn": 1}).status_code == 409
+
+    state = client.post("/api/next", json={}).json()
+
+    assert (state["game"]["thrower"], state["game"]["players"][0]["rest"]) == ("Ben", 451)
+    state = client.post("/api/game/undo", json={}).json()
+    assert (state["game"]["thrower"], state["total"]) == ("Anna", 50)
+    assert not turns.exists()
+    session.stop()
+
+
+def test_session_with_cameras_is_not_simulated(session):
+    assert session.snapshot()["simulated"] is False

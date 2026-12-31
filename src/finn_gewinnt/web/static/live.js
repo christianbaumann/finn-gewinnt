@@ -128,6 +128,9 @@ function receive(state) {
 function show(state) {
   if (current && current.turn !== state.turn) selected = null;
   current = state;
+  $("simulation").hidden = !state.simulated;
+  $("status").hidden = state.simulated;
+  $("confirm").hidden = state.simulated;
   connection(state.error);
   showMoved(state.moved);
   $("turn").textContent = `Aufnahme ${state.turn}`;
