@@ -17,6 +17,7 @@ from finn_gewinnt.cameras.source import Frame, FrameSet, RecordingError
 from finn_gewinnt.web import server
 from finn_gewinnt.web.cameras import ReplayCatalog
 from finn_gewinnt.web.mode_app import Switch
+from finn_gewinnt.web.no_cameras_app import create_no_cameras_app
 
 
 class FakeCameras:
@@ -235,6 +236,35 @@ def test_start_offers_the_simulation_without_cameras(monkeypatch, tmp_path, caps
     assert reported[0].startswith("0 USB-Kameras")
     assert reported[0] in capsys.readouterr().out
     assert len(served) == 1
+
+
+@pytest.mark.parametrize("content_type", [None, "text/plain", "multipart/form-data; boundary=a"])
+def test_foreign_pages_cannot_switch_without_preflight(content_type):
+    chosen = []
+    app = create_no_cameras_app("fehlt", lambda: None, chosen.append)
+    client = TestClient(app, base_url="http://127.0.0.1")
+    headers = {"Content-Type": content_type} if content_type else {}
+
+    answer = client.post("/api/mode", content=b'{"mode": "simulation"}', headers=headers)
+
+    assert answer.status_code == 422
+    assert not chosen
+
+
+def test_every_server_names_itself():
+    """Sonst wartet die Seite ewig, wenn wieder "Keine Kameras" folgt."""
+    first, second = (
+        TestClient(
+            create_no_cameras_app("fehlt", lambda: None, lambda target: None),
+            base_url="http://127.0.0.1",
+        )
+        for _ in range(2)
+    )
+
+    def server_of(client):
+        return client.get("/api/mode").headers["X-Server"]
+
+    assert server_of(first) == server_of(first) != server_of(second)
 
 
 def test_calibration_replaces_a_broken_meta_file(tmp_path, images, calibrations):

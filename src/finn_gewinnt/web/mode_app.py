@@ -2,9 +2,13 @@
 
 from collections.abc import Callable
 from enum import StrEnum
+from uuid import uuid4
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Response
 from pydantic import BaseModel
+
+# Kennt den Server wieder: derselbe Modus kann zweimal nacheinander folgen
+SERVER_HEADER = "X-Server"
 
 
 class Mode(StrEnum):
@@ -41,8 +45,11 @@ def add_mode_route(
     """Vor dem Einhängen statischer Dateien unter / aufrufen. Ohne `switch` kein Schalter."""
     switches = SWITCHES[mode] if switch else ()
 
+    server = uuid4().hex
+
     @app.get("/api/mode")
-    def current() -> dict:
+    def current(response: Response) -> dict:
+        response.headers[SERVER_HEADER] = server
         return {"mode": mode, "switches": list(switches)}
 
     if not switch:
