@@ -237,8 +237,10 @@ def _hides_shaft(pixels: np.ndarray, calibration: Calibration) -> bool:
     return ahead * SLICE_PX < MIN_LENGTH_PX
 
 
-def _barrel_ahead(blob: np.ndarray, spines: list[np.ndarray], calibration: Calibration) -> bool:
-    """Liegt der Fleck schräg zur Dartrichtung und vor ihm neben seiner Linie mehrere Stücke darin?
+def _contradicts_barrel(
+    blob: np.ndarray, spines: list[np.ndarray], calibration: Calibration
+) -> bool:
+    """Liegt der Fleck schräg zur Dartrichtung, mehrere andere Stücke aber darin?
 
     Dann ist seine Linie nicht die Achse, etwa beim Flügelrand vor einem Barrel, das ein steckender
     Dart zerteilt. Ein einzelnes Stück kann auch vom steckenden Dart stammen.
@@ -248,18 +250,7 @@ def _barrel_ahead(blob: np.ndarray, spines: list[np.ndarray], calibration: Calib
         center, direction = _principal_axis(pixels)
         return abs(direction @ calibration.dart_direction(center)) >= MIN_ALIGNMENT
 
-    if aligned(blob):
-        return False
-    center, direction = _principal_axis(blob)
-    ahead = [
-        pixels
-        for pixels in spines
-        if pixels is not blob
-        and aligned(pixels)
-        and not _belongs(pixels, blob, center, direction)
-        and len(_with_fragments(blob, [pixels], calibration)[0]) > len(blob)
-    ]
-    return len(ahead) >= MIN_BARREL_PIECES
+    return not aligned(blob) and sum(map(aligned, spines)) >= MIN_BARREL_PIECES
 
 
 def _dart_pixels(
@@ -304,7 +295,9 @@ def _dart_pixels(
         if found and (
             not spines
             or single
-            and (_hides_shaft(spine, calibration) or _barrel_ahead(spine, spines, calibration))
+            and (
+                _hides_shaft(spine, calibration) or _contradicts_barrel(spine, spines, calibration)
+            )
         ):
             extended = _with_fragments(spine, [p for p, _ in parts], calibration)
             # Ohne Stücke davor bleibt, was zum länglichen Fleck gehört

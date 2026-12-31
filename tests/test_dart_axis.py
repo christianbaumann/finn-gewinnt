@@ -604,16 +604,24 @@ def test_axis_follows_barrel_pieces_instead_of_the_larger_flight_edge():
 
 @pytest.mark.parametrize("name", CAMERAS)
 @pytest.mark.parametrize(
-    "starts, turn, follows",
-    [((5, 70), 0, True), ((5, 70), 45, False), ((5,), 0, False)],
-    ids=["Barrel", "quer dazu", "nur ein Stück"],
+    "slant, starts, turn, follows",
+    [
+        (-30, (5, 70), 0, True),
+        (-30, (5, 70), 45, False),
+        (-30, (5,), 0, False),
+        (0, (5, 70), 0, False),
+    ],
+    ids=["Barrel", "Stücke quer", "nur ein Stück", "Rand gerade"],
 )
-def test_pieces_ahead_beside_the_line_of_a_slanted_blob_give_the_axis(starts, turn, follows, name):
-    """Der Rand der Flights liegt schräg, davor Stücke vom Barrel neben seiner Linie."""
+def test_pieces_beside_the_line_of_a_blob_give_the_axis_only_if_it_is_slanted(
+    slant, starts, turn, follows, name
+):
+    """Etwa der Rand der Flights, davor Stücke vom Barrel neben seiner Linie."""
     before, calibration, spot, direction = _spot(name)
-    edge = spot + 170 * direction + 32 * np.array([-direction[1], direction[0]])
-    slant = 50 * _rotated(direction, -30)
-    after = _bar(before, edge - slant, edge + slant, 22)
+    center = spot + 170 * direction + 32 * np.array([-direction[1], direction[0]])
+    half = 50 * _rotated(direction, slant)
+    edge = _bar(before, center - half, center + half, 22)
+    after = edge
     piece = 40 * _rotated(direction, turn)
     for start in starts:
         middle = spot + (start + 20) * direction
@@ -621,4 +629,6 @@ def test_pieces_ahead_beside_the_line_of_a_slanted_blob_give_the_axis(starts, tu
 
     _, tip = find_dart_axis(before, after, calibration)
 
-    assert (np.linalg.norm(tip - spot - 5 * direction) < 10) == follows
+    # Sonst bleibt es bei der Achse, die der Rand allein gibt
+    expected = spot + 5 * direction if follows else find_dart_axis(before, edge, calibration)[1]
+    assert tip == pytest.approx(expected, abs=10)
