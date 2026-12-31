@@ -146,6 +146,20 @@ function showMoved(names) {
   $("moved").replaceChildren(...warnings);
 }
 
+let blackShown = "";
+
+function showBlack(names) {
+  if (names.join() === blackShown) return;
+  blackShown = names.join();
+  const warnings = names.map((name) => {
+    const warning = document.createElement("p");
+    warning.textContent = `${name} liefert nur schwarze Bilder und zählt nicht. `
+      + "USB-Kabel neu stecken oder neu starten.";
+    return warning;
+  });
+  $("black").replaceChildren(...warnings);
+}
+
 function offerRecalibration(names) {
   const link = (text, query) => {
     const anchor = document.createElement("a");
@@ -170,6 +184,7 @@ function show(state) {
   $("status").hidden = state.simulated;
   $("confirm").hidden = state.simulated;
   connection(state.error);
+  showBlack(state.black);
   showMoved(state.moved);
   // Die Simulation hat keine Kameras
   $("recalibrate").hidden = Boolean(state.simulated);

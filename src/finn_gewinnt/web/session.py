@@ -28,7 +28,7 @@ from finn_gewinnt.domain.turn import (
 from finn_gewinnt.game_storage import GameStorage, Status
 from finn_gewinnt.vision.calibration import Calibration, ImageLine
 from finn_gewinnt.vision.scene import DartsPulled, NewDart, Scene, Shot, Unrecognized
-from finn_gewinnt.web.calls import GAME_ON, CallLog, announce
+from finn_gewinnt.web.calls import GAME_ON, CallLog, announce, camera_call
 
 RETRY_S = 1.0
 # So viele gewertete Aufnahmen behalten ihre Bilder für "Rückgängig", je etwa 40 MB
@@ -161,6 +161,8 @@ class LiveSession:
         self._game_name, self._stored_game, self._confirmed = running or ("", None, {})
         self._storage_error: str | None = None
         self._calls = CallLog()
+        # Als schwarz gemeldete Kameras, gilt auch nach einer Neukalibrierung weiter
+        self._black: frozenset[str] = frozenset()
         self._record = _Record()
         self._past: deque[_Record] = deque(maxlen=PAST_TURNS)  # zuletzt gewertete zuletzt
         self._images: dict[str, np.ndarray] = {}
@@ -201,6 +203,7 @@ class LiveSession:
         frames = self._source.read()
         with self._lock, self._announcing():
             event = self._scene.update(frames)
+            self._report_black()
             self._images = {f.camera: f.image for f in frames.frames}
             self._error = None
             if isinstance(event, NewDart) and not self._turn.full:
@@ -245,8 +248,9 @@ class LiveSession:
             self._confirmed.clear()
             self._past.clear()
             self._game = game
-            self._calls.clear()
-            self._calls.add(GAME_ON)
+            black = tuple(camera_call(n, "black") for n in sorted(self._black))
+            self._calls.clear(repeated=black)
+            self._calls.add(GAME_ON, *black)
 
     def end_game(self) -> None:
         with self._lock:
@@ -337,6 +341,15 @@ class LiveSession:
                 old = game.standing(darts)
                 self._calls.add(*announce(old, self._game.standing(self._turn.darts)))
 
+    def _report_black(self) -> None:
+        """Sagt Ausfall und Rückkehr einer Kamera an und schreibt sie ins Log."""
+        black, self._black = self._black, self._scene.black
+        for name in sorted(black ^ self._black):
+            failed = name in self._black
+            message = "liefert nur schwarze Bilder" if failed else "liefert wieder ein Bild"
+            log.warning("%s (%s) %s", name, self._camera_ids[name], message)
+            self._calls.add(camera_call(name, "black" if failed else "back"))
+
     def _check(self, turn: int) -> None:
         if turn != self._turn.number:
             raise TurnEndedError(f"Aufnahme {turn} ist bereits beendet.")
@@ -411,6 +424,7 @@ class LiveSession:
                 "phase": self._scene.phase.value,
                 "error": self._error,
                 "moved": sorted(self._scene.moved),
+                "black": sorted(self._scene.black),
                 "storage_error": self._storage_error,
                 "game": self._game
                 and {

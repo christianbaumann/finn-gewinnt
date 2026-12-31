@@ -8,7 +8,7 @@
     body { font-family: system-ui, sans-serif; margin: 1rem auto; max-width: 70rem; padding: 0 1rem; }
     header { display: flex; justify-content: space-between; background: #dae8fc; padding: 1rem;
              font-size: 1.5rem; }
-    #moved p, #connection, #storage-error { background: #b00020; color: #fff; padding: 0.5rem 1rem; }
+    #black p, #moved p, #connection, #storage-error { background: #b00020; color: #fff; padding: 0.5rem 1rem; }
     #moved a { color: #fff; font-weight: bold; }
     #recalibrate { margin-bottom: 1rem; }
     #recalibrate summary { cursor: pointer; font-size: 1.2rem; }
@@ -66,6 +66,7 @@
 <body>
   <p id="connection" role="alert" hidden></p>
   <p id="storage-error" role="alert" hidden></p>
+  <div id="black" role="alert"></div>
   <div id="moved" role="alert"></div>
   <p id="sound" role="alert" hidden>
     Der Browser sperrt den Ton der Ansagen. <button id="unmute" type="button">Ton einschalten</button>

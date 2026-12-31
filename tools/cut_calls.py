@@ -43,6 +43,11 @@ CALLS = (
     Call("game-shot", "Game Shot"),
     Call("match", "Game Shot and the Match"),
     Call("du-brauchst", "You require"),
+    *(
+        Call(f"camera-{number}-{state}", f"Camera {word} is {state}")
+        for state in ("black", "back")
+        for number, word in enumerate(("one", "two", "three"), start=1)
+    ),
 )
 
 

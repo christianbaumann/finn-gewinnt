@@ -66,7 +66,7 @@ class Shot:
     before: Images
     after: Images
     empty: Images  # leere Scheibe dieser Aufnahme
-    changed: tuple[str, ...]  # ausgewertete, also alle nicht verrutschten Kameras
+    changed: tuple[str, ...]  # ausgewertete, also alle nicht ausgeschlossenen Kameras
 
 
 @dataclass(frozen=True)
@@ -178,12 +178,18 @@ class Scene:
     """Die Scheibe muss beim ersten Bild leer sein.
 
     Mit den Kalibrierbildern `references` werden verrutschte Kameras erkannt und nicht ausgewertet.
+    Schwarze Kameras (`black`) werden ebenfalls nicht ausgewertet, nach ihrer Rückkehr erst
+    wieder ab der nächsten leeren Scheibe.
     """
 
     def __init__(self, calibrations: Mapping[str, Calibration], references: Images | None = None):
         self._calibrations = dict(calibrations)
         self._references = dict(references or {})
         self.moved: frozenset[str] = frozenset()
+        # Kameras, deren aktuelles Bild nur schwarz ist
+        self.black: frozenset[str] = frozenset()
+        # Schwarze und zurückgekehrte, deren Vergleichs- und Leerbild noch schwarz sind
+        self._blank: frozenset[str] = frozenset()
         self._next_check = 0.0
         # Seit wann eine Kamera die Scheibe nicht wiedererkennt
         self._lost_since: dict[str, float] = {}
@@ -207,12 +213,12 @@ class Scene:
     def _changes(
         self, before: Images, after: Images, skip: frozenset[str] | None = None
     ) -> dict[str, np.ndarray]:
-        skip = self.moved if skip is None else skip
+        skip = self.moved | self._blank if skip is None else skip
         return {
             name: change_mask(before[name][area], after[name][area]).astype(bool)
             & self._discs[name]
             for name, area in self._areas.items()
-            if name not in skip
+            if name not in skip and name in before and name in after
         }
 
     def _check_cameras(self, images: Images, now: float) -> None:
@@ -224,6 +230,9 @@ class Scene:
         self._next_check = now + CHECK_S
         moved, self._obstructed = set(), False
         for name, reference in self._references.items():
+            if name in self.black:
+                self._lost_since.pop(name, None)
+                continue
             found = align(reference, images[name], self._calibrations[name])
             if found.matches:
                 self._lost_since.pop(name, None)
@@ -242,18 +251,41 @@ class Scene:
         """Leere Scheibe in der Helligkeit des aktuellen Bilds."""
         result = {}
         for name, area in self._areas.items():
+            if name not in empty:
+                continue
             result[name] = np.zeros_like(empty[name])
             result[name][area] = relit(empty[name][area], images[name][area], self._discs[name])
         return result
 
-    def _looks_like(self, empty: Images, images: Images) -> bool:
-        return not self._differs(self._relit(empty, images), images, MAX_EMPTY_CHANGE_PX)
+    def _looks_like(
+        self,
+        empty: Images,
+        images: Images,
+        limit: int = MAX_EMPTY_CHANGE_PX,
+        skip: frozenset[str] | None = None,
+    ) -> bool:
+        changes = self._changes(self._relit(empty, images), images, skip)
+        return bool(changes) and all(mask.sum() < limit for mask in changes.values())
+
+    def _nothing_added(self, images: Images) -> bool:
+        """Gleicht jede Kamera, die ein Bild liefert, der zuletzt gesehenen leeren Scheibe?
+
+        Strenger als `_looks_like`: ein Dart in nur einer Kamera kann darunter liegen.
+        Ohne ein früheres Bild gilt die Scheibe als leer.
+        """
+        if not self._empties:
+            return True
+        seen = {name: image for name, image in self._empties[-1].items() if image.max() > 0}
+        skip = self.moved | self.black
+        return not seen.keys() - skip or self._looks_like(seen, images, MIN_CHANGE_PX, skip)
 
     def update(self, frames: FrameSet) -> Event | None:
         images = {frame.camera: frame.image for frame in frames.frames}
         now = max(frame.timestamp for frame in frames.frames)
         previous, self._previous = self._previous, images
-        # Auch verrutschte Kameras zählen: sie können gerade angestoßen werden
+        self.black = frozenset(name for name, image in images.items() if image.max() == 0)
+        self._blank |= self.black
+        # Auch ausgeschlossene Kameras zählen: sie können gerade angestoßen werden
         if previous is None or any(
             mask.sum() >= MOTION_PX
             for mask in self._changes(previous, images, frozenset()).values()
@@ -269,7 +301,11 @@ class Scene:
         if self._obstructed:
             self.phase = Phase.HAND
             return None
-        if self.moved and len(self._areas) - len(self.moved) < MIN_CAMERAS:
+        skip = self.moved | self._blank
+        if skip and len(self._areas) - len(skip) < MIN_CAMERAS:
+            # Ohne Auswertung kommt kein Ziehen, das die zurückgekehrten Kameras aufnimmt
+            if not self._occupied and self._nothing_added(images):
+                self._readmit(images)
             self.phase = Phase.QUIET
             return None
         if self._reference is None:
@@ -309,6 +345,7 @@ class Scene:
             self._rebase(images)
         # Nur solange es der leeren Scheibe gleicht, sonst gälte ein Dart als leer
         elif not self._occupied and not self._differs(self._empties[-1], images, MIN_CHANGE_PX):
+            self._readmit(images)
             self._empties[-1] = images
 
     def _is_empty_again(self, images: Images) -> bool:
@@ -319,9 +356,31 @@ class Scene:
             for empty in self._empties
         )
 
+    def _readmit(self, images: Images) -> None:
+        """Zurückgekehrte Kameras bekommen neue Vergleichs- und Leerbilder."""
+        back = {name: images[name] for name in self._blank - self.black}
+        if self._reference is not None:
+            self._reference = {**self._reference, **back}
+        if self._empties:
+            *older, last = self._empties
+            older = [self._complete(empty, back, images) for empty in older]
+            self._empties = [*older, {**last, **back}]
+        self._blank = self.black
+
+    def _complete(self, empty: Images, back: Images, images: Images) -> Images:
+        """Ältere leere Scheibe: fehlende Bilder nur ergänzen, wenn jetzt nichts steckt.
+
+        Nach `next_turn` mit steckenden Darts fehlt die Kamera in diesem Vergleich.
+        """
+        missing = {n for n in back if n not in empty or empty[n].max() == 0}
+        if self._looks_like(empty, images, MIN_CHANGE_PX):
+            return {**empty, **{name: back[name] for name in missing}}
+        return {name: image for name, image in empty.items() if name not in missing}
+
     def _start_empty(self, images: Images) -> None:
         self._reference, self._empties = images, [images]
         self._occupied = self._rebase_pending = False
+        self._readmit(images)
 
     def _adopt(self, images: Images) -> None:
         """Anderes Licht oder eine ruhende Hand, die bisherige leere Scheibe bleibt bekannt."""
@@ -333,13 +392,14 @@ class Scene:
         self._reference = images
         self._empties = [self._empties[0], images]
         self._occupied = self._rebase_pending = False
+        self._readmit(images)
 
     def _is_removal(self, images: Images, changes: Mapping[str, np.ndarray]) -> bool:
         """Sieht das Veränderte wieder aus wie die leere Scheibe?"""
-        total = sum(mask.sum() for mask in changes.values())
         for empty in self._empties:
             off_empty = self._changes(self._relit(empty, images), images)
-            restored = sum((changes[name] & ~off_empty[name]).sum() for name in changes)
+            total = sum(changes[name].sum() for name in off_empty)
+            restored = sum((changes[name] & ~off).sum() for name, off in off_empty.items())
             if restored > REMOVAL_SHARE * total:
                 return True
         return False

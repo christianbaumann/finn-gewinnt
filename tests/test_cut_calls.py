@@ -84,6 +84,12 @@ def test_list_has_all_reachable_scores_and_then_the_words():
         "game-shot",
         "match",
         "du-brauchst",
+        "camera-1-black",
+        "camera-2-black",
+        "camera-3-black",
+        "camera-1-back",
+        "camera-2-back",
+        "camera-3-back",
     ]
     assert len(numbers) == 172
 
@@ -92,12 +98,18 @@ def test_prints_the_list_in_speaking_order(capsys):
     assert cut_calls.main(["--list"]) == 0
 
     lines = capsys.readouterr().out.splitlines()
-    assert [line.split(maxsplit=1)[1] for line in lines[-5:]] == [
+    assert [line.split(maxsplit=1)[1] for line in lines[-11:]] == [
         "180",
         "Game On",
         "Game Shot",
         "Game Shot and the Match",
         "You require",
+        "Camera one is black",
+        "Camera two is black",
+        "Camera three is black",
+        "Camera one is back",
+        "Camera two is back",
+        "Camera three is back",
     ]
     assert len(lines) == len(cut_calls.CALLS)
 

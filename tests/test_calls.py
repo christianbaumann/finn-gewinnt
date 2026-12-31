@@ -1,5 +1,7 @@
 """Welche Änderung am Spielstand wie angesagt wird."""
 
+from pathlib import Path
+
 from sequence import calibrations, throw
 from test_session import Source, hit, play
 
@@ -7,7 +9,8 @@ from finn_gewinnt.domain.board import BoardPoint
 from finn_gewinnt.domain.game import Game
 from finn_gewinnt.domain.turn import Dart
 from finn_gewinnt.game_storage import GameStorage
-from finn_gewinnt.web.calls import KEPT_CALLS, announce
+from finn_gewinnt.web import calls
+from finn_gewinnt.web.calls import KEPT_CALLS, announce, camera_call
 from finn_gewinnt.web.session import LiveSession
 
 T20, T7, D16 = hit(20, 102), hit(7, 102), hit(16, 165)
@@ -260,3 +263,10 @@ def test_single_out_announces_what_that_player_can_finish():
         "du-brauchst",
         "180",
     ]
+
+
+def test_every_camera_call_has_its_file():
+    folder = Path(calls.__file__).parent / "static" / "ansagen"
+    for name in calibrations():
+        for state in ("black", "back"):
+            assert (folder / camera_call(name, state).file).is_file()

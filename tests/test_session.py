@@ -2,7 +2,7 @@ import json
 
 import pytest
 from fastapi.testclient import TestClient
-from sequence import Clock, bumped, calibrations, throw
+from sequence import Clock, blacked, bumped, calibrations, throw
 
 from finn_gewinnt import accuracy, storage
 from finn_gewinnt.cameras.replay import ReplaySource
@@ -809,3 +809,64 @@ def test_single_out_needs_a_player_of_the_game(client):
     body = {"players": ["Anna"], "legs_to_win": 1, "single_out": ["Ben"]}
 
     assert client.post("/api/game", json=body).status_code == 422
+
+
+def files(session):
+    return [call["file"] for call in session.snapshot()["calls"]]
+
+
+DARK = blacked(throw(1, "before"), "cam1")
+
+
+def test_black_camera_is_reported_once_and_so_is_its_return(session, source, caplog):
+    play(session, source, throw(1, "before"), DARK, DARK)
+
+    state = session.snapshot()
+    assert (state["black"], state["moved"]) == (["cam1"], [])
+    assert files(session) == ["camera-1-black.mp3"]
+
+    play(session, source, throw(1, "before"), throw(1, "before"))
+
+    assert session.snapshot()["black"] == []
+    assert files(session) == ["camera-1-black.mp3", "camera-1-back.mp3"]
+    assert [(r.levelname, r.getMessage()) for r in caplog.records] == [
+        ("WARNING", "cam1 (id-cam1) liefert nur schwarze Bilder"),
+        ("WARNING", "cam1 (id-cam1) liefert wieder ein Bild"),
+    ]
+
+
+def test_game_start_announces_the_black_camera_again(session, source):
+    play(session, source, DARK)
+
+    session.start_game(Game(("Anna",), 1))
+    play(session, source, DARK)
+
+    assert files(session) == ["game-on.mp3", "camera-1-black.mp3"]
+
+    play(session, source, throw(1, "before"))
+    session.start_game(Game(("Anna",), 1))
+
+    assert files(session)[-2:] == ["camera-1-back.mp3", "game-on.mp3"]
+
+
+# Der Browser spielt nur, was noch in der Liste steht
+def test_starting_and_ending_a_game_keep_unplayed_camera_calls(session, source):
+    play(session, source, DARK, throw(1, "before"))
+    session.start_game(Game(("Anna",), 1))
+    expected = ["camera-1-black.mp3", "camera-1-back.mp3", "game-on.mp3"]
+
+    assert files(session) == expected
+
+    play(session, source, DARK)
+    session.end_game()
+
+    assert files(session) == [*expected[:2], "camera-1-black.mp3"]
+
+
+def test_recalibration_does_not_announce_the_black_camera_again(session, source):
+    play(session, source, DARK)
+
+    session.recalibrate(calibrations(), {})
+    play(session, source, DARK)
+
+    assert files(session) == ["camera-1-black.mp3"]
