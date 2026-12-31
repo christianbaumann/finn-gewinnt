@@ -56,7 +56,7 @@ Danach erscheint wieder die Spielseite, das Spiel läuft weiter. Eine neue Aufna
 - "Revanche" startet mit denselben Spielern und Einstellungen, "Neues Spiel" führt zum Spielstart.
 - "Rückgängig" holt die vorige Aufnahme mit ihren Darts zurück, siehe [Falsche Aufnahme](#falsche-aufnahme-nachträglich-korrigieren).
 - Ansagen: "Game On", die Punkte nach dem 3. Dart (nach einer Korrektur erneut), "0" bei Überworfen, "Game Shot" beim Finish ("Game Shot and the Match" beim letzten), 2 s nach dem Wechsel "You require" mit dem Rest, wenn er mit 3 Darts zu beenden ist. Fehlende Dateien ([Ansagen](ansagen.md)) bleiben still.
-- 180: oben auf der Spielseite "KI-Stimme" (Vorgabe) oder "Echte Aufnahme", auch während des Spiels. "Echte Aufnahme" spielt zufällig einen Clip, ohne Clips die KI-Stimme. Die Wahl merkt sich der Browser, neue Clips gelten nach dem Neuladen. Ablage der Clips: [Ansagen](ansagen.md).
+- 180: oben auf der Spielseite "KI-Stimme" (Vorgabe) oder "Echte Aufnahme", auch während des Spiels. "Echte Aufnahme" spielt zufällig einen [Clip](ansagen.md#echte-aufnahmen-für-die-180). Die Wahl merkt sich der Browser.
 - Nach einem Neuladen sperrt der Browser womöglich den Ton, dann "Ton einschalten" drücken. Jedes offene Fenster spricht.
 - "Beenden" bricht das Spiel ohne Rückfrage ab, es läuft auch nach einem Neustart nicht weiter.
 
