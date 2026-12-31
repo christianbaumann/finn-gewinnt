@@ -5,6 +5,15 @@
 - `uv run finn-gewinnt start` kalibriert zuerst, wenn die Kalibrierung fehlt, unlesbar ist oder nicht alle 3 Kameras hat (die Ursache steht im Terminal), und zeigt sonst gleich die Spielseite.
 - Nach "Speichern" folgt die Spielseite unter derselben Adresse. Andere offene Tabs neu laden.
 - `--port`, `--data` (Kalibrierung) und `--turns` (Aufnahmen) wie bei `live`.
+- Fehlen die Kameras oder lassen sie sich nicht öffnen, zeigt die Seite "Keine Kameras" mit der Meldung: "Erneut suchen" oder "Simulation starten".
+
+## Simulation
+
+- Drei Wege: `uv run finn-gewinnt start --simulate`, "Simulation starten" auf "Keine Kameras" oder der Schalter "Simulation" auf Spielseite und Erstkalibrierung. Zurück: "Kamerabetrieb".
+- Ein Klick auf die gezeichnete Scheibe zählt als erkannter Dart, "Nächste Aufnahme" entspricht dem Ziehen der Darts. Korrigieren, 501, Rückgängig, Ansagen und Ergebnis wie mit Kameras, "Aufnahme bestätigen" gibt es nicht.
+- Spieler und Spiele liegen getrennt unter `data/simulation/`, Spieler dort neu anlegen.
+- Beim Wechsel gehen nur die Darts der offenen Aufnahme verloren, das laufende Spiel des Kamerabetriebs geht danach weiter. Die Kameras sind in der Simulation frei.
+- Die Schalter gibt es nur unter `start`, nicht unter `live`.
 
 ## Kalibrieren
 
@@ -53,7 +62,7 @@ Danach erscheint wieder die Spielseite, das Spiel läuft weiter. Eine neue Aufna
 ### Ablage und Fortsetzen
 
 - Spieler: `data/players.json`. Spiele: je eine Datei `data/games/<Zeit>.json` mit Einstellungen, allen Aufnahmen und dem Stand `läuft`, `fertig` oder `abgebrochen`.
-- Geschrieben wird nach jeder gewerteten Aufnahme und nach "Rückgängig". `data/` liegt in dem Ordner, aus dem `live` gestartet wird, `--data` und `--turns` ändern das nicht.
+- Geschrieben wird nach jeder gewerteten Aufnahme und nach "Rückgängig". `data/` liegt in dem Ordner, aus dem `start` oder `live` gestartet wird, `--data` und `--turns` ändern das nicht.
 - Beim Start setzt `live` das jüngste Spiel fort, wenn es noch läuft. Nur die Darts der offenen Aufnahme gehen verloren. Unlesbare Dateien meldet das Terminal und überspringt sie.
 - Lässt sich nicht speichern, steht das oben auf der Seite, das Spiel läuft weiter. Scheitert es bei "Beenden", setzt ein Neustart das Spiel fort: dann nochmals "Beenden".
 
@@ -97,6 +106,7 @@ Nur bestätigte Aufnahmen landen in `data/turns/<Zeit>-<Aufnahme>/` (anderer Ort
 
 ```sh
 uv run finn-gewinnt start                      # kalibrieren, falls nötig, dann spielen
+uv run finn-gewinnt start --simulate           # spielen ohne Kameras
 uv run finn-gewinnt cameras                    # Kameras mit unique ID auflisten
 uv run finn-gewinnt web                        # Kalibrierung im Browser
 uv run finn-gewinnt live                       # Aufnahme live im Browser

@@ -25,6 +25,8 @@ uv run finn-gewinnt start
 
 Die Seite läuft auf http://127.0.0.1:8000, Ende mit Strg+C. Ohne Kalibrierung führt sie erst durch das Kalibrieren und zeigt danach die Spielseite.
 
+Ohne Scheibe und Kameras: `uv run finn-gewinnt start --simulate`, ein Klick auf die gezeichnete Scheibe zählt als Dart.
+
 | | macOS | Windows |
 |---|---|---|
 | uv einrichten | `brew install uv` | `winget install astral-sh.uv`, danach das Terminal neu öffnen |

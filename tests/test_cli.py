@@ -16,6 +16,7 @@ from finn_gewinnt.cameras.replay import ReplaySource
 from finn_gewinnt.cameras.source import Frame, FrameSet, RecordingError
 from finn_gewinnt.web import server
 from finn_gewinnt.web.cameras import ReplayCatalog
+from finn_gewinnt.web.mode_app import Switch
 
 
 class FakeCameras:
@@ -149,10 +150,15 @@ def calibration_meta(names=("cam1", "cam2", "cam3")) -> str:
     return json.dumps({"cameras": {name: entry for name in names}})
 
 
+def three_cameras():
+    return [live.CameraInfo(n, "Kamera", f"replay-cam{n + 1}", True) for n in range(3)]
+
+
 @pytest.fixture
 def started(monkeypatch):
-    """Protokoll der Schritte von `start`: Kalibrieren speichert, `live` wird nur vermerkt."""
+    """Protokoll der Schritte von `start`: Kalibrieren speichert, das Spiel wird nur vermerkt."""
     steps = []
+    monkeypatch.setattr(live, "list_cameras", lambda: three_cameras())
 
     def calibrate(port, folder):
         steps.append("calibration")
@@ -161,7 +167,7 @@ def started(monkeypatch):
         monkeypatch.setattr(storage, "load_references", lambda folder: {})
 
     monkeypatch.setattr(server, "calibrate_first", calibrate)
-    monkeypatch.setattr(cli, "_live", lambda args: steps.append("live") or 0)
+    monkeypatch.setattr(cli, "_play", lambda args, switching: steps.append("live"))
     return steps
 
 
@@ -203,6 +209,34 @@ def test_start_with_calibration_goes_to_live(started, tmp_path, images, calibrat
     assert started == ["live"]
 
 
+def test_start_simulate_needs_neither_cameras_nor_calibration(monkeypatch, tmp_path):
+    served = []
+    monkeypatch.setattr(live, "list_cameras", lambda: pytest.fail("Kameras gesucht"))
+    monkeypatch.setattr(server, "serve_simulation", lambda *args: served.append(args))
+    monkeypatch.setattr(cli, "DATA_DIR", tmp_path)
+
+    assert cli.main(["start", "--simulate", "--data", str(tmp_path / "none")]) == 0
+
+    assert [store.folder for _, _, store in served] == [tmp_path / "simulation"]
+
+
+def test_start_offers_the_simulation_without_cameras(monkeypatch, tmp_path, capsys):
+    reported, served = [], []
+    monkeypatch.setattr(live, "list_cameras", lambda: [])
+    monkeypatch.setattr(
+        server,
+        "report_no_cameras",
+        lambda port, problem, search: reported.append(problem) or Switch.SIMULATION,
+    )
+    monkeypatch.setattr(server, "serve_simulation", lambda *args: served.append(args))
+
+    assert cli.main(["start", "--data", str(tmp_path)]) == 0
+
+    assert reported[0].startswith("0 USB-Kameras")
+    assert reported[0] in capsys.readouterr().out
+    assert len(served) == 1
+
+
 def test_calibration_replaces_a_broken_meta_file(tmp_path, images, calibrations):
     (tmp_path / "meta.json").write_text("{kaputt", encoding="utf-8")
 
@@ -227,6 +261,7 @@ def test_first_calibration_server_ends_with_saving(saves, monkeypatch, tmp_path)
                 assert client.post("/api/capture", json={"ids": ids}).is_success
                 for name, points in clicks.items():
                     client.post(f"/api/calibrate/{name}", json={"points": points})
+                assert client.get("/api/mode").json()["switches"] == ["simulation"]
                 assert client.post("/api/save", json={}).json()["continues"] is True
                 assert self.should_exit
 
@@ -334,6 +369,101 @@ def test_start_switches_to_the_game_page_under_the_same_address(
     finally:
         for running in servers:
             running.should_exit = True
+
+
+def test_start_switches_between_cameras_and_simulation(monkeypatch, tmp_path, images, calibrations):
+    """Echte Server nacheinander: keine Kameras, Spielseite, Simulation, zurück."""
+    plugged, opened = [], []
+
+    class Cameras(FakeCameras):
+        def __init__(self, indices):
+            super().__init__(indices)
+            opened.append(True)
+
+        def read(self):
+            time.sleep(0.01)
+            return FrameSet(
+                tuple(Frame(f"cam{n}", images[f"cam{n}"], time.monotonic()) for n in (1, 2, 3))
+            )
+
+        def __exit__(self, *exc):
+            opened.pop()
+
+    monkeypatch.setattr(live, "list_cameras", lambda: list(plugged))
+    monkeypatch.setattr(live, "LiveCameras", Cameras)
+    monkeypatch.setattr(cli, "DATA_DIR", tmp_path)
+    data = tmp_path / "calibration"
+    ids = {f"cam{n}": f"replay-cam{n}" for n in (1, 2, 3)}
+    storage.save_calibration(data, images, ids, calibrations)
+    servers = []
+    original = server._server
+
+    def remember(app, port):
+        servers.append(original(app, port))
+        return servers[-1]
+
+    monkeypatch.setattr(server, "_server", remember)
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    args = ["start", "--port", str(port), "--data", str(data), "--turns", str(tmp_path / "turns")]
+    client = httpx.Client(base_url=f"http://127.0.0.1:{port}", trust_env=False, timeout=60)
+
+    def mode():
+        try:
+            return client.get("/api/mode").json()["mode"]
+        except httpx.TransportError:
+            return None
+
+    def switch(target, expected):
+        assert client.post("/api/mode", json={"mode": target}).is_success
+        wait_until(lambda: mode() == expected)
+
+    def play(name):
+        client.post("/api/players", json={"name": name}).raise_for_status()
+        client.post("/api/game", json={"players": [name], "legs_to_win": 1}).raise_for_status()
+
+    def players():
+        game = client.get("/api/state").json()["game"]
+        return [player["name"] for player in game["players"]] if game else []
+
+    thread = threading.Thread(target=cli.main, args=(args,), daemon=True)
+    thread.start()
+    try:
+        wait_until(lambda: mode() == "no_cameras")
+        assert 'data-switch="camera"' in client.get("/").text
+        for path in ("/mode.js", "/api/problem"):
+            assert client.get(path).is_success
+        answer = client.post("/api/mode", json={"mode": "camera"})
+        assert answer.status_code == 409
+        assert answer.json()["detail"].startswith("0 USB-Kameras")
+
+        plugged.extend(three_cameras())
+        switch("camera", "live")
+        play("Anna")
+
+        switch("simulation", "simulation")
+        assert not opened
+        assert players() == []
+        play("Test")
+
+        switch("camera", "live")
+        assert opened == [True]
+        assert players() == ["Anna"]
+        assert client.get("/api/players").json() == ["Anna"]
+        assert len(list((tmp_path / "games").iterdir())) == 1
+        assert (tmp_path / "simulation" / "players.json").exists()
+
+        switch("simulation", "simulation")
+        assert players() == ["Test"]
+        (data / "meta.json").unlink()
+        switch("camera", "calibration")
+        switch("simulation", "simulation")
+    finally:
+        client.close()
+        servers[-1].should_exit = True
+        thread.join(60)
+    assert not thread.is_alive()
 
 
 def test_live_opens_cameras_of_the_calibration(monkeypatch, tmp_path):

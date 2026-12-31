@@ -62,7 +62,7 @@ def test_live_assigns_replugged_cameras(seen, data, tmp_path, monkeypatch):
 
     assert cli.main(["live", "--data", str(data), "--turns", str(tmp_path)]) == 0
 
-    ((_, source, *_, store, camera_ids),) = served
+    ((_, source, *_, store, camera_ids, _),) = served
     assert store.folder == cli.DATA_DIR
     assert camera_ids == {name: unique_id for unique_id, name in seen.items()}
     assert {n: i for n, (i, _) in storage.load_calibrations(data).items()} == camera_ids
@@ -79,7 +79,7 @@ def test_unclear_cameras_are_chosen_by_hand(data, tmp_path, monkeypatch):
 
     assert cli.main(["live", "--data", str(data), "--turns", str(tmp_path)]) == 0
 
-    assert served[0][-1] == {"cam1": "b", "cam2": "a", "cam3": "c"}
+    assert served[0][7] == {"cam1": "b", "cam2": "a", "cam3": "c"}
 
 
 def test_assign_page_accepts_only_a_complete_choice():
@@ -126,6 +126,7 @@ def test_recalibrating_one_camera_keeps_the_others(data, tmp_path):
     # Unter `live` folgt nach dem Speichern kein neuer Server
     assert client.post("/kalibrierung/api/save", json={}).json()["continues"] is False
     assert client.get("/api/mode").json() == {"mode": "live", "switches": []}
+    assert client.post("/api/mode", json={"mode": "simulation"}).status_code == 405
 
     after = storage.load_calibrations(data)
     assert [after[n][0] for n in NAMES] == ["a", "b", "c"]
