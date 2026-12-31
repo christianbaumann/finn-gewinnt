@@ -372,13 +372,22 @@ def _shaft_points(centers: np.ndarray) -> np.ndarray:
 def _shaft_slices(
     centers: np.ndarray, widths: np.ndarray, direction: np.ndarray, calibration: Calibration
 ) -> np.ndarray:
-    """Mitten der schmalen Scheibchen, ohne die hinteren, die der Linie davor widersprechen."""
+    """Mitten der schmalen Scheibchen auf Schaft und Barrel.
+
+    Die hinteren entfallen, wenn sie der Linie davor widersprechen. Ist davor zu wenig für diesen
+    Vergleich, beginnen an der ersten breiten Stelle die Flights, reicht es davor und dahinter
+    für eine Linie.
+    """
     toward_tip = direction if direction @ calibration.dart_direction(centers[0]) < 0 else -direction
     along = centers @ toward_tip
     narrow = widths <= MAX_SHAFT_WIDTH_PX
     front = narrow & (along.max() - along <= SHAFT_POSITION * np.ptp(along))
     rear = narrow & ~front
-    if front.sum() >= MIN_FRONT_SLICES and rear.any():
+    if front.sum() < MIN_FRONT_SLICES:
+        ahead = narrow & (along > along[~narrow].max(initial=-np.inf))
+        if min(ahead.sum(), (narrow & ~ahead).sum()) >= MIN_SHAFT_SLICES:
+            return centers[ahead]
+    elif rear.any():
         line = _principal_axis(_shaft_points(centers[front]))
         if np.median(np.abs(_across(centers[rear], *line))) > MAX_REAR_OFFSET_PX:
             return centers[front]

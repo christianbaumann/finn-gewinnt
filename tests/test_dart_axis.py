@@ -378,6 +378,40 @@ def test_narrow_flight_part_beside_the_shaft_does_not_turn_the_axis(name):
     assert (tail - tip) @ direction / np.linalg.norm(tail - tip) > np.cos(np.radians(1.5))
 
 
+@pytest.mark.parametrize("name", CAMERAS)
+def test_narrow_flight_part_behind_wide_flights_does_not_turn_a_short_shaft(name):
+    """Zu wenig Schaft für die Linie davor, die breiten Flights trennen ihn vom Rest."""
+    before, calibration, spot, direction = _spot(name)
+    beside = 9 * np.array([-direction[1], direction[0]])
+    after = _bar(before, spot, spot + 24 * direction, 8)
+    after = _bar(after, spot + 56 * direction, spot + 100 * direction, 38)
+    after = _bar(after, spot + 125 * direction + beside, spot + 160 * direction + beside, 20)
+
+    tail, tip = np.array(find_dart_axis(before, after, calibration))
+
+    assert (tail - tip) @ direction / np.linalg.norm(tail - tip) > np.cos(np.radians(2))
+
+
+def _split_by_wide(front: int, rear: int):
+    """`front` schmale Scheibchen ab der Spitze, eine breite Stelle, `rear` schmale dahinter."""
+    calibration = recorded_calibrations()["cam1"]
+    spot = np.array((640.0, 360.0))
+    back = calibration.dart_direction(spot)
+    centers = spot + 4.0 * np.arange(front + 1 + rear)[:, None] * back
+    widths = np.full(len(centers), 8.0)
+    widths[front] = 40
+    return len(_shaft_slices(centers, widths, back, calibration))
+
+
+@pytest.mark.parametrize(
+    "front, rear, count",
+    [(5, 5, 5), (4, 5, 9), (5, 4, 9), (8, 12, 20)],
+    ids=["nur vor der breiten Stelle", "vorn zu wenig", "hinten zu wenig", "genug Schaft"],
+)
+def test_wide_place_ends_only_a_short_shaft(front, rear, count):
+    assert _split_by_wide(front, rear) == count
+
+
 def _front_and_rear(front: int, rear: int, beside: float):
     """`front` Scheibchen ab der Spitze auf einer Geraden, `rear` weiter hinten daneben."""
     calibration = recorded_calibrations()["cam1"]
