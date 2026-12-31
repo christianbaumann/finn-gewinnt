@@ -27,6 +27,8 @@ JOIN_DISTANCE_PX = 12
 # Stücke eines zerfallenen Schafts: kleine Lücke, beide in Richtung des Ganzen
 MAX_FRAGMENT_GAP_PX = 25
 MIN_ALIGNMENT = 0.94  # Kosinus, etwa 20 Grad
+# So viele Stücke in Dartrichtung wiegen mehr als die Linie eines schrägen Flecks
+MIN_BARREL_PIECES = 2
 # Größte Lücke, wo der schwarze Schaft vor schwarzem Feld verschwindet
 MAX_GAP_PX = 150
 # Zuerst zählt, was bis hierher reicht: am Scheibenrand ragt bewegter Hintergrund hinein
@@ -235,6 +237,31 @@ def _hides_shaft(pixels: np.ndarray, calibration: Calibration) -> bool:
     return ahead * SLICE_PX < MIN_LENGTH_PX
 
 
+def _barrel_ahead(blob: np.ndarray, spines: list[np.ndarray], calibration: Calibration) -> bool:
+    """Liegt der Fleck schräg zur Dartrichtung und vor ihm neben seiner Linie mehrere Stücke darin?
+
+    Dann ist seine Linie nicht die Achse, etwa beim Flügelrand vor einem Barrel, das ein steckender
+    Dart zerteilt. Ein einzelnes Stück kann auch vom steckenden Dart stammen.
+    """
+
+    def aligned(pixels: np.ndarray) -> bool:
+        center, direction = _principal_axis(pixels)
+        return abs(direction @ calibration.dart_direction(center)) >= MIN_ALIGNMENT
+
+    if aligned(blob):
+        return False
+    center, direction = _principal_axis(blob)
+    ahead = [
+        pixels
+        for pixels in spines
+        if pixels is not blob
+        and aligned(pixels)
+        and not _belongs(pixels, blob, center, direction)
+        and len(_with_fragments(blob, [pixels], calibration)[0]) > len(blob)
+    ]
+    return len(ahead) >= MIN_BARREL_PIECES
+
+
 def _dart_pixels(
     blobs: list[np.ndarray], target: np.ndarray, calibration: Calibration, rest: bool
 ) -> tuple[np.ndarray, np.ndarray] | None:
@@ -274,7 +301,11 @@ def _dart_pixels(
         found = group(spine, bool(spines))
         # Aus zwei Stücken zusammengesetzt, zählte _with_fragments sie doppelt
         single = any(spine is pixels for pixels, _ in parts)
-        if found and (not spines or (single and _hides_shaft(spine, calibration))):
+        if found and (
+            not spines
+            or single
+            and (_hides_shaft(spine, calibration) or _barrel_ahead(spine, spines, calibration))
+        ):
             extended = _with_fragments(spine, [p for p, _ in parts], calibration)
             # Ohne Stücke davor bleibt, was zum länglichen Fleck gehört
             if not spines or len(extended[0]) > len(spine):

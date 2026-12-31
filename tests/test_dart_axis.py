@@ -1,9 +1,12 @@
+from pathlib import Path
+
 import cv2
 import numpy as np
 import pytest
 from sequence import calibrations as recorded_calibrations
 from sequence import throw
 
+from finn_gewinnt import storage
 from finn_gewinnt.domain import board
 from finn_gewinnt.domain.board import score_at
 from finn_gewinnt.vision import dart_axis
@@ -583,3 +586,39 @@ def test_refit_without_wide_areas_keeps_the_search_range():
     _, tip = find_dart_axis(before, after, calibration)
 
     assert np.linalg.norm(np.subtract(tip, center)) < 60
+
+
+def test_axis_follows_barrel_pieces_instead_of_the_larger_flight_edge():
+    """Ein steckender Dart verdeckt in cam2 den Schaft, die Spitze ist von Hand abgelesen."""
+    folder = Path(__file__).parent / "fixtures" / "real-beside-stuck-3"
+    calibration = storage.load_calibrations(folder)["cam2"][1]
+    images = (storage.load_images(folder, label)["cam2"] for label in ("before", "after", "empty"))
+    before, after, empty = images
+
+    axis = find_dart_axis(before, after, calibration, empty)
+
+    start, end, tip = calibration.unproject(np.array([*axis, (732.0, 423.0)]))
+    (dx, dy), (x, y) = end - start, tip - start
+    assert abs(dx * y - dy * x) / np.hypot(dx, dy) < 3
+
+
+@pytest.mark.parametrize("name", CAMERAS)
+@pytest.mark.parametrize(
+    "starts, turn, follows",
+    [((5, 70), 0, True), ((5, 70), 45, False), ((5,), 0, False)],
+    ids=["Barrel", "quer dazu", "nur ein Stück"],
+)
+def test_pieces_ahead_beside_the_line_of_a_slanted_blob_give_the_axis(starts, turn, follows, name):
+    """Der Rand der Flights liegt schräg, davor Stücke vom Barrel neben seiner Linie."""
+    before, calibration, spot, direction = _spot(name)
+    edge = spot + 170 * direction + 32 * np.array([-direction[1], direction[0]])
+    slant = 50 * _rotated(direction, -30)
+    after = _bar(before, edge - slant, edge + slant, 22)
+    piece = 40 * _rotated(direction, turn)
+    for start in starts:
+        middle = spot + (start + 20) * direction
+        after = _bar(after, middle - piece / 2, middle + piece / 2, 8)
+
+    _, tip = find_dart_axis(before, after, calibration)
+
+    assert (np.linalg.norm(tip - spot - 5 * direction) < 10) == follows
