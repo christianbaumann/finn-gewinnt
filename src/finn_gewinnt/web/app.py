@@ -53,6 +53,16 @@ def jpeg(image: np.ndarray) -> Response:
     return Response(encoded, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
 
 
+def revalidate(app: FastAPI) -> None:
+    """Der Browser fragt jede Datei nach, sonst läuft nach einem Update das alte Skript."""
+
+    @app.middleware("http")
+    async def no_cache(request: Request, call_next):
+        response = await call_next(request)
+        response.headers.setdefault("Cache-Control", "no-cache")
+        return response
+
+
 def start_page(name: str) -> FileResponse:
     """Alle Startseiten liegen unter /, eine zwischengespeicherte wäre die falsche."""
     return FileResponse(STATIC_DIR / name, headers={"Cache-Control": "no-store"})
@@ -71,6 +81,7 @@ def create_app(
     `continues`: nach dem Speichern folgt unter derselben Adresse der nächste Schritt.
     """
     app = FastAPI(title="finn-gewinnt")
+    revalidate(app)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=ALLOWED_HOSTS)
     images: dict[str, np.ndarray] = {}
     camera_ids: dict[str, str] = {}
