@@ -17,9 +17,8 @@ Bei einer 180 spielt wahlweise die KI-Stimme oder zufällig eine echte Aufnahme.
 | Befund | Folge |
 |---|---|
 | `web/calls.py` legt fest, was wann gesagt wird, `static/calls.js` spielt nur `ansagen/<Datei>` ab | nur die Wahl der Datei ist neu |
-| 180 kommt aus `ansagen/180.mp3` (1,4 s, `bm_george`, [docs/ansagen.md](../../../docs/ansagen.md)) | bleibt Standard und Rückfall |
+| 180 kommt aus `ansagen/180.mp3` (1,4 s, `bm_george`, [docs/ansagen.md](../../../docs/ansagen.md)) | bleibt Standard |
 | Es gibt noch keine Einstellung für den Ton | neue Auswahl |
-| Das Repo ist öffentlich | Ablage der Clips |
 
 ## Clips
 
@@ -32,26 +31,22 @@ Bei einer 180 spielt wahlweise die KI-Stimme oder zufällig eine echte Aufnahme.
 
 ```text
 web/calls.py               static/calls.js
-  "180.mp3" --/api/state-->  Auswahl "Echte Aufnahme" und Clips vorhanden?
+  "180.mp3" --/api/state-->  Auswahl "Echte Aufnahme"?
                                nein -> ansagen/180.mp3
-                               ja   -> ansagen-echt/180-<Zufall>.mp3
-                                          ^
-web/live_app.py                           |
-  Liste und Dateien aus data/ansagen-echt/
+                               ja   -> ansagen-echt/180-<2|3>.mp3 (Zufall)
 ```
 
 ## Betroffen
 
 | Datei | Änderung |
 |---|---|
-| `web/live_app.py` | `GET /api/recordings` (Namen `180-*.mp3`, ohne Ordner leer), `GET /ansagen-echt/{name}` (nur gelistete Namen) |
-| `web/server.py`, `cli.py` | Ordner `DATA_DIR / "ansagen-echt"` durchreichen |
+| `web/static/ansagen-echt/` | `180-2.mp3`, `180-3.mp3` in Git |
 | `static/live.html` | Auswahl in der Kopfzeile |
-| `static/calls.js` | Liste beim Laden holen, bei `180.mp3` Datei wählen, Auswahl merken |
-| `docs/ansagen.md`, `docs/bedienung.md`, `README.md` | Ablage, Auswahl, Kopieren auf den Windows-Rechner |
-| `tests/test_web.py`, `tests/test_browser.py` | Routen (auch fehlender Ordner, fremder Name); Auswahl bleibt nach Neuladen, Zufall, Rückfall |
+| `static/calls.js` | feste Liste der Clips, bei `180.mp3` Datei wählen, Auswahl merken |
+| `docs/ansagen.md`, `docs/bedienung.md`, `README.md`, `CLAUDE.md` | Herkunft und Zuschnitt, Auswahl |
+| `tests/test_web.py`, `tests/test_browser.py` | Clips werden ausgeliefert, Auswahl bleibt nach Neuladen, Zufall |
 
-`web/calls.py` bleibt unverändert.
+`web/calls.py` und der Server bleiben unverändert.
 
 ## Key Decisions
 
@@ -61,11 +56,11 @@ web/live_app.py                           |
 - **Reason:** alle sind "180", der lange Ruf ist der Spaß
 - **Trade-offs:** Nach beiden warten folgende Ansagen ("You require") bis zu 6 s; "Beenden" und "Rückgängig" brechen den laufenden Ton nicht ab
 
-### Ablage außerhalb von Git
+### Clips im Repo
 
-- **Decision:** `data/ansagen-echt/`, auch in der Simulation (deren Spiele liegen unter `data/simulation/`)
-- **Reason:** fremdes Material mit Stimmen echter Personen; im öffentlichen Repo bliebe es in der Historie und könnte eine Löschforderung auslösen
-- **Trade-offs:** nach einem Klon fehlen die Clips, auf den Windows-Rechner von Hand kopieren, neue Routen nötig. Verworfen: `web/static/ansagen/` in Git
+- **Decision:** `web/static/ansagen-echt/` in Git, Teil der Anwendung (Wunsch des Nutzers, ersetzt `data/ansagen-echt/`)
+- **Reason:** nach dem Klonen und auf dem Windows-Rechner ohne Handarbeit vorhanden, keine neuen Routen
+- **Trade-offs:** fremdes Material mit Stimmen echter Personen im öffentlichen Repo, bleibt in der Historie und könnte eine Löschforderung auslösen
 
 ### Einstellung im Browser
 
@@ -79,11 +74,11 @@ web/live_app.py                           |
 - **Reason:** auch während des Spiels änderbar
 - **Trade-offs:** mehr in der Kopfzeile. Verworfen: in "501 spielen", das im Spiel ausgeblendet ist
 
-### Zufall und Rückfall
+### Zufall
 
-- **Decision:** gleichverteilter Zufall im Browser; ohne Clips spielt die KI-Stimme
-- **Reason:** einfachste Lösung, kein Gerät bleibt bei der 180 stumm
-- **Trade-offs:** derselbe Clip kann zweimal folgen. Ohne Clips ist die Auswahl "Echte Aufnahme" wirkungslos, ohne Hinweis. Neue Clips gelten nach dem Neuladen der Seite
+- **Decision:** gleichverteilter Zufall im Browser über eine feste Liste in `calls.js`
+- **Reason:** einfachste Lösung
+- **Trade-offs:** derselbe Clip kann zweimal folgen; ein neuer Clip braucht eine Zeile in `calls.js`
 
 ## Umsetzung
 
