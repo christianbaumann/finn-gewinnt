@@ -87,7 +87,7 @@ uv run ruff check
 uv run ruff format --check
 ```
 
-GitHub Actions führt bei Push auf Feature-Branches und in PRs nach `main` alle Tests unter Windows aus. Bei Push auf Feature-Branches baut es außerdem den Windows-Installer `finn-gewinnt-setup.exe` und prüft ihn.
+GitHub Actions führt in PRs nach `main` alle Tests unter Windows aus. Bei Push auf Feature-Branches baut es außerdem den Windows-Installer `finn-gewinnt-setup.exe` und prüft ihn.
 
 Release: Version in `pyproject.toml` setzen, `uv lock`, nach dem Merge den Tag `v<Version>` pushen. GitHub Actions baut, prüft und veröffentlicht den Installer; weicht der Tag von der Version ab, bricht der Lauf ab.
 
