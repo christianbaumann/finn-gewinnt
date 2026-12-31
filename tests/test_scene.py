@@ -319,6 +319,37 @@ def test_all_cameras_black_and_back(player):
     assert player.cameras == [ALL]
 
 
+@pytest.mark.parametrize("next_turn_first", [False, True], ids=["davor", "danach"])
+def test_pull_is_recognized_after_next_turn_with_returned_camera(player, next_turn_first):
+    empty = throw(1, "before")
+    player.show(blacked(empty, "cam3"))
+    for number in (1, 2):
+        player.show(blacked(throw(number, "after"), "cam3"))
+
+    if next_turn_first:
+        player.scene.next_turn()
+    player.show(throw(2, "after"))
+    if not next_turn_first:
+        player.scene.next_turn()
+    player.show(empty).show(throw(1, "after")).show(empty)
+
+    assert player.fields == ["D20", "D6", "D20"]
+    assert player.cameras == [("cam1", "cam2")] * 2 + [ALL]
+    assert player.pulled == 1
+
+
+def test_dart_thrown_while_all_cameras_are_black_is_not_the_empty_board(player):
+    empty = throw(1, "before")
+    player.show(blacked(empty, *ALL))
+
+    player.show(throw(1, "after")).show(empty)
+    assert player.events == []
+    player.show(throw(1, "after")).show(empty)
+
+    assert player.cameras == [ALL]
+    assert player.pulled == 1
+
+
 @pytest.mark.parametrize(
     ("first", "number", "expected"), [(1, 2, "D6"), (7, 8, "T20"), (7, 9, "T20"), (10, 11, "T11")]
 )
