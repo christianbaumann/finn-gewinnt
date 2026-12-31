@@ -46,7 +46,7 @@ Danach erscheint wieder die Spielseite, das Spiel läuft weiter. Eine neue Aufna
 - "501 spielen" aufklappen, gespeicherte Spieler mit "Auswählen" aufstellen (1 bis 4) oder neue Namen eingeben ("Hinzufügen" oder Enter), mit den Pfeilen in die Startreihenfolge bringen.
 - "Abwählen" nimmt aus der Aufstellung, "Entfernen" löscht den gespeicherten Namen. Gespeicherte Spiele bleiben dabei unverändert.
 - Gewinn-Legs wählen, "Spiel starten". "bis alle fertig sind" gibt es mit 1 Leg ab 3 Spielern: Fertige werden übersprungen, bis nur noch einer übrig ist.
-- Regeln: Double Out. Unter 0, Rest 1 oder Rest 0 ohne Double ist überworfen und zählt 0. Jedes neue Leg beginnt der nächste Spieler.
+- Regeln: Je Spieler wählbar neben dem Namen, ob "Double Out" gilt (Standard). Mit Double Out ist unter 0, Rest 1 oder Rest 0 ohne Double überworfen und zählt 0. Ohne (Single Out) macht jedes Feld aus, überworfen ist nur unter 0, und die Doppelquote entfällt. Jedes neue Leg beginnt der nächste Spieler.
 - Gewertet wird erst beim Ziehen der Darts, dann ist der Nächste dran. Bis dahin ändert eine Korrektur auch Überworfen und Finish.
 - Ohne erkannten Dart bleibt der Spieler beim Ziehen dran. "Nächste Aufnahme" wertet dann 0, nach dem Ziehen also nicht noch einmal drücken.
 - Ergänzte Darts zählen wie erkannte.
@@ -56,6 +56,7 @@ Danach erscheint wieder die Spielseite, das Spiel läuft weiter. Eine neue Aufna
 - "Revanche" startet mit denselben Spielern und Einstellungen, "Neues Spiel" führt zum Spielstart.
 - "Rückgängig" holt die vorige Aufnahme mit ihren Darts zurück, siehe [Falsche Aufnahme](#falsche-aufnahme-nachträglich-korrigieren).
 - Ansagen: "Game On", die Punkte nach dem 3. Dart (nach einer Korrektur erneut), "0" bei Überworfen, "Game Shot" beim Finish ("Game Shot and the Match" beim letzten), 2 s nach dem Wechsel "You require" mit dem Rest, wenn er mit 3 Darts zu beenden ist. Fehlende Dateien ([Ansagen](ansagen.md)) bleiben still.
+- 180: oben auf der Spielseite "KI-Stimme" (Vorgabe) oder "Echte Aufnahme", auch während des Spiels. "Echte Aufnahme" spielt zufällig einen [Clip](ansagen.md#echte-aufnahmen-für-die-180). Die Wahl merkt sich der Browser.
 - Nach einem Neuladen sperrt der Browser womöglich den Ton, dann "Ton einschalten" drücken. Jedes offene Fenster spricht.
 - "Beenden" bricht das Spiel ohne Rückfrage ab, es läuft auch nach einem Neustart nicht weiter.
 
@@ -68,7 +69,7 @@ Danach erscheint wieder die Spielseite, das Spiel läuft weiter. Eine neue Aufna
 
 ### Falsche Aufnahme nachträglich korrigieren
 
-1. Darts ziehen. Sind in der laufenden Aufnahme schon neue Darts erfasst, ist "Rückgängig" gesperrt: die Darts mit "Treffer löschen" entfernen, oder, vor dem Spielende, sie werten und zweimal "Rückgängig" drücken (dann neu eingeben).
+1. Darts ziehen. Sind in der laufenden Aufnahme schon neue Darts erfasst, ist "Rückgängig" gesperrt: die Darts mit dem Mülleimer in ihrer Zeile entfernen, oder, vor dem Spielende, sie werten und zweimal "Rückgängig" drücken (dann neu eingeben).
 2. "Rückgängig": der vorige Spieler ist wieder dran, seine Darts stehen in der Liste. Erneut drücken geht weiter zurück, auch über Leg-Grenzen, nach dem Spielende und bis zum Spielbeginn.
 3. Darts ändern, löschen oder ergänzen, wie unter "Korrigieren". Danach ist "Rückgängig" bis zur Wertung gesperrt, solange Darts in der Liste stehen.
 4. "Nächste Aufnahme" drücken. Mit neu geworfenen Darts reicht auch das Ziehen.
@@ -82,7 +83,7 @@ Danach erscheint wieder die Spielseite, das Spiel läuft weiter. Eine neue Aufna
 - Falscher Treffer: in der Liste oder seinen Punkt auf der Scheibe anklicken, dann die richtige Stelle auf der Scheibe. Außerhalb des Double-Rings zählt 0.
 - Fehlender Treffer: ohne Auswahl auf die Scheibe klicken.
 - "Abpraller (0)" ergänzt einen Dart mit 0 oder setzt den ausgewählten auf 0.
-- "Treffer löschen" entfernt den ausgewählten.
+- Der Mülleimer in einer Zeile löscht diesen Treffer, ohne Rückfrage.
 
 ### Neustart und verrutschte Kamera
 

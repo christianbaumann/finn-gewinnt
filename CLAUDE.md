@@ -20,7 +20,7 @@ uv run pytest -k <Teil des Testnamens>
 - `web/static/`: nur `live.js` fragt `/api/state` ab und meldet jeden Stand als Ereignis `state`, weitere Skripte (`game.js`, `result.js`, `calls.js`) hören darauf, `players.js` pflegt die gespeicherten Spieler
 - `storage.py` speichert Kalibrierung und Aufnahmen so, dass `ReplaySource` sie liest; `accuracy.py` wertet sie erneut aus
 - `game_storage.py`: Spieler und Spiele als JSON unter `data/`; jede Zuweisung an `LiveSession._game` speichert das Spiel
-- Ansagen: `web/calls.py` leitet sie aus altem und neuem `Standing` ab (`LiveSession._announcing` um jede Änderung am Spiel), `static/calls.js` spielt sie nur ab
+- Ansagen: `web/calls.py` leitet sie aus altem und neuem `Standing` ab (`LiveSession._announcing` um jede Änderung am Spiel), `static/calls.js` spielt sie ab (bei der 180 wahlweise eine echte Aufnahme)
 - `desktop.py`: Einstieg der installierten App (`python -m finn_gewinnt.desktop`), ruft `cli start` in `%LOCALAPPDATA%\finn-gewinnt` auf, setzt `FINN_GEWINNT_INSTALLED=1`, öffnet den Browser, Log in `log\`
 - `web/version_app.py`: `/api/version` fragt GitHub nur mit `FINN_GEWINNT_INSTALLED`, je Programmlauf einmal; `static/version.js` zeigt Version und Link
 - `web/app.py` (Kalibrierung) läuft allein (`web`) und in `live` zur Neukalibrierung einer oder aller Kameras; `web/server.py` verdrahtet
@@ -37,6 +37,8 @@ uv run pytest -k <Teil des Testnamens>
 - Design und Tasks: `.agents/changes/`
 - Ansage-Namen kommen aus `CALLS` in `tools/cut_calls.py`, `web/calls.py` verwendet dieselben; die MP3 in `web/static/ansagen/` liegen in Git, Stimme `bm_george` ([docs/ansagen.md](docs/ansagen.md))
 - `tools/speak_calls.py` hat eigene Abhängigkeiten im Skriptkopf: `uv run tools/speak_calls.py` (ohne `python`)
+- Jede App unter derselben Adresse ruft `web.app.revalidate` auf, sonst läuft im Browser nach einem Update das alte Skript
+- Echte Aufnahmen der 180 liegen in `web/static/ansagen-echt/` in Git, die Liste steht in `static/calls.js`
 - Tests laufen ohne Kameras: `ReplaySource` mit `tests/fixtures/`, Fake-Capture für `LiveCameras`
 - Fehler für den Nutzer: Unterklassen von `CameraError`, die CLI gibt sie ohne Stacktrace aus
 - OpenCV meldet fehlende macOS-Freigabe nicht gesondert, daher steht der Hinweis in den Meldungen

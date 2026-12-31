@@ -93,6 +93,7 @@ class GameStorage:
             "players": game.players,
             "legs_to_win": game.legs_to_win,
             "play_on": game.play_on,
+            "single_out": sorted(game.single_out),
             "turns": [[_dart_entry(dart) for dart in darts] for darts in game.turns],
             "confirmed": {str(turn): str(folder) for turn, folder in (confirmed or {}).items()},
         }
@@ -109,6 +110,8 @@ class GameStorage:
                     int(content["legs_to_win"]),
                     bool(content["play_on"]),
                     tuple(tuple(map(_dart, darts)) for darts in content["turns"]),
+                    # Ältere Dateien kennen nur Double Out
+                    frozenset(content.get("single_out", ())),
                 )
                 # Ältere Dateien kennen keine bestätigten Aufnahmen
                 confirmed = {
