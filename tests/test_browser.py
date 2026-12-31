@@ -637,3 +637,54 @@ def test_choosing_cameras_by_hand_ends_the_selection_server(page):
     thread.join(10)
 
     assert chosen == [{"cam1": "cam2", "cam2": "cam1", "cam3": "cam3"}]
+
+
+def click_board(page, number, radius, turned=0):
+    """Klick auf die Stelle der Scheibe in mm, wartet auf den gezählten Dart."""
+    point = polar(radius, SECTORS.index(number) * SECTOR_DEGREES + turned)
+    page.locator("#board").scroll_into_view_if_needed()
+    darts = page.locator("#board .marker")
+    count = darts.count()
+    at = page.locator("#board").evaluate(
+        "(svg, [x, y]) => { const p = new DOMPoint(x, y).matrixTransform(svg.getScreenCTM());"
+        " return [p.x, p.y]; }",
+        [point.x, -point.y],
+    )
+    page.mouse.click(*at)
+    sync_api.expect(darts).to_have_count(count + 1)
+
+
+def test_simulation_plays_a_leg_by_clicking_the_board(page, tmp_path):
+    session = LiveSession(None, {}, tmp_path / "turns", {}, store=GameStorage(tmp_path))
+    t20, t19, d12 = (20, 102), (19, 102), (12, 165)
+    with serve(create_live_app(session)) as server_url:
+        session.start()
+        expect = sync_api.expect
+        page.goto(server_url)
+        expect(page.locator("#simulation")).to_be_visible()
+        for hidden in ("#status", "#confirm"):
+            expect(page.locator(hidden)).to_be_hidden()
+        expect(page.locator("#cameras img")).to_have_count(0)
+
+        page.get_by_text("501 spielen").click()
+        page.fill("#name", "Anna")
+        page.press("#name", "Enter")
+        expect(page.locator("#names li")).to_have_count(1)
+        # Das scrollt die Seite, die Scheibe ist danach ganz zu sehen
+        page.click("#start")
+        rest = page.locator("#players .rest")
+        expect(rest).to_have_text("501")
+
+        for remaining in ("321", "141"):
+            # Nebeneinander, ein Klick auf einen Treffer würde ihn nur wählen
+            for turned in (-7, 0, 7):
+                click_board(page, *t20, turned)
+            page.click("#next")
+            expect(page.locator("#darts tr").first).not_to_contain_text("T20")
+            expect(rest).to_have_text(remaining)
+
+        for field in (t20, t19, d12):
+            click_board(page, *field)
+        page.click("#next")
+        expect(page.locator("#result")).to_be_visible()
+        session.stop()

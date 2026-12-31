@@ -17,6 +17,7 @@ from finn_gewinnt.web.session import (
     LiveSession,
     NoGameError,
     RecalledTurnError,
+    SimulatedError,
     TurnEndedError,
     UndoBlockedError,
 )
@@ -27,6 +28,7 @@ ERROR_STATUS = {
     NoGameError: 409,
     UndoBlockedError: 409,
     RecalledTurnError: 409,
+    SimulatedError: 409,
     UnknownDartError: 404,
     RecordingError: 500,
 }

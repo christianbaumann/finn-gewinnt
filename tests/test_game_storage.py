@@ -155,7 +155,8 @@ def test_unreadable_players_are_not_overwritten(store):
 
 def session_for(store, tmp_path):
     ids = {name: f"id-{name}" for name in calibrations()}
-    return LiveSession(None, calibrations(), tmp_path / "turns", ids, store=store)
+    source = object()  # nie gelesen; ohne Quelle wäre es die Simulation ohne Bestätigen
+    return LiveSession(source, calibrations(), tmp_path / "turns", ids, store=store)
 
 
 def client_for(store, tmp_path):
