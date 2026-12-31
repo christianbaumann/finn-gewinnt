@@ -21,6 +21,11 @@ def throw(number: int, label: str) -> Images:
     return {f.camera: f.image for f in source.read().frames}
 
 
+def blacked(images: Images, *names: str) -> Images:
+    """Die genannten Kameras liefern nur schwarze Bilder."""
+    return {n: np.zeros_like(i) if n in names else i for n, i in images.items()}
+
+
 def calibrations() -> dict:
     saved = storage.load_calibrations(FIXTURES / "dart-01")
     return {name: calibration for name, (_, calibration) in saved.items()}

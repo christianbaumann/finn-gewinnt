@@ -108,7 +108,8 @@ def covered(images):
 
 
 def dark(images):
-    return {name: np.zeros_like(image) for name, image in images.items()}
+    """Fast schwarz: lauter Nullen gälten als Kameraausfall."""
+    return {name: np.full_like(image, 1) for name, image in images.items()}
 
 
 class Watched:
