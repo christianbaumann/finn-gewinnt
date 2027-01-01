@@ -522,3 +522,74 @@ Das Ende der Spur ist oft nicht der Einstich. Fünf andere Grenzwerte waren eben
 | langsamster Dart | 0,31 s | 0,31 s |
 
 Mit 0,3 s Ruhe braucht der langsamste Dart 0,61 s, die langsamste Einzelmessung heute 0,86 s.
+
+## 3D-Dart als zweite Messung (2027-01-01)
+
+`vision/dart_fit.py` passt einen 3D-Dart mit allgemeinen Maßen (`GENERIC_SHAPE`) an alle Kamerabilder an. Die Suche beginnt an den Achsen der Regeln und an einem groben Raster über die ganze Scheibe. **Die Erkennung nutzt ihn noch nicht**, Feld und Status sind unverändert (190/191, 69/70, 86/86).
+
+### Treffer
+
+"Einig" und "uneinig": 3D-Dart gegen die Regeln von heute, je Feld. "Nur 3D": Regeln ohne Treffer.
+
+| Würfe | n | Regeln richtig | 3D richtig | einig | davon falsch | uneinig (Regeln / 3D richtig) | Enthaltung | nur 3D (richtig) |
+|---|---|---|---|---|---|---|---|---|
+| echt | 347 | 345 | 343 | 338 | 0 | 4 (2 / 1) | 5 (1,4 %) | 0 |
+| echt, Nachher-Bild unter 1 px verschoben | 347 | 341 | 342 | 334 | 0 | 9 (4 / 5) | 3 | 1 (1) |
+| echt, alle Bilder einer Kamera gleich verschoben | 347 | 342 | 339 | 332 | 0 | 10 (6 / 3) | 4 | 1 (1) |
+| `varianten`, Startwert 1 | 480 | 456 | 452 | 437 | 4 (0,8 %) | 27 (18 / 9) | 9 (1,9 %) | 7 (6) |
+| `varianten`, Startwert 3 | 480 | 461 | 460 | 443 | 2 (0,4 %) | 24 (14 / 9) | 12 (2,5 %) | 1 (1) |
+
+- Die 2 echten Fehler der Regeln sind beide als uneinig gemeldet. Künstlich: 9 von 13 (Startwert 1) und 10 von 12 (Startwert 3).
+- `real-*` ohne `real-moved-only-1`: 6 von 7 richtig, keiner im damals falschen Feld. Bei `real-tip-2` liest er D16 statt D7, die Regeln richtig. `synth-*` alle einig und richtig.
+
+### Suche ab den Achsen gegen freie Suche
+
+Frei heißt: nur das Raster, ohne die Achsen der Regeln.
+
+| Würfe | Suche | 3D richtig | einig | davon falsch | uneinig |
+|---|---|---|---|---|---|
+| echt | mit Achsen | 343 | 338 | 0 | 4 |
+| echt | frei | 333 | 328 | 0 | 15 |
+| Startwert 1 | mit Achsen | 452 | 437 | 4 | 27 |
+| Startwert 1 | frei | 436 | 420 | 3 | 44 |
+| Startwert 3 | mit Achsen | 460 | 443 | 2 | 24 |
+| Startwert 3 | frei | 438 | 424 | 3 | 42 |
+
+Beide Suchen nennen dasselbe Feld bei 330 von 347 echten Würfen. Mit Achsen ist die zweite Messung nicht ganz unabhängig, falsche Übereinstimmungen werden dadurch nicht messbar häufiger, unnötige Widersprüche seltener.
+
+### Schwelle
+
+`MIN_SCORE = 0.35`, gewählt nur an Startwert 1: Bis dahin gehen höchstens 1 % der Übereinstimmungen verloren (437 von 441), bei 0,40 schon 12, ohne dass nennenswert weniger falsche übrig bleiben (3 statt 4). Die Schwelle fängt vor allem Änderungen ab, die kein Dart erklärt (gezeichnete Scheibe statt Dart: 0,31).
+
+### Zeit je Dart
+
+Mac (M4 Max, 16 Kerne, Last 3 bis 14), 347 echte Darts, ein Prozess:
+
+| | Median | langsamster Dart |
+|---|---|---|
+| Regeln | 0,16 s | 0,32 s |
+| 3D-Dart | 0,13 s | 0,15 s |
+| Summe mit 0,3 s Ruhe | 0,59 s | 0,74 s |
+
+- Der 3D-Dart rechnet die Änderung nur noch im Ausschnitt um die Unterschiede und das Raster mit `cv2.remap`: an 58 Darts abwechselnd gemessen 0,13 statt 0,16 s, langsamster 0,14 statt 0,16 s. Von 347 Feldern änderte sich dadurch keins.
+- "Nur bei knapp" senkt die Zeit des langsamsten Darts nicht: er ist selbst "knapp".
+- **Windows-Rechner: noch nicht gemessen** (`tools/measure_time.py`). Unter 1 s bleibt nur, wenn er höchstens etwa 1,6-mal so lange rechnet wie der Mac.
+
+### Abbruchgrenzen
+
+| Prüfung | Grenze | Gemessen |
+|---|---|---|
+| Langsamster Dart samt Ruhe, Windows-Rechner | unter 1 s, notfalls nur bei "knapp" | offen, Mac 0,74 s |
+| 347 echte Würfe: einig, aber falsch | höchstens 1 | 0 |
+| 347 echte Würfe: uneinig | höchstens 35 | 4 |
+| 7 `real-*`: nicht dasselbe falsche Feld wie damals | mindestens 6 | 7 |
+| Künstliche Würfe mit anderen Darts: einig, aber falsch | höchstens 1 % | 0,8 % und 0,4 % |
+| Echte Würfe unter 1 px verschoben: einig, aber falsch | höchstens 1 % | 0 % |
+
+Empfehlung: bei jedem Dart rechnen, vorbehaltlich der Messung am Windows-Rechner.
+
+### Grenzen der Aussage
+
+- Die meisten Felder der echten Würfe hat der Nutzer nur bestätigt, nicht korrigiert. Das begünstigt die Regeln.
+- `GENERIC_SHAPE` liegt nah am meist geworfenen Dart. Die künstlichen "anderen Darts" ändern nur Flightgröße, Schaftlänge, Barreldicke und Farben, Spitze und Barrellänge (50 mm) passen zum Modell. Deutlich andere Darts sind ungeprüft.
+- Startwert 3 war vorher unbenutzt. Sätze: `generate varianten` mit 120 `schwierig` und 40 `wie-echt` unter `data/synth/dartfit-<Startwert>/`.
