@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from finn_gewinnt.cameras.replay import ReplaySource
-from finn_gewinnt.cameras.source import Frame, FrameSet
+from finn_gewinnt.cameras.source import CameraError, Frame, FrameSet
 from tools import record_series
 
 STEP_S = 0.1
@@ -185,3 +185,49 @@ def test_locked_series_is_kept_and_reported(images, only_d15, calibrations, out,
 
     assert "nicht löschen" in output
     assert "1 Serien" in output
+
+
+class Still:
+    def __init__(self, images):
+        self.images = images
+
+    def read(self) -> FrameSet:
+        return FrameSet(tuple(Frame(name, image, 0.0) for name, image in self.images.items()))
+
+
+# Die Quelle zählt anders als die Kalibrierung, etwa nach dem Umstecken
+SWAPPED = {"cam1": "cam2", "cam2": "cam3", "cam3": "cam1"}
+
+
+def connect(images, calibrations, delivered):
+    return record_series.connect(
+        Still(delivered),
+        images,
+        {name: (f"alt-{name}", c) for name, c in calibrations.items()},
+        {name: f"id-{name}" for name in delivered},
+    )
+
+
+def test_assigns_cameras_by_image(images, calibrations):
+    delivered = {key: images[name] for name, key in SWAPPED.items()}
+
+    read, assigned = connect(images, calibrations, delivered)
+
+    for frame in read().frames:
+        assert np.array_equal(frame.image, images[frame.camera])
+    for name, key in SWAPPED.items():
+        assert assigned[name] == (f"id-{key}", calibrations[name])
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        (lambda image: np.roll(image, 30, axis=1), "verrutscht"),
+        (np.zeros_like, "passen nicht zur Kalibrierung"),
+    ],
+)
+def test_rejects_cameras_unfit_for_the_calibration(images, calibrations, change, message):
+    delivered = images | {"cam2": change(images["cam2"])}
+
+    with pytest.raises(CameraError, match=message):
+        connect(images, calibrations, delivered)

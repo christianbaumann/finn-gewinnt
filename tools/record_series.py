@@ -17,9 +17,16 @@ import numpy as np
 from finn_gewinnt import storage
 from finn_gewinnt.cameras import live
 from finn_gewinnt.cameras.replay import META_FILE
-from finn_gewinnt.cameras.source import CameraError, FrameSet, RecordingError
+from finn_gewinnt.cameras.source import (
+    CameraError,
+    CameraMissingError,
+    FrameSet,
+    FrameSource,
+    RecordingError,
+    Renamed,
+)
 from finn_gewinnt.domain import board
-from finn_gewinnt.vision.calibration import Calibration
+from finn_gewinnt.vision.calibration import Calibration, align, match_cameras
 from finn_gewinnt.vision.dart_axis import change_mask, disc_mask
 from finn_gewinnt.vision.scene import MOTION_PX, QUIET_S
 from tools.record import LABEL
@@ -52,6 +59,34 @@ def collect(read: Read, seconds: float = SECONDS) -> list[FrameSet]:
     while _time(series[-1]) - _time(series[0]) < seconds - 1e-6:
         series.append(_copied(read()))
     return series
+
+
+def connect(
+    source: FrameSource,
+    references: Mapping[str, np.ndarray],
+    calibrations: Calibrations,
+    source_ids: Mapping[str, str],
+) -> tuple[Read, Calibrations]:
+    """Ordnet die Kameras wie `live` am Bild zu, die gespeicherten IDs können veraltet sein."""
+    images = {f.camera: f.image for f in source.read().frames}
+    matrices = {name: calibration for name, (_, calibration) in calibrations.items()}
+    assignment = match_cameras(references, matrices, images)
+    if not assignment:
+        raise CameraMissingError(
+            "Die Kameras passen nicht zur Kalibrierung. Scheibe frei und beleuchtet? "
+            "Sonst neu kalibrieren."
+        )
+    moved = [
+        name
+        for name, key in sorted(assignment.items())
+        if align(references[name], images[key], matrices[name]).moved
+    ]
+    if moved:
+        raise CameraMissingError(
+            f"Seit dem Kalibrieren verrutscht: {', '.join(moved)}. Bitte neu kalibrieren."
+        )
+    read = Renamed(source, {key: name for name, key in assignment.items()}).read
+    return read, {name: (source_ids[key], matrices[name]) for name, key in assignment.items()}
 
 
 def _motion_times(series: list[FrameSet], calibrations: Calibrations) -> list[float]:
@@ -193,11 +228,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, default=SERIES, help="Zielordner der Serien")
     args = parser.parse_args(argv)
     try:
-        calibrations = storage.load_calibrations(args.data)
-        ids = [calibrations[name][0] for name in sorted(calibrations)]
-        selected = live.select_cameras(live.list_cameras(), ids)
+        saved = storage.load_calibrations(args.data)
+        references = storage.load_references(args.data)
+        found = live.list_cameras()
+        try:
+            selected = live.select_cameras(found, [saved[name][0] for name in sorted(saved)])
+        except CameraMissingError:
+            # Nach dem Umstecken, welche Kamera welche ist, zeigt das Bild
+            selected = live.select_cameras(found)
         with live.LiveCameras([c.index for c in selected]) as cameras:
-            run(cameras.read, calibrations, args.out)
+            source_ids = {f"cam{n}": c.unique_id for n, c in enumerate(selected, start=1)}
+            run(*connect(cameras, references, saved, source_ids), args.out)
     except CameraError as error:
         print(f"Fehler: {error}", file=sys.stderr)
         return 1

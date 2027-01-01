@@ -189,7 +189,7 @@ uv run python -m tools.record_series
 ```
 
 - Aus einem anderen Worktree den Hauptordner angeben, unter Windows in Anführungszeichen: `--data "C:\...\finn-gewinnt\data\calibration" --out "C:\...\finn-gewinnt\data\series"`.
-- Nach dem Umstecken der Kameras vorher einmal `start` laufen lassen, das speichert die neuen IDs.
+- Die Kameras werden wie bei `live` anhand der Kalibrierbilder zugeordnet, auch nach dem Umstecken. Ist eine verrutscht oder nicht zuzuordnen, bricht das Werkzeug ab: neu kalibrieren.
 - Zuerst die leere Scheibe (gilt für alle Serien, danach Kameras und Scheibe nicht bewegen und das Licht lassen). Dann je Serie: Enter, innerhalb von 5 s werfen, getroffenes Feld eintippen.
 - Feld leer (nur Enter), wenn kein neuer Dart steckt: Handbewegung, Dart ziehen, Abpraller. `0`: Dart steckt neben der Wertung.
 - `v` verwirft die zuletzt gespeicherte Serie (mehrfach möglich), `q` beendet.
