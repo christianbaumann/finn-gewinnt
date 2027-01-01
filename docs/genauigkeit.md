@@ -522,3 +522,51 @@ Das Ende der Spur ist oft nicht der Einstich. Fünf andere Grenzwerte waren eben
 | langsamster Dart | 0,31 s | 0,31 s |
 
 Mit 0,3 s Ruhe braucht der langsamste Dart 0,61 s, die langsamste Einzelmessung heute 0,86 s.
+
+Stand 2026-12-31. Die Erkennung ist inzwischen schneller: [Schnellere Anzeige](#schnellere-anzeige-2027-01-01).
+
+## Schnellere Anzeige (2027-01-01)
+
+Schnellerer Bildvergleich, je Kamera ein Thread bei der Achsensuche, Browser fragt alle 30 statt 100 ms ab. Vorher ist `7b668d2`, nachher `a2a4599` ([Werkzeug](bedienung.md#zwei-stände-vergleichen)). **Unter Windows ist noch nichts gemessen.**
+
+| Mac, Zeit in ms | | vorher | nachher |
+|---|---|---|---|
+| `Scene.update` in Ruhe | Median | 32,4 | 4,7 |
+| | langsamste | 37,6 | 5,5 |
+| `recognize`, echte Würfe und Fixtures | Median | 158,3 | 42,7 |
+| | langsamster | 457,8 | 112,4 |
+| `recognize`, nur `tests/fixtures` | Median | 146,5 | 35,8 |
+| | langsamster | 459,6 | 102,8 |
+| Zeit bis zur Anzeige | | noch nicht gemessen | noch nicht gemessen |
+
+Feld und Status sind bei allen 382 Darts in allen Läufen gleich: 32 aus `tests/fixtures` und 350 aus `data/turns*`. Das sind die 347 bestätigten echten Würfe und 3 Bildpaare ohne bestätigtes Feld (verworfene Treffer), die das Werkzeug mitvergleicht.
+
+Je Schritt, 32 Fixtures und 70 Würfe aus `data/turns-check`, Median:
+
+| Stand | `Scene.update` | `recognize` | langsamster Dart |
+|---|---|---|---|
+| vorher | 33,3 | 156,9 | 430,5 |
+| nur Bildvergleich | 4,6 | 75,0 | 173,2 |
+| nur Threads | 33,3 | 74,3 | 393,0 |
+| beides | 4,6 | 42,8 | 99,7 |
+
+Der Abfragetakt ist nicht gemessen, sondern gerechnet: Ein Treffer wartet im Mittel einen halben Takt, also 15 statt 50 ms.
+
+Bedingungen: M4 Max (16 Kerne, 128 GB), macOS 27.2.1, am Netz, je Stand 3 Läufe abwechselnd, ohne Browser. Last (1 Minute) zu Beginn und Ende der Läufe 1,7 bis 2,6, daneben liefen andere Arbeiten. `Scene.update` ist an unveränderten Standbildern gemessen, ohne Kamerarauschen.
+
+Gegenüber den Schätzungen des [Designs](../.agents/changes/2027-01-01-faster-detection/design.md):
+
+- `recognize` mit Umbau und Threads, geschätzt 40 bis 50 ms: 42,7 ms, nur mit den Fixtures 35,8 ms.
+- `Scene.update`, erwartet 5,5 ms: 4,7 ms.
+- Auch vorher ist der Mac schneller als dort angegeben: 158 statt 174 ms und 32 statt 37 ms.
+- Treffer sichtbar (Ruhe, Erkennung, Abfrage), **gerechnet**: 300 + 158 + 50 = 508 ms vorher, 300 + 43 + 15 = 358 ms nachher, also 150 ms kürzer. Kamera, Bildaufbau und Anzeige im Browser fehlen darin.
+
+Abnahme ([Grenzen](../.agents/changes/2027-01-01-faster-detection/design.md#abnahme-pr-1)):
+
+| Prüfung | Grenze | Gemessen | Stand |
+|---|---|---|---|
+| 347 echte Darts | gleiches Ergebnis wie vorher | 347 gleich | erfüllt (Mac) |
+| `real-*`, `dart-*`, `synth-*` | weiter grün | am Mac grün | Mac erfüllt, Windows offen |
+| `Scene.update` in Ruhe, Windows, Median | unter 15 ms | noch nicht gemessen | offen |
+| `recognize`, Windows, Median | unter 100 ms | noch nicht gemessen | offen |
+| Zeit bis zur Anzeige, Mac und Windows, Median | mindestens 100 ms kürzer | noch nicht gemessen | offen |
