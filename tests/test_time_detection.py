@@ -6,6 +6,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -124,6 +125,19 @@ def test_missing_chromium_names_the_install_command(tmp_path):
     assert done.returncode == tool.EXIT_NO_BROWSER, done.stdout + done.stderr
     assert "uv run playwright install chromium" in done.stderr
     assert "Traceback" not in done.stderr
+
+
+def test_dart_time_starts_with_camera_image_even_if_skipped():
+    """Wer beim ersten Bild mit Dart noch rechnet, bekommt dafür keine spätere Startzeit."""
+    images = {"cam1": None}
+    cameras = tool._Cameras(images, images)
+    cameras.show_dart(0)
+    switched = time.perf_counter()
+    time.sleep(3 * tool.FRAME_S)
+
+    cameras.read()
+
+    assert -0.001 < cameras.shown_at - switched <= tool.FRAME_S
 
 
 def test_browser_shows_the_hit():

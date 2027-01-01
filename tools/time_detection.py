@@ -188,10 +188,13 @@ class _Cameras:
         due = self._start + (math.floor((now - self._start) / FRAME_S) + 1) * FRAME_S
         time.sleep(due - now)
         now = time.perf_counter()
-        if now < self._switch_at:
+        if due < self._switch_at:
             return _frames(self._images, now)
         if self.shown_at is None:
-            self.shown_at = now
+            # Erstes Bild der Kamera mit Dart, auch wenn die Auswertung es ausgelassen hat.
+            # Sonst verlöre der langsamere Stand diese Zeit aus der Messung
+            first = math.ceil((self._switch_at - self._start) / FRAME_S)
+            self.shown_at = self._start + first * FRAME_S
         return _frames(self._after, now)
 
 
