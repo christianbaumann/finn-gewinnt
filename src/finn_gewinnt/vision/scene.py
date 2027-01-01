@@ -4,6 +4,7 @@ Verglichen wird nur innerhalb der Scheibe. Ausgewertet wird erst, wenn sie ruhig
 """
 
 from collections.abc import Iterable, Mapping
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from enum import Enum
 
@@ -92,14 +93,16 @@ def recognize(
     if empty and _only_moved(before, after, empty, calibrations, changed):
         return Recognition(None, {})
 
-    def search(names: Iterable[str], threshold: int) -> dict[str, ImageLine]:
-        found = {}
-        for name in names:
+    def search(names: list[str], threshold: int) -> dict[str, ImageLine]:
+        """Je Kamera ein Thread, das Ergebnis folgt der Reihenfolge von `names`."""
+
+        def axis(name: str) -> ImageLine | None:
             stuck = empty[name] if empty else None
-            axis = find_dart_axis(before[name], after[name], calibrations[name], stuck, threshold)
-            if axis:
-                found[name] = axis
-        return found
+            return find_dart_axis(before[name], after[name], calibrations[name], stuck, threshold)
+
+        with ThreadPoolExecutor() as pool:
+            found = zip(names, pool.map(axis, names), strict=True)
+            return {name: line for name, line in found if line}
 
     axes = search(changed, DIFF_THRESHOLD)
     added = search([name for name in changed if name not in axes], RETRY_DIFF_THRESHOLD)

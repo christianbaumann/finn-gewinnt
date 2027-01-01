@@ -1,5 +1,7 @@
 """Ereignisse der Szene aus Bildfolgen der aufgenommenen Würfe."""
 
+import threading
+
 import cv2
 import numpy as np
 import pytest
@@ -437,6 +439,51 @@ def test_second_search_without_a_hit_changes_nothing(monkeypatch, plain, retried
 
     assert list(found.axes) == plain
     assert (found.hit.cameras if found.hit else 0) == cameras
+
+
+def recognize_each(monkeypatch, threshold, search):
+    """`recognize`, dessen Versuch mit `threshold` je Kamera `search` ausführt."""
+    cameras = calibrations()
+    names = {id(c): n for n, c in cameras.items()}
+
+    def find(before, after, calibration, empty, current=DIFF_THRESHOLD):
+        return search(names[id(calibration)], calibration) if current == threshold else None
+
+    monkeypatch.setattr("finn_gewinnt.vision.scene.find_dart_axis", find)
+    images = dict.fromkeys(cameras)
+    return recognize(images, images, None, cameras, list(cameras))
+
+
+BOTH_SEARCHES = pytest.mark.parametrize(
+    "threshold", [DIFF_THRESHOLD, RETRY_DIFF_THRESHOLD], ids=["erster Versuch", "zweiter"]
+)
+
+
+@BOTH_SEARCHES
+def test_axes_keep_camera_order_although_the_first_camera_finishes_last(monkeypatch, threshold):
+    done = {name: threading.Event() for name in ("cam2", "cam3")}
+
+    def search(name, calibration):
+        if name == "cam1":
+            # Nur nebeneinander möglich: nacheinander käme hier keine Antwort
+            assert all(event.wait(timeout=5) for event in done.values())
+        else:
+            done[name].set()
+        return board_line(calibration, {"cam1": 20, "cam2": 80, "cam3": 140}[name])
+
+    found = recognize_each(monkeypatch, threshold, search)
+
+    assert list(found.axes) == ["cam1", "cam2", "cam3"]
+
+
+@BOTH_SEARCHES
+def test_error_while_searching_a_camera_reaches_the_caller(monkeypatch, threshold):
+    def search(name, calibration):
+        if name == "cam2":
+            raise RuntimeError("Suche gescheitert")
+
+    with pytest.raises(RuntimeError, match="Suche gescheitert"):
+        recognize_each(monkeypatch, threshold, search)
 
 
 def faint_darts(contrast):

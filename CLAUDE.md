@@ -15,7 +15,7 @@ uv run pytest -k <Teil des Testnamens>
 
 - Ablauf live: `FrameSource` (`cameras/`) → `vision.scene.Scene.update` → Ereignis `NewDart` / `Unrecognized` / `DartsPulled` → `web.session.LiveSession` (eigener Thread, hält `domain.turn.Turn` und im Spiel `domain.game.Game`) → `web.live_app`
 - Simulation: `LiveSession(source=None)` ohne Thread und Erkennung, Darts nur über die Endpunkte, der Zustand meldet `simulated`
-- Erkennung je Dart: `dart_axis` (Achse je Kamerabild) → `Calibration.to_board` → `locate` (Schnittpunkt in Scheiben-mm) → `domain.board.score_at`
+- Erkennung je Dart: `dart_axis` (Achse je Kamerabild, `scene.recognize` sucht je Kamera in einem Thread, darunter daher kein veränderlicher globaler Zustand) → `Calibration.to_board` → `locate` (Schnittpunkt in Scheiben-mm) → `domain.board.score_at`
 - `domain/`: Scheibe, Wertung und 501 (`game.py`, `checkout.py`, `statistics.py`), ohne Kamera und Web; `Game` hält nur Einstellungen und Aufnahmen, der Stand wird daraus berechnet
 - `web/static/`: nur `live.js` fragt `/api/state` ab und meldet jeden Stand als Ereignis `state`, weitere Skripte (`game.js`, `result.js`, `calls.js`) hören darauf, `players.js` pflegt die gespeicherten Spieler
 - `storage.py` speichert Kalibrierung und Aufnahmen so, dass `ReplaySource` sie liest; `accuracy.py` wertet sie erneut aus
