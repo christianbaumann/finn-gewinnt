@@ -43,9 +43,10 @@ Vom Nutzer gewünscht: Anleitung, mit der eine Claude-Sitzung am Windows-Rechner
 
 ## Offene Fragen an den Nutzer
 
-- Zahl der erträglichen unnötigen Hinweise, spätestens vor Task 06 (`design.md#offen`)
-- Liegen `data/turns*` am Windows-Rechner? Sonst kopieren oder an den Fixtures messen
+- Liegen `data/turns*` am Windows-Rechner? Wird dort zu Beginn der Messung geprüft, sonst kopieren oder an den Fixtures messen
 
 ## Festgelegt
 
+- Task 03 bis 06 erst nach der Zeitmessung am Windows-Rechner
+- Ein gemeinsames Windows-Paket mit `2027-01-01-faster-detection`, zwei Termine: erst Zeitmessungen und Bildserien, später die 100 Würfe
 - Subagenten: Claude Sonnet. Trefferquoten an `data/` nur am Mac messbar, weil nicht in Git; Browsertests nur in GitHub Actions. Dem Nutzer so mitgeteilt, kein Einwand

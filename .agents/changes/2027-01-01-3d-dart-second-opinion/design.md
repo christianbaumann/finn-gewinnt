@@ -125,7 +125,7 @@ Reißt eine Grenze, endet die Änderung ohne Einbau. Die Messung kommt dann nach
 |---|---|
 | 100 neue Würfe, verschiedene Darts, nicht zum Einstellen genutzt | mindestens 95 % richtig |
 | Fehler ohne Hinweis darin | höchstens 1 |
-| Unnötige Hinweise | [offen](#offen) |
+| Unnötige Hinweise | keine, nur [gemessen](#offen) |
 | `turns`, `turns-check`, `turns-check2` | mindestens 190/191, 69/70, 86/86 |
 | `real-*`, `dart-*`, `synth-*` | weiter grün |
 | Ergebnis je Dart samt 0,3 s Ruhe, Windows-Rechner | unter 1 s |
@@ -178,7 +178,7 @@ Der alte Stand wird an denselben 100 Würfen nachgerechnet, so bleibt der Vergle
 
 ## Offen
 
-**Wie viele unnötige Hinweise sind erträglich?** Spätestens vor der Abnahme entscheiden, davon hängt die Empfindlichkeit ab. Der Prototyp gäbe etwa 6 je 100 Darts. Vorschlag: höchstens 5, nur sichtbar, ohne Ansage.
+**Wie viele Hinweise sind überhaupt nötig?** Vom Nutzer entschieden: keine Grenze vorab, sondern testen. Die 100 neuen Würfe zeigen, wie oft der Hinweis kommt und wie viele Fehler er meldet, danach legt der Nutzer die Empfindlichkeit fest. An denselben Würfen eingestellt, ist sie dann nicht unabhängig belegt. Hinweise erscheinen nur sichtbar, ohne Ansage.
 
 ## Danach
 
