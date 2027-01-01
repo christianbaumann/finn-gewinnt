@@ -1,0 +1,201 @@
+---
+datetime: 2027-01-01T11:15:25+01:00
+author: Christian Baumann
+tags: [vision, detection, accuracy, 3d-fit]
+---
+
+# 3D-Dart als zweite Messung
+
+## Ziel
+
+Jeder Dart wird zweimal unabhängig gemessen: mit den heutigen Regeln und mit einem 3D-Dart, der an alle Kamerabilder zugleich angepasst wird. Widersprechen sich beide, erscheint "bitte prüfen".
+
+**Erwartung:** Die erste Stufe macht Fehler sichtbar. Mehr richtige Felder bringt erst eine gute Entscheidung bei Widerspruch, die ist noch ungelöst.
+
+**Nicht dabei:** KI, neue Hardware, mehrere Achsen je Kamera (siehe [Danach](#danach)).
+
+## Ausgangslage
+
+- 345 von 347 echten Würfen richtig, aber an denselben Würfen eingestellt. Beim Werfen waren es 315 (90,8 %), siehe [`genauigkeit.md`](../../../docs/genauigkeit.md)
+- Neue, nicht zum Einstellen genutzte Würfe gibt es nicht
+- Ein Fehler in einer Linie schlägt heute auf den Schnittpunkt durch, weil jede Kamera für sich entscheidet
+
+```text
+heute:  cam1 -> Linie \
+        cam2 -> Linie  > Schnittpunkt
+        cam3 -> Linie /
+
+neu:    3D-Dart (Einstich, Neigung, Drehung) -> deckt er die Änderung in allen Bildern?
+```
+
+## Prototyp
+
+Gemessen am 2027-01-01 mit [`prototype/exp.py`](prototype/exp.py). Die Suche ist frei über die ganze Scheibe und kennt die Achsen der Regeln nicht. Grundlage sind Dartmodell und Deckungsmaß aus [`tools/synth/rebuild.py`](../../../tools/synth/rebuild.py).
+
+| 347 echte Würfe | Richtig |
+|---|---|
+| Regeln beim Werfen | 315 |
+| 3D-Dart allein | 324 |
+| Regeln heute | 345 |
+
+| Vergleich mit den Regeln von heute | Einig | davon falsch | Uneinig |
+|---|---|---|---|
+| Bilder unverändert | 324 | 1 | 23 |
+| Bilder unter 1 px verschoben, 2 Läufe | 638 | 0 | 56 |
+
+- Bei den 23 Widersprüchen haben 22-mal die Regeln recht, 1-mal der 3D-Dart
+- Von den 32 Fehlern beim Werfen liest der 3D-Dart 31 richtig
+- `real-*` ohne `real-moved-only-1`: nur 2 von 7 richtig, mit vier anderen Maßsätzen 2 bis 3. 6 der 7 damaligen Fehler hätte er durch Widerspruch gemeldet
+- Zeit: im Median 1,9 s je Dart auf dem Mac
+
+**Grenzen der Aussage:**
+
+- 315 der 347 Felder hat der Nutzer nur bestätigt, nicht korrigiert. Das begünstigt die Regeln
+- Der Referenzdart ist dem meist geworfenen Dart nachgebaut, die Brennweite an dessen echten Würfen geschätzt. Für diesen Dart ist das Ergebnis also eher zu gut
+
+## Ablauf
+
+```text
+scene.recognize
+├── nur ein steckender Dart bewegt?   wie heute, dann kein Treffer
+├── find_dart_axis je Kamera, locate  wie heute        -> Treffer R
+├── 3D-Dart anpassen                  neu              -> Treffer M oder Enthaltung
+└── Vergleich
+      M enthält sich   -> R, wie heute
+      R = M            -> R, Status wie heute
+      R ≠ M            -> R, höchstens "knapp", Hinweis "bitte prüfen"
+      nur M            -> M, höchstens "knapp", Hinweis "bitte prüfen"
+```
+
+Verglichen wird das Feld, nicht der Punkt.
+
+### Dartmaße
+
+```text
+unbekannter Dart      -> allgemeines Modell: Achse und Schaft zählen viel, Flights wenig
+bestätigte Würfe      -> Maße passen sich an
+Modell passt schlecht -> Enthaltung, es gelten nur die Regeln
+```
+
+### Schnittstellen
+
+```python
+# vision/dart_fit.py (neu)
+class DartShape: ...            # Längen und Durchmesser in mm, GENERIC_SHAPE für unbekannte Darts
+def fit_dart(before, after, empty, calibrations, axes, shape) -> BoardPoint | None   # None: Enthaltung
+
+# vision/dart_shape.py (neu)
+def estimate_shape(throws, calibrations, start) -> DartShape     # aus bestätigten Würfen
+
+Hit.check, Dart.check: bool = False      # "bitte prüfen", entfällt nach einer Korrektur
+Shot.shape                               # steht in meta.json, damit evaluate wie live rechnet
+```
+
+Kameramodell und Lage des Darts ziehen aus `tools/synth/` nach `src/finn_gewinnt/vision/`, `tools/synth` nutzt sie von dort.
+
+## Reihenfolge
+
+```text
+1. Versuch:   Tempo und unbekannte Darts           -> Abbruch möglich
+2. Einbau:    zweite Messung, Vergleich, Hinweis
+3. Maße:      Anpassung aus bestätigten Würfen
+4. Abnahme:   100 neue Würfe
+```
+
+Schritt 1 klärt beide Hauptrisiken, bevor etwas eingebaut wird:
+
+- **Tempo:** am Windows-Rechner messen. Ansatz: Suche an den vorhandenen Achsen beginnen. Damit ist die zweite Messung nicht mehr ganz unabhängig, die Zahlen oben sind dann neu zu messen
+- **Unbekannte Darts:** allgemeines Modell an den `real-*`-Würfen und an künstlichen Würfen mit anderen Darts prüfen
+
+### Abbruchgrenzen nach Schritt 1
+
+| Prüfung, mit dem allgemeinen Modell | Grenze |
+|---|---|
+| Langsamster Dart samt Ruhe, Windows-Rechner | unter 1 s, notfalls nur bei "knapp" |
+| 347 echte Würfe: einig, aber falsch | höchstens 1 |
+| 347 echte Würfe: uneinig | höchstens 35 |
+| 7 `real-*`-Fehler von damals: nicht dasselbe falsche Feld | mindestens 6 |
+| Künstliche Würfe mit anderen Darts: einig, aber falsch | höchstens 1 % |
+
+Reißt eine Grenze, endet die Änderung ohne Einbau. Die Messung kommt dann nach [`genauigkeit.md`](../../../docs/genauigkeit.md).
+
+## Abnahme
+
+| Prüfung | Grenze |
+|---|---|
+| 100 neue Würfe, verschiedene Darts, nicht zum Einstellen genutzt | mindestens 95 % richtig |
+| Fehler ohne Hinweis darin | höchstens 1 |
+| Unnötige Hinweise | [offen](#offen) |
+| `turns`, `turns-check`, `turns-check2` | mindestens 190/191, 69/70, 86/86 |
+| `real-*`, `dart-*`, `synth-*` | weiter grün |
+| Ergebnis je Dart samt 0,3 s Ruhe, Windows-Rechner | unter 1 s |
+
+Der alte Stand wird an denselben 100 Würfen nachgerechnet, so bleibt der Vergleich möglich.
+
+## Key Decisions
+
+### Zweite Messung statt weiterer Regeln
+
+- **Decision:** 3D-Dart über alle Kameras, zusätzlich zu den Regeln
+- **Reason:** Er macht andere Fehler als die Regeln, Übereinstimmung ist fast immer richtig. Die Regeln haben an den alten Würfen kaum noch Spielraum
+- **Trade-offs:** Mehr Rechenzeit, ein Dartmodell ist nötig. Verworfen: LED-Ring zuerst (hilft nicht gegen Verdeckung), eigenes KI-Modell (hebt "ohne KI" auf, Training und Pflege), nur neu messen (verbessert nichts), die Regeln ersetzen (324 statt 345)
+
+### Regeln gewinnen bei Widerspruch
+
+- **Decision:** Das Feld der Regeln gilt, dazu kommt der Hinweis. Der 3D-Dart überstimmt erst, wenn neue Würfe den Gewinn belegen
+- **Reason:** Bei 22 von 23 Widersprüchen hatten die Regeln recht
+- **Trade-offs:** Fehler werden gemeldet, nicht behoben. Verworfen: beste Deckung entscheidet (Auswahlregel ungelöst), immer von Hand eingeben (etwa 7 % der Würfe)
+
+### Dartmaße aus bestätigten Würfen
+
+- **Decision:** Maße passen sich an, unbekannte Darts funktionieren ab dem ersten Wurf mit einem allgemeinen Modell
+- **Reason:** Keine Eingabe nötig, auch Gäste können spielen
+- **Trade-offs:** Das allgemeine Modell ist ungetestet, andere Maße allein halfen kaum. Verworfen: Maße je Spieler eingeben, feste Darttypen zur Auswahl
+
+### Gelernte Maße je Spieler speichern
+
+- **Decision:** `data/darts.json`, je Spieler ein Satz, ohne Spiel ein gemeinsamer. Gelernt wird nur bei "Aufnahme bestätigen"
+- **Reason:** Nur bestätigte Würfe sind verlässlich, Spieler werfen meist denselben Dart
+- **Trade-offs:** Wer nie bestätigt, bleibt beim allgemeinen Modell. Wechselt ein Spieler den Dart, passen die Maße erst nach neuen bestätigten Würfen
+
+### Bei jedem Dart rechnen
+
+- **Decision:** Die zweite Messung läuft immer, nicht nur bei "knapp"
+- **Reason:** Sonst bleiben falsche "sicher" unentdeckt
+- **Trade-offs:** Jeder Dart kostet Rechenzeit. Verworfen: nur Dart 2 und 3
+
+### Tempo zuerst, mit Abbruch
+
+- **Decision:** Reicht das Tempo nicht, rechnet die zweite Messung nur bei "knapp" (etwa ein Drittel der Würfe). Reicht auch das nicht, wird abgebrochen
+- **Reason:** 1,9 s liegen weit über dem Ziel, der Rest lohnt nur mit einer Lösung dafür
+- **Trade-offs:** Der Versuch kann ohne Code enden. Verworfen: 1,5 s Wartezeit, Hinweis nachreichen (die Ansage ist dann gesprochen)
+
+### Neue Würfe nach dem Bau
+
+- **Decision:** 100 neue Würfe erst zur Abnahme
+- **Reason:** Vom Nutzer so entschieden. Aus den gespeicherten Bildern lässt sich auch der alte Stand auswerten
+- **Trade-offs:** Bis dahin wird nur an bekannten und künstlichen Würfen entwickelt. Verworfen: Aufnahme vor dem Bau, Abnahme ohne neue Würfe
+
+## Offen
+
+**Wie viele unnötige Hinweise sind erträglich?** Spätestens vor der Abnahme entscheiden, davon hängt die Empfindlichkeit ab. Der Prototyp gäbe etwa 6 je 100 Darts. Vorschlag: höchstens 5, nur sichtbar, ohne Ansage.
+
+## Danach
+
+Nächster Schritt: mehrere Achsen je Kamera, die stimmige Kombination zählt, nach dem Vorbild von [Tikka-Vision](https://github.com/teemusaila/Tikka-Vision) (MIT, 3 Kameras).
+
+| Weitere Idee | Quelle | Stand |
+|---|---|---|
+| Kamera ohne Achse am Schnittpunkt der anderen absuchen | [ocd](https://github.com/OpenCoreDarts/ocd), `open-dart-detection/model/geometry_tip.py` | später |
+| LED-Ring | [Studie Ljubljana 2023](https://erk.fe.uni-lj.si/2023/papers/zgonc(primerjava_metod).pdf): bei Raumlicht über 15 % der Darts übersehen, mit LED keiner | getrennt entscheiden |
+| Mehrere Bilder je Wurf mitteln | Tikka-Vision, ocd | erst prüfbar, wenn Bildserien gespeichert werden |
+| Kleines KI-Modell | ocd: 99,4 statt 95,8 %, eigene Angabe | gegen "ohne KI", Lizenz der Gewichte im Installer unklar |
+| 4. Kamera | Trend bei Kaufsystemen | keine Messung gefunden |
+| Belichtung fest einstellen | [DartPilot](https://github.com/xXCrusaderXx/DartPilot/blob/main/docs/hardware.md): mit OV9732 fast schwarzes Bild | verworfen |
+| Höhere Auflösung | [Autodarts](https://docs.autodarts.io/getting-started/cameras/): laut Anbieter ohne Wirkung | verworfen |
+
+## Verweise
+
+- [Design der Darterkennung](../2026-12-29-dart-detection/design.md)
+- [Achse am Barrel und sichtbare Stahlspitze](../2026-12-31-axis-and-steel-tip/design.md)
+- [Falsch gelesene Würfe korrigieren](../2026-12-31-fix-misread-throws/design.md)
