@@ -9,6 +9,7 @@ import threading
 import time
 import wave
 from contextlib import contextmanager
+from dataclasses import replace
 
 import cv2
 import numpy as np
@@ -22,6 +23,7 @@ from finn_gewinnt.cameras import live
 from finn_gewinnt.domain.board import SECTOR_DEGREES, SECTORS, BoardPoint, polar
 from finn_gewinnt.domain.game import Game
 from finn_gewinnt.game_storage import GameStorage
+from finn_gewinnt.vision import scene
 from finn_gewinnt.vision.calibration import click_points
 from finn_gewinnt.web import server, version_app
 from finn_gewinnt.web.app import create_app
@@ -173,6 +175,36 @@ def test_live_page_shows_darts_and_lost_connection(page, tmp_path):
         session.stop()
 
     expect(page.locator("#connection")).to_contain_text("Keine Verbindung")
+
+
+def test_dart_to_check_is_marked_until_corrected(page, tmp_path, monkeypatch):
+    found = scene.recognize
+
+    def with_hint(*args):
+        result = found(*args)
+        return replace(result, hit=replace(result.hit, check=True))
+
+    monkeypatch.setattr(scene, "recognize", with_hint)
+    ids = {name: name for name in calibrations()}
+    session = LiveSession(Player(), calibrations(), tmp_path / "turns", ids)
+    with serve(create_live_app(session)) as server_url:
+        session.start()
+        page.goto(server_url)
+        expect = sync_api.expect
+        first = page.locator("#darts tr").first
+        expect(first).to_contain_text("bitte prüfen")
+
+        # Ein von Hand ergänzter Dart hat keinen Hinweis
+        page.click("#bounce")
+        expect(page.locator("#darts tr").nth(1)).to_contain_text("von Hand")
+        expect(page.locator("#darts .check")).to_have_count(1)
+
+        settled(page)
+        first.click()
+        page.locator("#board").click()
+        expect(first).to_contain_text("korrigiert")
+        expect(page.locator("#darts .check")).to_have_count(0)
+        session.stop()
 
 
 class Board:

@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -9,6 +10,8 @@ from finn_gewinnt.cameras.replay import ReplaySource
 from finn_gewinnt.cameras.source import CameraReadError, RecordingError
 from finn_gewinnt.domain.board import SECTOR_DEGREES, SECTORS, BoardPoint, polar, score_at
 from finn_gewinnt.domain.game import Game
+from finn_gewinnt.game_storage import GameStorage
+from finn_gewinnt.vision import scene
 from finn_gewinnt.vision.scene import recognize
 from finn_gewinnt.web import session as session_module
 from finn_gewinnt.web.live_app import create_live_app
@@ -333,6 +336,45 @@ def take(client, *positions):
 
 def rests(state):
     return [player["rest"] for player in state["game"]["players"]]
+
+
+@pytest.fixture
+def doubted(monkeypatch):
+    """Die Erkennung setzt bei jedem Treffer den Prüfhinweis."""
+    found = scene.recognize
+
+    def with_hint(*args):
+        result = found(*args)
+        return replace(result, hit=replace(result.hit, check=True))
+
+    monkeypatch.setattr(scene, "recognize", with_hint)
+
+
+def checks(state):
+    return [dart["check"] for dart in state["darts"]]
+
+
+def test_hint_is_shown_until_the_dart_is_corrected(client, session, source, doubted):
+    play(session, source, throw(1, "before"), throw(1, "after"))
+    assert checks(enter(client, T20)) == [True, False]
+
+    assert checks(put(client, "/api/darts/0", BULL).json()) == [False, False]
+
+
+def test_hint_survives_undo_and_restart(source, turns, tmp_path, doubted):
+    def restarted():
+        ids = {name: name for name in calibrations()}
+        session = LiveSession(source, calibrations(), turns, ids, store=GameStorage(tmp_path))
+        return session, TestClient(create_live_app(session), base_url="http://localhost")
+
+    session, client = restarted()
+    start(client, "Anna", "Ben")
+    play(session, source, throw(1, "before"), throw(1, "after"))
+    take(client)
+    assert checks(undo(client).json()) == [True]
+    take(client)
+
+    assert checks(undo(restarted()[1]).json()) == [True]
 
 
 def test_without_a_game_the_state_has_none(client):

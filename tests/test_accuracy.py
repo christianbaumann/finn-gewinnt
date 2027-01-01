@@ -5,7 +5,7 @@ from sequence import calibrations, throw
 
 from finn_gewinnt import accuracy, cli, storage
 from finn_gewinnt.cameras.source import RecordingError
-from finn_gewinnt.domain.turn import Correction, Dart
+from finn_gewinnt.domain.turn import Confidence, Correction, Dart
 from finn_gewinnt.vision.scene import Shot, recognize
 
 
@@ -94,6 +94,27 @@ def test_detected_dart_set_to_bounce_counts_as_wrong(tmp_path):
     evaluation = accuracy.evaluate(tmp_path)
 
     assert (evaluation.right, len(evaluation.throws), evaluation.bounces) == (0, 1, 0)
+
+
+def test_report_counts_hints_and_errors_without_one():
+    def dart(name, found, check):
+        return accuracy.Throw(name, "D20", found, Confidence.CLOSE, 3, 4.0, 0.1, check)
+
+    throws = (
+        dart("richtig", "D20", False),
+        dart("unnötig", "D20", True),
+        dart("gemeldet", "D6", True),
+        dart("still", "D6", False),
+        dart("übersehen", None, False),
+    )
+
+    report = accuracy.format_report(accuracy.Evaluation(throws, 0, 0, 0))
+
+    assert "Prüfhinweise: 2, Fehler ohne Hinweis: 2, unnötige Hinweise je 100 Darts: 20.0" in report
+    assert (
+        "gemeldet: Soll D20, erkannt D6 (knapp, 3 Kameras, Grenze 4.0 mm, bitte prüfen)" in report
+    )
+    assert "still: Soll D20, erkannt D6 (knapp, 3 Kameras, Grenze 4.0 mm)" in report
 
 
 def test_without_verified_throws_a_message_is_given(tmp_path):

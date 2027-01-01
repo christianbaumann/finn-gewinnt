@@ -41,6 +41,7 @@ class Hit:
     point: BoardPoint
     cameras: int
     confidence: Confidence
+    check: bool = False  # "bitte prüfen"
 
 
 @dataclass(frozen=True)

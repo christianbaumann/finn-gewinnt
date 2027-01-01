@@ -108,6 +108,12 @@ function showDarts(darts, maxDarts) {
     for (const text of cells) row.insertCell().textContent = text;
     if (dart) {
       row.lastChild.className = dart.confidence.replace(" ", "-");
+      if (dart.check) {
+        const hint = document.createElement("strong");
+        hint.className = "check";
+        hint.textContent = "bitte prüfen";
+        row.lastChild.append(hint);
+      }
       row.addEventListener("click", () => select(i));
       row.classList.toggle("selected", i === selected);
     }

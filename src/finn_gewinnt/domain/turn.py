@@ -44,6 +44,7 @@ class Dart:
     confidence: Confidence = Confidence.UNCLEAR
     correction: Correction | None = None
     by_hand: bool = False  # ergänzt, nicht erkannt
+    check: bool = False  # "bitte prüfen", entfällt nach einer Korrektur
 
     @property
     def position(self) -> BoardPoint | None:
@@ -76,7 +77,7 @@ class Turn:
 
     def correct(self, index: int, correction: Correction) -> "Turn":
         darts = list(self.darts)
-        darts[index] = replace(self._dart(index), correction=correction)
+        darts[index] = replace(self._dart(index), correction=correction, check=False)
         return replace(self, darts=tuple(darts))
 
     def remove(self, index: int) -> "Turn":

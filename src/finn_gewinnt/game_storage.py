@@ -53,6 +53,7 @@ def _dart_entry(dart: Dart) -> dict:
         "confidence": dart.confidence.value,
         "correction": {"position": _position(correction.point)} if correction else None,
         "by_hand": dart.by_hand,
+        "check": dart.check,
     }
 
 
@@ -64,6 +65,8 @@ def _dart(entry: dict) -> Dart:
         Confidence(entry["confidence"]),
         None if correction is None else Correction(_point(correction["position"])),
         bool(entry["by_hand"]),
+        # Ältere Dateien kennen keinen Prüfhinweis
+        bool(entry.get("check", False)),
     )
 
 

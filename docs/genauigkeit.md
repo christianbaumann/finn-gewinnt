@@ -8,7 +8,7 @@ Ziel: mindestens 95 % richtige Felder bei 100 Würfen, Ergebnis unter 1 s je Dar
 2. `uv run finn-gewinnt evaluate` erkennt alle bestätigten Aufnahmen aus den gespeicherten Bildern neu (anderer Ort: `--turns`).
 3. Nach Änderungen an der Erkennung mit 100 neuen Würfen gegenprüfen, je Prüfung ein neuer Ordner: `live --turns data/turns-check3`, dann `evaluate --turns data/turns-check3`.
 
-Ausgabe: Quote, Zeit bis zum Ergebnis, Fehler nach Status, Kamerazahl und Abstand zur Feldgrenze, Fehlerliste. Unter 95 % endet der Befehl mit Fehlercode.
+Ausgabe: Quote, Zeit bis zum Ergebnis, Prüfhinweise ("bitte prüfen": Anzahl, Fehler ohne Hinweis, unnötige Hinweise auf richtigen Treffern je 100 Darts), Fehler nach Status, Kamerazahl und Abstand zur Feldgrenze, Fehlerliste. Unter 95 % endet der Befehl mit Fehlercode.
 
 Zählweise:
 

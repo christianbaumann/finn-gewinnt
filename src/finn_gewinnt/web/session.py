@@ -73,6 +73,7 @@ def _dart_state(dart: Dart) -> dict:
         "position": [point.x, point.y] if point else None,
         "cameras": dart.cameras,
         "confidence": _label(dart),
+        "check": dart.check,
     }
 
 
@@ -208,7 +209,9 @@ class LiveSession:
             self._error = None
             if isinstance(event, NewDart) and not self._turn.full:
                 hit = event.hit
-                dart = Dart(hit.point, hit.cameras, hit.confidence) if hit else Dart()
+                dart = (
+                    Dart(hit.point, hit.cameras, hit.confidence, check=hit.check) if hit else Dart()
+                )
                 self._add(dart, _Capture(event.shot, event.axes))
                 self._changed()
             elif isinstance(event, Unrecognized):

@@ -35,6 +35,15 @@ def test_only_a_used_turn_is_followed_by_the_next():
     assert Turn(1, (Dart(),)).following() == Turn(2)
 
 
+def test_correction_removes_the_hint():
+    bull = Dart(polar(0, 0), 3, Confidence.CLOSE, check=True)
+    turn = Turn().add(bull).add(bull)
+
+    corrected = turn.correct(0, Correction(polar(0, 0)))
+
+    assert [dart.check for dart in corrected.darts] == [False, True]
+
+
 def test_correction_changes_score_and_keeps_recognized_point():
     bull = polar(0, 0)
     turn = Turn().add(Dart(bull, 3, Confidence.SURE))

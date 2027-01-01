@@ -22,7 +22,7 @@ from finn_gewinnt.web.session import LiveSession
 
 NAMES = ("Jörg", "Zoë <b>&", "A/B?#")
 DARTS = (
-    Dart(BoardPoint(1.25, 100.0625), 3, Confidence.SURE),
+    Dart(BoardPoint(1.25, 100.0625), 3, Confidence.SURE, check=True),
     Dart(BoardPoint(5.0, 5.0), 2, Confidence.CLOSE, Correction(BoardPoint(0.0, 0.0))),
     Dart(correction=Correction(), by_hand=True),
 )
@@ -78,6 +78,16 @@ def test_unreadable_game_is_reported_and_skipped(store, caplog, content):
 
     assert store.load_running_game() == ("1", Game(("Anna",), 1), {})
     assert "2.json" in caplog.text
+
+
+def test_game_saved_without_hints_is_loaded(store):
+    game = Game(("Anna",), 1, turns=((Dart(BoardPoint(5.0, 5.0), 2, Confidence.CLOSE),),))
+    store.save_game("1", game, Status.RUNNING)
+    content = json.loads(files(store)[0].read_text(encoding="utf-8"))
+    del content["turns"][0][0]["check"]
+    files(store)[0].write_text(json.dumps(content), encoding="utf-8")
+
+    assert store.load_running_game() == ("1", game, {})
 
 
 def test_failed_write_keeps_the_old_file(store, monkeypatch):

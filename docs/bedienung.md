@@ -40,6 +40,7 @@ Danach erscheint wieder die Spielseite, das Spiel läuft weiter. Eine neue Aufna
 - Korrigieren und Bestätigen gehen nur vor dem Ziehen der Darts. Im 501-Spiel holt "Rückgängig" die vorige Aufnahme zurück.
 - Nach dem Ziehen beginnt die nächste Aufnahme von selbst, sonst "Nächste Aufnahme" drücken.
 - "unklar": Position nicht bestimmbar, der Dart zählt 0.
+- "bitte prüfen" in der Zeile eines Darts: Die Erkennung zweifelt an diesem Treffer. Feld mit der Scheibe vergleichen und falls falsch korrigieren, sonst nichts tun. Der Hinweis entfällt mit einer Korrektur und wird nicht angesagt.
 
 ### 501
 

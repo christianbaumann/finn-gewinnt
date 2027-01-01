@@ -28,6 +28,7 @@ class Throw:
     cameras: int
     distance: float | None  # mm vom bestätigten Punkt zur Feldgrenze
     seconds: float | None  # None: ohne Bilder, nicht erkannt
+    check: bool = False  # "bitte prüfen"
 
     @property
     def correct(self) -> bool:
@@ -67,6 +68,7 @@ def _throw(folder: Path, name: str, dart: storage.SavedDart, calibrations: dict)
         hit.cameras if hit else 0,
         boundary_distance(dart.point) if dart.point else None,
         seconds,
+        hit.check if hit else False,
     )
 
 
@@ -129,9 +131,20 @@ def _groups(throws: tuple[Throw, ...]) -> list[str]:
 def _error(throw: Throw) -> str:
     distance = "-" if throw.distance is None else f"{throw.distance:.1f} mm"
     note = "ohne Bilder" if throw.seconds is None else f"{throw.cameras} Kameras"
+    hint = ", bitte prüfen" if throw.check else ""
     return (
         f"  {throw.name}: Soll {throw.expected or '?'}, erkannt {throw.found or '-'}"
-        f" ({throw.confidence.value}, {note}, Grenze {distance})"
+        f" ({throw.confidence.value}, {note}, Grenze {distance}{hint})"
+    )
+
+
+def _hints(throws: tuple[Throw, ...]) -> str:
+    hints = sum(t.check for t in throws)
+    missed = sum(not (t.correct or t.check) for t in throws)
+    needless = sum(t.correct and t.check for t in throws)
+    return (
+        f"Prüfhinweise: {hints}, Fehler ohne Hinweis: {missed},"
+        f" unnötige Hinweise je 100 Darts: {100 * needless / len(throws):.1f}"
     )
 
 
@@ -160,6 +173,7 @@ def format_report(evaluation: Evaluation) -> str:
             f" Median {QUIET_S + statistics.median(seconds):.2f} s,"
             f" max. {QUIET_S + max(seconds):.2f} s"
         )
+    lines.append(_hints(throws))
     lines += _groups(throws)
     wrong = [_error(t) for t in throws if not t.correct]
     if wrong:
