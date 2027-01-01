@@ -4,7 +4,7 @@ Darterkennung f체r eine Steeldart-Scheibe mit 3 USB-Kameras, ohne KI, mit 501 f�
 
 ![Live-Anzeige mit 3 erkannten Darts](docs/images/live.png)
 
-Stand: 98,6 % richtige Felder bei 347 W체rfen, die auch zum Nachbessern dienten. Die Gegenprobe zum Ziel von 95 % mit neuen W체rfen steht aus ([Genauigkeit](docs/genauigkeit.md)).
+Stand: 99,4 % richtige Felder bei 347 W체rfen, die auch zum Nachbessern dienten. Die Gegenprobe zum Ziel von 95 % mit neuen W체rfen steht aus ([Genauigkeit](docs/genauigkeit.md)).
 
 ## So funktioniert es
 

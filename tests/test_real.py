@@ -13,19 +13,10 @@ from finn_gewinnt.domain.board import score_at
 from finn_gewinnt.vision.scene import recognize
 
 FIXTURES = Path(__file__).parent / "fixtures"
-CAUSES = {
-    # Nachbar
-    "real-beside-stuck-3": "cam3 etwa 6 px schief, auch ohne cam2 falsch: T13 statt 13",
-}
+NAMES = sorted(f.name for f in FIXTURES.glob("real-*"))
 
 
-def _case(name: str):
-    cause = CAUSES.get(name)
-    marks = pytest.mark.xfail(reason=cause, raises=AssertionError, strict=True) if cause else ()
-    return pytest.param(name, marks=marks)
-
-
-@pytest.mark.parametrize("name", [_case(f.name) for f in sorted(FIXTURES.glob("real-*"))])
+@pytest.mark.parametrize("name", NAMES)
 def test_real_dart_is_scored(name):
     folder = FIXTURES / name
     _, (dart,) = storage.load_turn(folder)

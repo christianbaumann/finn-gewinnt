@@ -37,16 +37,16 @@ Danach in vier Runden verbessert: alle Kameras auswerten; Darts neben der Wertun
 
 | Würfe | Beim Werfen | Heute |
 |---|---|---|
-| 191 (erste Messung) | 175 (91,6 %) | 188 |
+| 191 (erste Messung) | 175 (91,6 %) | 190 |
 | 70 | 64 (91,4 %) | 69 |
-| 86 | 76 (88,4 %) | 85 |
-| 347 gesamt | 315 (90,8 %) | 342 (98,6 %) |
+| 86 | 76 (88,4 %) | 86 |
+| 347 gesamt | 315 (90,8 %) | 345 (99,4 %) |
 
-Alle diese Würfe dienten zum Nachbessern, die Gegenprobe mit neuen steht aus. `evaluate` zeigt für die erste Messung 184, weil diese Aufnahmen nur die damals ausgewerteten Kameras nennen.
+Alle diese Würfe dienten zum Nachbessern, die Gegenprobe mit neuen steht aus.
 
 ## Künstliche Würfe im Vergleich
 
-Alle 347 Würfe von oben mit dem Referenzdart nachgebaut, beide mit `evaluate` und denselben Kameras ausgewertet. Echt sind es damit 333 richtige statt damals 336, weil ältere Aufnahmen nur die damals ausgewerteten Kameras nennen.
+Alle 347 Würfe von oben mit dem Referenzdart nachgebaut, beide mit `evaluate` und denselben Kameras ausgewertet. Echt sind es damit 333 richtige statt damals 336, weil ältere Aufnahmen damals nur die beim Werfen ausgewerteten Kameras nannten ([inzwischen ergänzt](#berichtigte-aufnahmen)).
 
 Nicht alles am Nachbau ist von der Erkennung unabhängig: Bei 315 unkorrigierten Würfen ist der Einstich der Punkt, den die Erkennung beim Werfen fand, an das Bild angepasst sind nur Neigung und Drehung. Bei 32 korrigierten oder ergänzten ist nur das Feld bekannt, dort ist auch der Einstich angepasst.
 
@@ -192,7 +192,7 @@ find . -type f ! -name .DS_Store | LC_ALL=C sort | tr '\n' '\0' | xargs -0 shasu
 
 | Ordner | Aufnahmen | Hash |
 |---|---|---|
-| `data/turns` | 65 | `756509dbfd41ca3a` |
+| `data/turns` | 65 | `756509dbfd41ca3a`, seit den [ergänzten Kameras](#achse-am-barrel-und-stahlspitze-2026-12-31) `ca0f7722c11a8a3e` |
 | `data/turns-check` | 24 | `30f66ec6c9221d57` |
 | `data/turns-check2` | 30 | `879e13d129449b7b` |
 
@@ -424,7 +424,7 @@ Drei Änderungen an 8 Fehlwürfen (`tests/fixtures/real-*`), 7 sind behoben:
 - Verdecken steckende Darts den Schaft, zählen auch die Stücke davor.
 - Hat sich nur ein steckender Dart bewegt, gibt es keinen Treffer.
 
-Echte Würfe mit `evaluate`, die künstlichen Sätze sind nicht neu gemessen.
+Echte Würfe mit `evaluate`, die künstlichen Sätze sind nicht neu gemessen. Die Zahlen rechnen noch mit den damals gespeicherten Kameras, berichtigt im [nächsten Abschnitt](#achse-am-barrel-und-stahlspitze-2026-12-31): Der neu falsche D20-Wurf war kein Fehler der Erkennung, `real-beside-stuck-3` ist inzwischen richtig.
 
 | Würfe | vorher | nachher |
 |---|---|---|
@@ -454,3 +454,71 @@ Zeit je Dart, 60 echte Darts (darunter die 15 langsamsten), ein Prozess, je 3 Me
 | langsamster Dart | 0,38 s | 0,41 s |
 
 Mit Ruhe braucht der langsamste Dart 0,71 s, die langsamste Einzelmessung nachher 0,90 s.
+
+## Achse am Barrel und Stahlspitze (2026-12-31)
+
+### Berichtigte Aufnahmen
+
+17 Darts in `data/turns` (2026-12-29, 15:11 bis 15:34) nannten nur 2 Kameras in `changed`: gespeichert, bevor alle nicht verrutschten Kameras ausgewertet wurden. `evaluate` rechnete sie deshalb anders als `live` heute. Die fehlende Kamera ist in den `meta.json` ergänzt (keine war verrutscht, 0,0 px), Bilder und bestätigte Felder sind unverändert. D20 in `20261229-151749-012` Dart 3 war damit ein Datenfehler: Die ergänzte cam3 zeigt die Spitze.
+
+Alle drei Stände an den berichtigten Aufnahmen; `a492bfb` ist der Stand vor, `de1c934` der nach den Änderungen an [falsch gelesenen Würfen](#falsch-gelesene-würfe-2026-12-31).
+
+| Würfe | `a492bfb` | `de1c934` | heute |
+|---|---|---|---|
+| `data/turns` | 188/191 | 190/191 | 190/191 |
+| `data/turns-check` | 69/70 | 69/70 | 69/70 |
+| `data/turns-check2` | 85/86 | 86/86 | 86/86 |
+| gesamt | 342/347 | 345/347 | 345/347 |
+| Falsches Feld / kein Treffer | 4 / 1 | 2 / 0 | 2 / 0 |
+| Falsch mit "sicher" | 0 | 0 | 0 |
+| Richtig mit "sicher" | 216 | 228 | 228 |
+
+Offen sind `turns` 20261229-152512-030 Dart 3 (0 als 5) und `turns-check` 20261229-160904-022 Dart 2 (T15 als 15).
+
+### Achsen (A)
+
+`real-beside-stuck-3` zählte als T13 statt 13. Zwei der drei Achsen waren falsch, beide Korrekturen sind nötig:
+
+- cam2: Der schräge Flügelrand war größer als die Barrel-Stücke. Liegen mindestens 2 Stücke in Dartrichtung davor, folgt die Achse ihnen. Abstand zur sichtbaren Spitze 0,43 statt 30,2 mm.
+- cam3: Flights drehten die Linie hinter einem kurzen Schaft. Reichen die Scheibchen vorn nicht für den Vergleich, enden Schaft und Barrel an der ersten breiten Stelle, sofern das Stück davor 40 px lang ist.
+
+Alle 8 `real-*` sind richtig. An den 347 echten Würfen ändert sich gegenüber `de1c934` weder Feld noch Status, die künstlichen Sätze sind nicht neu gemessen.
+
+Grenzen:
+
+- Die Wirkung ist nur an `real-beside-stuck-3` belegt, neue unabhängige Würfe gibt es nicht. Alle Schwellwerte sind an den gemessenen Würfen gewählt.
+- Der Fix hat keine Reserve: Er entfällt mit 11 statt 10 Scheibchen Mindestlänge, `MIN_FRONT_SLICES` 10 oder `MIN_BARREL_PIECES` 3. Unter gestörten Bildern ist der Wurf in 33 von 40 Läufen richtig (vorher 4).
+- ±10 und ±20 % halten die echten Quoten. `MIN_ALIGNMENT` wurde dabei in Grad variiert (16 bis 24); 20 % auf den Kosinus (41 Grad) geben in `turns-check2` 85/86.
+- Verworfen: bei jeder Schaftlänge an der ersten breiten Stelle enden. Ohne Störung `turns` 191/191, bei Verschiebung unter 1 px gehen aber Würfe verloren.
+- Unter einer Verschiebung wird `turns-check2` 20261229-164000-009 Dart 3 als 18 "sicher" gelesen statt D18, schon vor diesen Änderungen.
+
+### Stahlspitze (B), verworfen
+
+Die Achse endet meist vor der Spitze (1010 Achsen: im Median 7,7 mm vor dem Treffer). Am Draht sollte deshalb die in Verlängerung der Achse gesehene Stahlspitze entscheiden, höchstens mit "knapp".
+
+Die Suche fand an richtig erkannten Würfen 41 % der Spitzen, im Median 2,3 mm neben dem Treffer (90 %: 5,6 mm). Höchstens 2 mm neben dem Draht nannte sie in 43 von 52 Fällen das richtige Feld. In cam2 von `real-beside-stuck-3` lag sie mit von Hand gesetzter Achse 1,8 mm neben der abgelesenen Spitze.
+
+Gemessen mit Spitze bis 2 mm neben dem Draht und bis 3 mm neben dem Schnittpunkt der Achsen:
+
+| Würfe | nur A | A und B |
+|---|---|---|
+| `data/turns` | 190/191 | 187/191 |
+| `data/turns-check` | 69/70 | 70/70 |
+| `data/turns-check2` | 86/86 | 86/86 |
+| `real-*` | 8/8 | 8/8 |
+| 20 Verschiebungen unter 1 px | 6814/7100 | 6770/7100 |
+| Helligkeit, Rauschen, JPEG, Unschärfe (je 710) | 698, 698, 701, 703 | 691, 694, 697, 698 |
+| `real-beside-stuck-3` gestört | 33/40 | 33/40 |
+
+Das Ende der Spur ist oft nicht der Einstich. Fünf andere Grenzwerte waren ebenfalls schlechter; nur zu zählen, wenn zwei Kameras dasselbe Feld sehen, schadet nicht und bringt nichts. Der Code ist entfernt.
+
+### Zeit je Dart
+
+347 echte Darts, je 3 Messungen abwechselnd `de1c934` und heute, Last 2 bis 6 auf 16 Kernen.
+
+| Rechnen | `de1c934` | heute |
+|---|---|---|
+| Median | 0,16 s | 0,16 s |
+| langsamster Dart | 0,31 s | 0,31 s |
+
+Mit 0,3 s Ruhe braucht der langsamste Dart 0,61 s, die langsamste Einzelmessung heute 0,86 s.

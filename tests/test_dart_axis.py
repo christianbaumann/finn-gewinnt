@@ -1,9 +1,12 @@
+from pathlib import Path
+
 import cv2
 import numpy as np
 import pytest
 from sequence import calibrations as recorded_calibrations
 from sequence import throw
 
+from finn_gewinnt import storage
 from finn_gewinnt.domain import board
 from finn_gewinnt.domain.board import score_at
 from finn_gewinnt.vision import dart_axis
@@ -375,6 +378,53 @@ def test_narrow_flight_part_beside_the_shaft_does_not_turn_the_axis(name):
     assert (tail - tip) @ direction / np.linalg.norm(tail - tip) > np.cos(np.radians(1.5))
 
 
+@pytest.mark.parametrize("name", CAMERAS)
+def test_narrow_flight_part_behind_wide_flights_does_not_turn_a_short_shaft(name):
+    """Zu wenig Schaft für die Linie davor, die breiten Flights trennen ihn vom Rest."""
+    before, calibration, spot, direction = _spot(name)
+    beside = 9 * np.array([-direction[1], direction[0]])
+    after = _bar(before, spot, spot + 24 * direction, 8)
+    after = _bar(after, spot + 56 * direction, spot + 100 * direction, 38)
+    after = _bar(after, spot + 125 * direction + beside, spot + 160 * direction + beside, 20)
+
+    tail, tip = np.array(find_dart_axis(before, after, calibration))
+
+    assert (tail - tip) @ direction / np.linalg.norm(tail - tip) > np.cos(np.radians(2))
+
+
+def _split_by_wide(front: int, rear: int, turn: float = 0, second: int | None = None):
+    """`front` schmale Scheibchen ab der Spitze, eine breite Stelle, `rear` schmale dahinter.
+
+    `turn` dreht die Reihe aus der Dartrichtung, `second` macht ein weiteres Scheibchen breit.
+    """
+    calibration = recorded_calibrations()["cam1"]
+    spot = np.array((640.0, 360.0))
+    back = _rotated(calibration.dart_direction(spot), turn)
+    centers = spot + 4.0 * np.arange(front + 1 + rear)[:, None] * back
+    widths = np.full(len(centers), 8.0)
+    widths[front] = 40
+    if second:
+        widths[second] = 40
+    return len(_shaft_slices(centers, widths, back, calibration))
+
+
+@pytest.mark.parametrize(
+    "front, rear, count",
+    [(10, 5, 10), (9, 5, 14), (6, 16, 22), (10, 4, 14), (8, 12, 20)],
+    ids=["nur vor der breiten Stelle", "vorn zu kurz", "Rest", "hinten zu wenig", "genug Schaft"],
+)
+def test_wide_place_ends_only_a_short_shaft(front, rear, count):
+    assert _split_by_wide(front, rear) == count
+
+
+def test_shaft_ends_at_the_first_wide_place():
+    assert _split_by_wide(10, 7, second=14) == 10
+
+
+def test_front_across_dart_direction_does_not_end_the_shaft():
+    assert _split_by_wide(10, 5, turn=80) == 15
+
+
 def _front_and_rear(front: int, rear: int, beside: float):
     """`front` Scheibchen ab der Spitze auf einer Geraden, `rear` weiter hinten daneben."""
     calibration = recorded_calibrations()["cam1"]
@@ -583,3 +633,52 @@ def test_refit_without_wide_areas_keeps_the_search_range():
     _, tip = find_dart_axis(before, after, calibration)
 
     assert np.linalg.norm(np.subtract(tip, center)) < 60
+
+
+def test_axis_follows_barrel_pieces_instead_of_the_larger_flight_edge():
+    """Ein steckender Dart verdeckt in cam2 den Schaft, die Spitze ist von Hand abgelesen."""
+    folder = Path(__file__).parent / "fixtures" / "real-beside-stuck-3"
+    calibration = storage.load_calibrations(folder)["cam2"][1]
+    images = (storage.load_images(folder, label)["cam2"] for label in ("before", "after", "empty"))
+    before, after, empty = images
+
+    axis = find_dart_axis(before, after, calibration, empty)
+
+    start, end, tip = calibration.unproject(np.array([*axis, (732.0, 423.0)]))
+    (dx, dy), (x, y) = end - start, tip - start
+    assert abs(dx * y - dy * x) / np.hypot(dx, dy) < 3
+
+
+@pytest.mark.parametrize("name", CAMERAS)
+@pytest.mark.parametrize(
+    "slant, starts, turn, follows",
+    [
+        (-30, (5, 70), 0, True),
+        (-30, (5, 70), 45, False),
+        (-30, (5,), 0, False),
+        (-30, (5, 240), 0, False),
+        (0, (5, 70), 0, False),
+    ],
+    ids=["Barrel", "Stücke quer", "nur ein Stück", "eins davon dahinter", "Rand gerade"],
+)
+def test_pieces_beside_the_line_of_a_blob_give_the_axis_only_if_it_is_slanted(
+    slant, starts, turn, follows, name
+):
+    """Etwa der Rand der Flights und Stücke vom Barrel neben seiner Linie."""
+    before, calibration, spot, direction = _spot(name)
+    # Näher an die Kamera, damit auch ein Stück hinter dem Rand noch auf der Scheibe liegt
+    origin = spot - 80 * direction
+    center = origin + 170 * direction + 32 * np.array([-direction[1], direction[0]])
+    half = 50 * _rotated(direction, slant)
+    edge = _bar(before, center - half, center + half, 22)
+    after = edge
+    piece = 40 * _rotated(direction, turn)
+    for start in starts:
+        middle = origin + (start + 20) * direction
+        after = _bar(after, middle - piece / 2, middle + piece / 2, 8)
+
+    _, tip = find_dart_axis(before, after, calibration)
+
+    # Sonst bleibt es bei der Achse, die der Rand allein gibt
+    expected = origin + 5 * direction if follows else find_dart_axis(before, edge, calibration)[1]
+    assert tip == pytest.approx(expected, abs=10)

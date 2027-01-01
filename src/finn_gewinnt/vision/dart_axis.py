@@ -27,6 +27,8 @@ JOIN_DISTANCE_PX = 12
 # Stücke eines zerfallenen Schafts: kleine Lücke, beide in Richtung des Ganzen
 MAX_FRAGMENT_GAP_PX = 25
 MIN_ALIGNMENT = 0.94  # Kosinus, etwa 20 Grad
+# So viele Stücke in Dartrichtung wiegen mehr als die Linie eines schrägen Flecks
+MIN_BARREL_PIECES = 2
 # Größte Lücke, wo der schwarze Schaft vor schwarzem Feld verschwindet
 MAX_GAP_PX = 150
 # Zuerst zählt, was bis hierher reicht: am Scheibenrand ragt bewegter Hintergrund hinein
@@ -58,7 +60,7 @@ MIN_WIDE_POSITION = 0.6  # Anteil der Länge ab der Spitze
 # meist Teile der Flights, entfallen, wenn sie im Mittel weiter neben der Linie davor liegen
 SHAFT_POSITION = 0.63
 MAX_REAR_OFFSET_PX = 10
-# Auf weniger Scheibchen ist die Linie davor zu unsicher, um den Rest zu verwerfen
+# Auf weniger Scheibchen ist die Linie davor für diesen Vergleich zu unsicher
 MIN_FRONT_SLICES = 11
 # Flächen ab diesem Durchmesser entfallen dabei
 WIDE_AREA_PX = 41
@@ -235,6 +237,27 @@ def _hides_shaft(pixels: np.ndarray, calibration: Calibration) -> bool:
     return ahead * SLICE_PX < MIN_LENGTH_PX
 
 
+def _barrel_ahead(blob: np.ndarray, spines: list[np.ndarray], calibration: Calibration) -> bool:
+    """Liegt der Fleck schräg zur Dartrichtung, vor ihm aber mehrere Stücke darin?
+
+    Dann ist seine Linie nicht die Achse, etwa beim Flügelrand vor einem Barrel, das ein steckender
+    Dart zerteilt. Ein einzelnes Stück kann auch vom steckenden Dart stammen.
+    """
+
+    def aligned(pixels: np.ndarray) -> bool:
+        center, direction = _principal_axis(pixels)
+        return abs(direction @ calibration.dart_direction(center)) >= MIN_ALIGNMENT
+
+    if aligned(blob):
+        return False
+    ahead = [
+        pixels
+        for pixels in spines
+        if aligned(pixels) and len(_with_fragments(blob, [pixels], calibration)[0]) > len(blob)
+    ]
+    return len(ahead) >= MIN_BARREL_PIECES
+
+
 def _dart_pixels(
     blobs: list[np.ndarray], target: np.ndarray, calibration: Calibration, rest: bool
 ) -> tuple[np.ndarray, np.ndarray] | None:
@@ -274,7 +297,11 @@ def _dart_pixels(
         found = group(spine, bool(spines))
         # Aus zwei Stücken zusammengesetzt, zählte _with_fragments sie doppelt
         single = any(spine is pixels for pixels, _ in parts)
-        if found and (not spines or (single and _hides_shaft(spine, calibration))):
+        if found and (
+            not spines
+            or single
+            and (_hides_shaft(spine, calibration) or _barrel_ahead(spine, spines, calibration))
+        ):
             extended = _with_fragments(spine, [p for p, _ in parts], calibration)
             # Ohne Stücke davor bleibt, was zum länglichen Fleck gehört
             if not spines or len(extended[0]) > len(spine):
@@ -345,13 +372,25 @@ def _shaft_points(centers: np.ndarray) -> np.ndarray:
 def _shaft_slices(
     centers: np.ndarray, widths: np.ndarray, direction: np.ndarray, calibration: Calibration
 ) -> np.ndarray:
-    """Mitten der schmalen Scheibchen, ohne die hinteren, die der Linie davor widersprechen."""
+    """Mitten der schmalen Scheibchen auf Schaft und Barrel.
+
+    Die hinteren entfallen, wenn sie der Linie davor widersprechen. Ist davor zu wenig für diesen
+    Vergleich, enden Schaft und Barrel an der ersten breiten Stelle.
+    """
     toward_tip = direction if direction @ calibration.dart_direction(centers[0]) < 0 else -direction
     along = centers @ toward_tip
     narrow = widths <= MAX_SHAFT_WIDTH_PX
     front = narrow & (along.max() - along <= SHAFT_POSITION * np.ptp(along))
     rear = narrow & ~front
-    if front.sum() >= MIN_FRONT_SLICES and rear.any():
+    if front.sum() < MIN_FRONT_SLICES:
+        ahead = along > along[~narrow].max(initial=-np.inf)
+        # Ein kürzeres Stück davor ist eher ein Rest neben einem steckenden Dart
+        long_enough = ahead.sum() * SLICE_PX >= MIN_LENGTH_PX
+        if long_enough and (narrow & ~ahead).sum() >= MIN_SHAFT_SLICES:
+            line = _principal_axis(_shaft_points(centers[ahead]))
+            if _toward_tip(*line, calibration) is not None:
+                return centers[ahead]
+    elif rear.any():
         line = _principal_axis(_shaft_points(centers[front]))
         if np.median(np.abs(_across(centers[rear], *line))) > MAX_REAR_OFFSET_PX:
             return centers[front]
