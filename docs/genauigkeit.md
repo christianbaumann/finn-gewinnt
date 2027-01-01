@@ -531,7 +531,7 @@ Mit 0,3 s Ruhe braucht der langsamste Dart 0,61 s, die langsamste Einzelmessung 
 
 "Einig" und "uneinig": 3D-Dart gegen die Regeln von heute, je Feld. "Nur 3D": Regeln ohne Treffer.
 
-| Würfe | n | Regeln richtig | 3D richtig | einig | davon falsch | uneinig (Regeln / 3D richtig) | Enthaltung | nur 3D (richtig) |
+| Würfe | n | Regeln richtig | 3D richtig, ohne Schwelle | einig | davon falsch | uneinig (Regeln / 3D richtig) | Enthaltung | nur 3D (richtig) |
 |---|---|---|---|---|---|---|---|---|
 | echt | 347 | 345 | 343 | 338 | 0 | 4 (2 / 1) | 5 (1,4 %) | 0 |
 | echt, Nachher-Bild unter 1 px verschoben | 347 | 341 | 342 | 334 | 0 | 9 (4 / 5) | 3 | 1 (1) |
@@ -539,6 +539,8 @@ Mit 0,3 s Ruhe braucht der langsamste Dart 0,61 s, die langsamste Einzelmessung 
 | `varianten`, Startwert 1 | 480 | 456 | 452 | 437 | 4 (0,8 %) | 27 (18 / 9) | 9 (1,9 %) | 7 (6) |
 | `varianten`, Startwert 3 | 480 | 461 | 460 | 443 | 2 (0,4 %) | 24 (14 / 9) | 12 (2,5 %) | 1 (1) |
 
+- Mit Schwelle (Enthaltung zählt nicht als richtig) liest der 3D-Dart 339 echte, 448 (Startwert 1) und 451 (Startwert 3) Würfe richtig.
+- "Einig, aber falsch" bezogen auf alle Würfe; nur auf die einigen bezogen 0,9 % (Startwert 1) und 0,5 % (Startwert 3). Im Teil `schwierig` von Startwert 1 liegt er über 1 %: 4 von 360 (1,1 %, auf die einigen 1,2 %). Startwert 3 `schwierig` 2 von 360, beide `wie-echt` 0.
 - Die 2 echten Fehler der Regeln sind beide als uneinig gemeldet. Künstlich: 9 von 13 (Startwert 1) und 10 von 12 (Startwert 3).
 - `real-*` ohne `real-moved-only-1`: 6 von 7 richtig, keiner im damals falschen Feld. Bei `real-tip-2` liest er D16 statt D7, die Regeln richtig. `synth-*` alle einig und richtig.
 
@@ -546,7 +548,7 @@ Mit 0,3 s Ruhe braucht der langsamste Dart 0,61 s, die langsamste Einzelmessung 
 
 Frei heißt: nur das Raster, ohne die Achsen der Regeln.
 
-| Würfe | Suche | 3D richtig | einig | davon falsch | uneinig |
+| Würfe | Suche | 3D richtig, ohne Schwelle | einig | davon falsch | uneinig |
 |---|---|---|---|---|---|
 | echt | mit Achsen | 343 | 338 | 0 | 4 |
 | echt | frei | 333 | 328 | 0 | 15 |
@@ -555,7 +557,7 @@ Frei heißt: nur das Raster, ohne die Achsen der Regeln.
 | Startwert 3 | mit Achsen | 460 | 443 | 2 | 24 |
 | Startwert 3 | frei | 438 | 424 | 3 | 42 |
 
-Beide Suchen nennen dasselbe Feld bei 330 von 347 echten Würfen. Mit Achsen ist die zweite Messung nicht ganz unabhängig, falsche Übereinstimmungen werden dadurch nicht messbar häufiger, unnötige Widersprüche seltener.
+Ohne Schwelle nennen beide Suchen bei 335 von 347 echten Würfen dasselbe Feld. Mit Achsen ist die zweite Messung nicht ganz unabhängig, falsche Übereinstimmungen werden dadurch nicht messbar häufiger, unnötige Widersprüche seltener.
 
 ### Schwelle
 
@@ -583,8 +585,8 @@ Mac (M4 Max, 16 Kerne, Last 3 bis 14), 347 echte Darts, ein Prozess:
 | 347 echte Würfe: einig, aber falsch | höchstens 1 | 0 |
 | 347 echte Würfe: uneinig | höchstens 35 | 4 |
 | 7 `real-*`: nicht dasselbe falsche Feld wie damals | mindestens 6 | 7 |
-| Künstliche Würfe mit anderen Darts: einig, aber falsch | höchstens 1 % | 0,8 % und 0,4 % |
-| Echte Würfe unter 1 px verschoben: einig, aber falsch | höchstens 1 % | 0 % |
+| Künstliche Würfe mit anderen Darts: einig, aber falsch | höchstens 1 % | 0,8 % und 0,4 % (Startwert 1, nur `schwierig`: 1,1 %) |
+| Echte Würfe unter 1 px verschoben: einig, aber falsch | höchstens 1 % | 0 %, mit anderen Zufallsverschiebungen bis 0,3 % (1 von 333) |
 
 Empfehlung: bei jedem Dart rechnen, vorbehaltlich der Messung am Windows-Rechner.
 
@@ -592,4 +594,5 @@ Empfehlung: bei jedem Dart rechnen, vorbehaltlich der Messung am Windows-Rechner
 
 - Die meisten Felder der echten Würfe hat der Nutzer nur bestätigt, nicht korrigiert. Das begünstigt die Regeln.
 - `GENERIC_SHAPE` liegt nah am meist geworfenen Dart. Die künstlichen "anderen Darts" ändern nur Flightgröße, Schaftlänge, Barreldicke und Farben, Spitze und Barrellänge (50 mm) passen zum Modell. Deutlich andere Darts sind ungeprüft.
+- Die künstlichen Bilder sind mit demselben Kameramodell (`vision/camera.py`) und exakter Kalibrierung gerendert, mit dem angepasst wird. Das begünstigt den 3D-Dart.
 - Startwert 3 war vorher unbenutzt. Sätze: `generate varianten` mit 120 `schwierig` und 40 `wie-echt` unter `data/synth/dartfit-<Startwert>/`.
