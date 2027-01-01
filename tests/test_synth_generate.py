@@ -11,9 +11,9 @@ from finn_gewinnt import accuracy, storage
 from finn_gewinnt.domain.board import BoardPoint, score_at
 from finn_gewinnt.domain.turn import Dart
 from finn_gewinnt.vision.calibration import Calibration
+from finn_gewinnt.vision.camera import camera_from
 from finn_gewinnt.vision.scene import NewDart, Scene, Shot
 from tools.synth import generate, rebuild, report
-from tools.synth.camera import camera_from
 from tools.synth.model import REFERENCE_DART
 from tools.synth.throws import CASES, RealDart, plan_case, plan_real
 from tools.synth.variants import traits, variants

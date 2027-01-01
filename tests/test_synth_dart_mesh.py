@@ -5,14 +5,10 @@ import numpy as np
 import pytest
 
 from finn_gewinnt.domain.board import BoardPoint
+from finn_gewinnt.vision.placement import Placement
 from tools.synth import dart_mesh
 from tools.synth.dart_mesh import FLIGHT_OUTLINES, SEGMENTS, build_parts, mitsuba_shapes
-from tools.synth.model import (
-    FLIGHT_PATTERNS,
-    FLIGHT_SHAPES,
-    REFERENCE_DART,
-    Placement,
-)
+from tools.synth.model import FLIGHT_PATTERNS, FLIGHT_SHAPES, REFERENCE_DART
 
 OTHER = replace(
     REFERENCE_DART,

@@ -13,7 +13,7 @@ import numpy as np
 
 from finn_gewinnt.domain import board
 from finn_gewinnt.vision.calibration import Calibration
-from tools.synth.camera import Camera, camera_from
+from finn_gewinnt.vision.camera import Camera, camera_from
 from tools.synth.dart_mesh import build_parts, mitsuba_shapes
 from tools.synth.model import Darts
 

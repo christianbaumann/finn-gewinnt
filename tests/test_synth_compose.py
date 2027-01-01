@@ -14,11 +14,12 @@ from sequence import calibrations, throw
 from finn_gewinnt.domain import board
 from finn_gewinnt.domain.board import BoardPoint, score_at
 from finn_gewinnt.image_file import read_image
+from finn_gewinnt.vision.camera import camera_from
+from finn_gewinnt.vision.placement import Placement
 from finn_gewinnt.vision.scene import recognize
 from tools.synth import compose
-from tools.synth.camera import camera_from
 from tools.synth.compose import render_throw, shadow
-from tools.synth.model import REFERENCE_DART, Placement
+from tools.synth.model import REFERENCE_DART
 
 CALIBRATIONS = calibrations()
 # Die leere Scheibe vor dem ersten Wurf

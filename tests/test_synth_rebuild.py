@@ -10,10 +10,11 @@ from finn_gewinnt import storage
 from finn_gewinnt.accuracy import Evaluation, Throw
 from finn_gewinnt.domain.board import BoardPoint, polar, score_at
 from finn_gewinnt.domain.turn import Confidence, Correction, Dart
+from finn_gewinnt.vision.camera import camera_from
+from finn_gewinnt.vision.placement import Placement
 from finn_gewinnt.vision.scene import Shot, recognize
 from tools.synth import rebuild
-from tools.synth.camera import camera_from
-from tools.synth.model import REFERENCE_DART, Placement
+from tools.synth.model import REFERENCE_DART
 
 CALIBRATIONS = calibrations()
 CAMERAS = {name: camera_from(c) for name, c in CALIBRATIONS.items()}

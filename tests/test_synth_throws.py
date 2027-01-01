@@ -12,9 +12,10 @@ from finn_gewinnt.cameras.replay import ReplaySource
 from finn_gewinnt.domain.board import BoardPoint, boundary_distance, polar, score_at
 from finn_gewinnt.domain.turn import Dart
 from finn_gewinnt.vision.calibration import Calibration
+from finn_gewinnt.vision.placement import Placement
 from finn_gewinnt.vision.scene import Shot, recognize
 from tools.synth import throws as planning
-from tools.synth.model import REFERENCE_DART, Placement
+from tools.synth.model import REFERENCE_DART
 from tools.synth.throws import (
     CASES,
     RealDart,

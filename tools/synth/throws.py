@@ -18,9 +18,10 @@ from finn_gewinnt import storage
 from finn_gewinnt.domain import board
 from finn_gewinnt.domain.board import BoardPoint, boundary_distance, score_at
 from finn_gewinnt.vision.calibration import Calibration
+from finn_gewinnt.vision.placement import Placement
 from finn_gewinnt.vision.scene import recognize
 from tools.synth.dart_mesh import build_parts
-from tools.synth.model import DartSpec, Placement
+from tools.synth.model import DartSpec
 
 CASES = ("eng", "verdeckt", "rand", "draht", "geneigt", "angestoßen")
 DARTS = 3

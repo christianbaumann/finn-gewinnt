@@ -6,7 +6,7 @@ import pytest
 from finn_gewinnt import storage
 from finn_gewinnt.domain import board
 from finn_gewinnt.vision.calibration import Calibration
-from tools.synth.camera import FOCAL_PX, camera_from
+from finn_gewinnt.vision.camera import FOCAL_PX, camera_from
 
 FIXTURES = Path(__file__).parent / "fixtures"
 CALIBRATIONS = {

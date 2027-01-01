@@ -32,11 +32,12 @@ from finn_gewinnt import storage
 from finn_gewinnt.accuracy import Evaluation, Throw, evaluate
 from finn_gewinnt.cameras.source import Frame, FrameSet
 from finn_gewinnt.domain.board import BoardPoint, score_at
+from finn_gewinnt.vision.camera import Camera, camera_from
 from finn_gewinnt.vision.dart_axis import change_mask
-from tools.synth.camera import Camera, camera_from
+from finn_gewinnt.vision.placement import Placement
 from tools.synth.compose import Images, photo_area, render_throw
 from tools.synth.dart_mesh import build_parts
-from tools.synth.model import REFERENCE_DART, DartSpec, Placement
+from tools.synth.model import REFERENCE_DART, DartSpec
 
 # Suche der Lage: erst grob über alle Werte, dann mit halbierten Schritten um die besten. Die
 # Deckung ist zerklüftet, ein gröberes Raster blieb bei echten Würfen in Nebenmaxima hängen.

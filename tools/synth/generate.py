@@ -29,8 +29,8 @@ import numpy as np
 from finn_gewinnt import storage
 from finn_gewinnt.cameras.source import CameraError, RecordingError
 from finn_gewinnt.domain.turn import Dart
+from finn_gewinnt.vision.camera import camera_from
 from finn_gewinnt.vision.scene import Shot
-from tools.synth.camera import camera_from
 from tools.synth.compose import render_throw
 from tools.synth.model import REFERENCE_DART, DartSpec
 from tools.synth.rebuild import pool_options

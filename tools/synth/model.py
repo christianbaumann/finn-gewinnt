@@ -1,15 +1,9 @@
-"""Gemeinsame Typen der künstlichen Würfe, ohne Mitsuba nutzbar.
-
-Körperkoordinaten eines Darts in mm: Einstich im Ursprung, die Achse läuft entlang +z zu den
-Flights. Die Scheibe hat x nach rechts, y zur 20 und z aus der Scheibe heraus.
-"""
+"""Gemeinsame Typen der künstlichen Würfe, ohne Mitsuba nutzbar."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-import numpy as np
-
-from finn_gewinnt.domain.board import BoardPoint
+from finn_gewinnt.vision.placement import Placement
 
 FLIGHT_SHAPES = ("standard", "kite")
 FLIGHT_PATTERNS = ("plain", "marble", "colorful")
@@ -65,36 +59,6 @@ REFERENCE_DART = DartSpec(
     flight_pattern_color="#d6f2fa",
     barrel_accent_color="#8a7a46",
 )
-
-
-def _rotate_x(degrees: float) -> np.ndarray:
-    c, s = np.cos(np.radians(degrees)), np.sin(np.radians(degrees))
-    return np.array([[1, 0, 0], [0, c, -s], [0, s, c]])
-
-
-def _rotate_z(degrees: float) -> np.ndarray:
-    c, s = np.cos(np.radians(degrees)), np.sin(np.radians(degrees))
-    return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
-
-
-@dataclass(frozen=True)
-class Placement:
-    point: BoardPoint  # Einstich
-    tilt: float  # Grad gegen die Scheibennormale
-    lean: float  # Richtung der Neigung, Grad im Uhrzeigersinn ab der 20
-    spin: float  # Drehung um die eigene Achse, Grad gegen den Uhrzeigersinn von den Flights aus
-
-    def rotation(self) -> np.ndarray:
-        """3x3, Körper nach Scheibe: erst `spin`, dann auf kürzestem Weg nach `lean` kippen.
-
-        Ohne Neigung zeigt der erste Flügel bei `spin` 0 entlang +x.
-        """
-        swing = _rotate_z(-self.lean) @ _rotate_x(-self.tilt) @ _rotate_z(self.lean)
-        return swing @ _rotate_z(self.spin)
-
-    def to_board(self, points: np.ndarray) -> np.ndarray:
-        """Körperpunkte (N, 3) nach Scheibe (N, 3) in mm."""
-        return points @ self.rotation().T + (self.point.x, self.point.y, 0)
 
 
 Darts = Sequence[tuple[DartSpec, Placement]]

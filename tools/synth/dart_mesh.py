@@ -10,7 +10,8 @@ from functools import lru_cache
 import cv2
 import numpy as np
 
-from tools.synth.model import FLIGHT_PATTERNS, DartSpec, Placement
+from finn_gewinnt.vision.placement import Placement
+from tools.synth.model import FLIGHT_PATTERNS, DartSpec
 
 SEGMENTS = 32  # Ecken je Querschnitt der runden Teile
 FINS = 4
