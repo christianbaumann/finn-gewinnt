@@ -4,21 +4,19 @@ Phase: implement. Stand 2027-01-01. Pfade relativ zum Haupt-Checkout.
 
 ## Nächste Schritte
 
-1. Windows-Paket fertigstellen (unten), dann Zeitmessung durch den Nutzer
+1. Termin 1 am Windows-Rechner durch den Nutzer ([Windows-Paket](#windows-paket))
 2. Entscheidung zur Zeitgrenze. Reißt sie: Nutzer fragen, 03 bis 06 nicht beginnen
 
 Messwerte aus Task 01: `docs/genauigkeit.md` im Feature-Branch.
 
 ## Windows-Paket
 
-Vom Nutzer gewünscht: Anleitung, mit der eine Claude-Sitzung am Windows-Rechner durch Zeitmessung (Task 01, 03) und Abnahme (Task 06) führt, möglichst viel automatisch.
+[`windows/anleitung.md`](windows/anleitung.md), gemeinsam für beide Änderungen. Der Nutzer startet damit eine Claude-Sitzung am Windows-Rechner.
 
-- Entwurf in `.agents/worktrees/2027-01-01-3d-dart-second-opinion-entwuerfe/windows/`: `anleitung.md`, `helfer.py`, `test_helfer.py`. Ziel: `windows/` in diesem Änderungsordner, auf `main`
-- Geprüft: Ruff und 13 Tests am Mac. Nie gelaufen: die Befehle im Ganzen, irgendetwas unter Windows. Anleitung noch nicht gegengelesen
-- Weiter: in einem temporären Klon mit Platzhalter für `measure_time.py` `faellig`, `vorbereiten`, `zeit`, `stand`, `auswerten` durchspielen, `meta.json` dabei mit Zusatzschlüsseln `shape` und `check`. `werfen` und `kalibrieren` öffnen Kameras, am Mac nicht starten. Ergebnisdateien auf Nutzernamen und Pfade prüfen
-- Danach auf `main` ablegen und `test_helfer.py` über `windows.yml` mit `--ref main` laufen lassen
-- Der alte Stand (`319aa27`) ignoriert unbekannte Schlüssel in `meta.json`, nur gelesen, nicht ausgeführt
-- `data/turns*` fehlt am Windows-Rechner vermutlich (Aufnahmen tragen Kamera-IDs vom Mac). Dann misst das Skript an `tests/fixtures`
+- Termin 1: Zeitvergleich für PR 1, Zeit des 3D-Darts, etwa 40 Bildserien. Entscheidet über Task 01 hier und Task 05 und 08 in `2027-01-01-faster-detection`
+- Termin 2, nach Task 03 bis 05: 100 Abnahmewürfe, kurzes Spiel. Vorher muss `main` mit PR 1 im 3D-Branch sein
+- Am Mac ohne Kameras und Browser durchgespielt
+- Nach Task 03 misst `tools/measure_time.py` den 3D-Dart doppelt: dort anpassen, der Helfer rechnet es bis dahin heraus
 
 ## Offene Fragen an den Nutzer
 
