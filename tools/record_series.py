@@ -29,7 +29,7 @@ from finn_gewinnt.domain import board
 from finn_gewinnt.vision.calibration import Calibration, align, match_cameras
 from finn_gewinnt.vision.dart_axis import change_mask, disc_mask
 from finn_gewinnt.vision.scene import MOTION_PX, QUIET_S
-from tools.record import LABEL
+from tools.record import LABEL, read_empty_board
 
 ROOT = Path(__file__).resolve().parents[1]
 CALIBRATION = ROOT / "data" / "calibration"
@@ -39,6 +39,7 @@ SECONDS = 5.0
 LEAD_S = 0.5
 TAIL_S = 1.0
 EMPTY_LABEL = "empty"
+NO_DART = "-"
 
 Read = Callable[[], FrameSet]
 Calibrations = Mapping[str, tuple[str, Calibration]]
@@ -147,12 +148,36 @@ def save(
         shutil.rmtree(drafts, ignore_errors=True)
 
 
+def _drain_keyboard() -> None:
+    """Während Aufnahme und Speichern Getipptes darf keine spätere Frage beantworten."""
+    if not sys.stdin.isatty():
+        return
+    if sys.platform == "win32":
+        import msvcrt
+
+        while msvcrt.kbhit():
+            msvcrt.getwch()
+    else:
+        import termios
+
+        termios.tcflush(sys.stdin, termios.TCIFLUSH)
+
+
+def _ask(prompt: str) -> str:
+    _drain_keyboard()
+    return input(prompt)
+
+
 def _ask_field(ask: Callable[[str], str], show: Callable[[str], None]) -> str | None:
     while True:
-        text = ask("  Feld (20, D16, T19, 25, BULL, 0), leer = kein neuer Dart: ").strip().upper()
-        if not text or LABEL.fullmatch(text):
-            return text or None
-        show("  Nicht verstanden.")
+        text = ask("  Feld (20, D16, T19, 25, BULL, 0), - = kein neuer Dart: ").strip().upper()
+        if text == NO_DART:
+            return None
+        if LABEL.fullmatch(text):
+            return text
+        # Leer fragt wortlos erneut
+        if text:
+            show("  Nicht verstanden.")
 
 
 def _record_one(
@@ -196,12 +221,17 @@ def run(
     read: Read,
     calibrations: Calibrations,
     out: Path,
-    ask: Callable[[str], str] = input,
+    ask: Callable[[str], str] = _ask,
     show: Callable[[str], None] = print,
+    reference: Mapping[str, np.ndarray] | None = None,
 ) -> None:
+    """Mit dem Kalibrierbild `reference` wird die leere Scheibe auf vergessene Darts geprüft."""
     if ask("Darts ziehen, Hand weg, dann Enter (leere Scheibe): ").strip().lower() == "q":
         return
-    empty = _copied(read())
+    frames = read_empty_board(read, reference, calibrations, ask) if reference else read()
+    if frames is None:
+        return
+    empty = _copied(frames)
     saved: list[Path] = []
     while True:
         answer = ask(
@@ -238,7 +268,8 @@ def main(argv: list[str] | None = None) -> int:
             selected = live.select_cameras(found)
         with live.LiveCameras([c.index for c in selected]) as cameras:
             source_ids = {f"cam{n}": c.unique_id for n, c in enumerate(selected, start=1)}
-            run(*connect(cameras, references, saved, source_ids), args.out)
+            read, calibrations = connect(cameras, references, saved, source_ids)
+            run(read, calibrations, args.out, reference=references)
     except CameraError as error:
         print(f"Fehler: {error}", file=sys.stderr)
         return 1

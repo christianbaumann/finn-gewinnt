@@ -116,6 +116,24 @@ def _report(folder: Path) -> str:
     return f"  Erkannt: {found}{detail}  {verdict}{hint}"
 
 
+def read_empty_board(
+    read: Callable[[], FrameSet],
+    reference: dict,
+    calibrations: dict[str, tuple[str, Calibration]],
+    ask: Callable[[str], str],
+) -> FrameSet | None:
+    """Bild der leeren Scheibe, None nach q. Vergessene Darts machen die Aufnahme unbrauchbar."""
+    frames = read()
+    while len(_recognize(reference, _images(frames), calibrations).axes) >= 2:
+        answer = ask("  Scheibe sieht nicht leer aus. Darts ziehen, Enter (t = trotzdem): ")
+        if answer.strip().lower() == "q":
+            return None
+        if answer.strip().lower() == "t":
+            break
+        frames = read()
+    return frames
+
+
 def record(
     read: Callable[[], FrameSet],
     calibrations: dict[str, tuple[str, Calibration]],
@@ -146,16 +164,11 @@ def record(
             answer = ask(f"  {turn.before} Dann Enter: ")
         if answer.strip().lower() == "q":
             return
-        before = read()
-        # Vergessene Darts im Vorher-Bild machen die Aufnahme unbrauchbar
-        while empty and number == numbers.start:
-            if len(_recognize(empty, _images(before), calibrations).axes) < 2:
-                break
-            answer = ask("  Scheibe sieht nicht leer aus. Darts ziehen, Enter (t = trotzdem): ")
-            if answer.strip().lower() == "q":
+        if empty and number == numbers.start:
+            before = read_empty_board(read, empty, calibrations, ask)
+            if before is None:
                 return
-            if answer.strip().lower() == "t":
-                break
+        else:
             before = read()
         history = []
         while True:

@@ -1,4 +1,6 @@
 import json
+import sys
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -36,7 +38,7 @@ class FakeCameras:
         return frame_set
 
 
-def run(out, calibrations, cameras, answers):
+def run(out, calibrations, cameras, answers, reference=None):
     """Spielt die Eingaben ab und liefert die Ausgabe."""
     replies, output = iter(answers), []
     record_series.run(
@@ -45,6 +47,7 @@ def run(out, calibrations, cameras, answers):
         out,
         lambda prompt: output.append(prompt) or next(replies),
         output.append,
+        reference,
     )
     return "\n".join(output)
 
@@ -117,7 +120,7 @@ def test_trims_around_the_motion(
 ):
     cameras = FakeCameras(images, only_d15, change_at + STEP_S)  # 1 Bild für die leere Scheibe
 
-    output = run(out, calibrations, cameras, ["", "", "", "q"])
+    output = run(out, calibrations, cameras, ["", "", "-", "q"])
 
     (folder,) = series(out)
     times = meta(folder)["times"]["cam1"]
@@ -231,3 +234,73 @@ def test_rejects_cameras_unfit_for_the_calibration(images, calibrations, change,
 
     with pytest.raises(CameraError, match=message):
         connect(images, calibrations, delivered)
+
+
+def test_empty_answer_asks_for_the_field_again(images, only_d15, calibrations, out):
+    cameras = FakeCameras(images, only_d15, change_at=1.0)
+
+    output = run(out, calibrations, cameras, ["", "", "", " ", "D15", "q"])
+
+    (folder,) = series(out)
+    assert meta(folder)["expected"] == "D15"
+    assert output.count("- = kein neuer Dart") == 3
+
+
+def test_warns_if_board_is_not_empty(images, only_d15, calibrations, out):
+    # Erstes Bild mit vergessenem Dart, nach dem Ziehen leer
+    cameras = FakeCameras(only_d15, images, change_at=STEP_S)
+
+    output = run(out, calibrations, cameras, ["", "", "q"], reference=images)
+
+    assert "Scheibe sieht nicht leer aus" in output
+    assert len(cameras.delivered) == 2
+
+
+@pytest.mark.parametrize(("answer", "reads", "asked"), [("t", 1, True), ("q", 1, False)])
+def test_not_empty_board_can_be_accepted_or_left(
+    images, only_d15, calibrations, out, answer, reads, asked
+):
+    cameras = FakeCameras(only_d15, only_d15)
+
+    output = run(out, calibrations, cameras, ["", answer, "q"], reference=images)
+
+    assert len(cameras.delivered) == reads
+    assert ("Serie 1" in output) == asked
+
+
+def test_typed_ahead_input_is_dropped_before_each_question(
+    images, only_d15, calibrations, out, monkeypatch
+):
+    events, replies = [], iter(["", "", "D15", "q"])
+    monkeypatch.setattr(record_series, "_drain_keyboard", lambda: events.append("leeren"))
+    monkeypatch.setattr("builtins.input", lambda prompt: events.append("Frage") or next(replies))
+
+    record_series.run(
+        FakeCameras(images, only_d15, change_at=1.0).read,
+        {name: (name, c) for name, c in calibrations.items()},
+        out,
+        show=lambda text: None,
+    )
+
+    assert events == ["leeren", "Frage"] * 4
+
+
+@pytest.mark.parametrize("platform", ["win32", "darwin"])
+def test_drains_the_keyboard_of_a_terminal(platform, monkeypatch):
+    pending, flushed = ["\r", "\n"], []
+    monkeypatch.setattr(sys, "platform", platform)
+    monkeypatch.setattr(sys, "stdin", SimpleNamespace(isatty=lambda: True))
+    monkeypatch.setitem(
+        sys.modules,
+        "msvcrt",
+        SimpleNamespace(kbhit=lambda: bool(pending), getwch=lambda: pending.pop(0)),
+    )
+    monkeypatch.setitem(
+        sys.modules,
+        "termios",
+        SimpleNamespace(TCIFLUSH=0, tcflush=lambda stream, queue: flushed.append(queue)),
+    )
+
+    record_series._drain_keyboard()
+
+    assert (pending, flushed) == (([], []) if platform == "win32" else (["\r", "\n"], [0]))

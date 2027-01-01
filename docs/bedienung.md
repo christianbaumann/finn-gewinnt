@@ -190,8 +190,10 @@ uv run python -m tools.record_series
 
 - Aus einem anderen Worktree den Hauptordner angeben, unter Windows in Anführungszeichen: `--data "C:\...\finn-gewinnt\data\calibration" --out "C:\...\finn-gewinnt\data\series"`.
 - Die Kameras werden wie bei `live` anhand der Kalibrierbilder zugeordnet, auch nach dem Umstecken. Ist eine verrutscht oder nicht zuzuordnen, bricht das Werkzeug ab: neu kalibrieren.
-- Zuerst die leere Scheibe (gilt für alle Serien, danach Kameras und Scheibe nicht bewegen und das Licht lassen). Dann je Serie: Enter, innerhalb von 5 s werfen, getroffenes Feld eintippen.
-- Feld leer (nur Enter), wenn kein neuer Dart steckt: Handbewegung, Dart ziehen, Abpraller. `0`: Dart steckt neben der Wertung.
+- Zuerst die leere Scheibe (gilt für alle Serien, danach Kameras und Scheibe nicht bewegen und das Licht lassen). Sieht sie nicht leer aus: Darts ziehen, Enter (`t` = trotzdem). Dann je Serie: Enter, innerhalb von 5 s werfen, getroffenes Feld eintippen.
+- `-`, wenn kein neuer Dart steckt: Handbewegung, Dart ziehen, Abpraller. `0`: Dart steckt neben der Wertung. Nur Enter fragt erneut.
+- Erst tippen, wenn die Frage erscheint: während Aufnahme und Speichern Getipptes wird verworfen (nicht in Git Bash, dort PowerShell oder Eingabeaufforderung nehmen).
+- Vor den echten Würfen eine Probeserie: reichen 5 s vom Enter bis zum Wurf? Danach mit `v` verwerfen.
 - `v` verwirft die zuletzt gespeicherte Serie (mehrfach möglich), `q` beendet.
 - "Keine Bewegung": nichts gespeichert. "Bewegung bis an den Rand": zu früh oder zu spät geworfen, mit `v` verwerfen und wiederholen.
 
@@ -200,8 +202,8 @@ Rund 40 Serien, gemischt:
 | Fall | Ablauf je Serie | Feld |
 |---|---|---|
 | Darts 1 bis 3 | Enter, ein Dart werfen, Hand aus dem Bild. Darts 2 und 3 je eine eigene Serie, die früheren bleiben stecken | getroffenes Feld |
-| Hand im Bild | Enter, Hand vor der Scheibe bewegen, auch kurz stillhalten, wieder weg | leer |
-| Dart ziehen | Mit steckenden Darts: Enter, alle ziehen, Hand weg | leer |
+| Hand im Bild | Enter, Hand vor der Scheibe bewegen, auch kurz stillhalten, wieder weg | `-` |
+| Dart ziehen | Mit steckenden Darts: Enter, alle ziehen, Hand weg | `-` |
 | Wackelnder Dart | Enter, so werfen, dass der Dart lange nachschwingt (z. B. locker steckend) | getroffenes Feld |
 
 Ablage: `data/series/<Zeit>/` (nicht in Git), je Serie etwa 120 bis 200 MB, dazu kurz rund 1,5 GB Arbeitsspeicher.
