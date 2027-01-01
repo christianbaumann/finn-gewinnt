@@ -175,6 +175,24 @@ def test_live_page_shows_darts_and_lost_connection(page, tmp_path):
     expect(page.locator("#connection")).to_contain_text("Keine Verbindung")
 
 
+def test_live_page_asks_for_the_state_at_least_20_times_a_second(page, tmp_path):
+    seconds = 5  # lang genug, dass ein einzelner Hänger in der CI nicht ins Gewicht fällt
+    # Simulation: ohne Erkennung hängt die Rate nicht vom Tempo des Rechners beim Bildvergleich ab
+    with serve(create_live_app(LiveSession(None, {}, tmp_path, {}))) as server_url:
+        page.goto(server_url)
+        sync_api.expect(page.locator("#darts tr")).to_have_count(3)  # der erste Stand ist da
+        answers = page.evaluate(
+            """ms => new Promise((done) => {
+                let count = 0;
+                document.addEventListener("state", () => count++);
+                setTimeout(() => done(count), ms);
+            })""",
+            seconds * 1000,
+        )
+
+    assert answers >= 20 * seconds
+
+
 class Board:
     """Kameras, deren Bild der Test während des Laufs wechselt."""
 

@@ -1,4 +1,4 @@
-const POLL_MS = 100;
+const POLL_MS = 30;
 const IMAGE_MS = 500;
 const TIMEOUT_MS = 2000;
 
