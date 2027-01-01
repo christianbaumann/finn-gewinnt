@@ -127,6 +127,25 @@ uv run finn-gewinnt evaluate                   # Trefferquote der geprüften Auf
 - Kameras werden nur über die unique ID angesprochen, da der Index wechseln kann. `cam1` bis `cam3` folgen den sortierten IDs oder der Reihenfolge von `--cameras`. Die ID der USB-Kameras hängt am Anschluss, `live` erkennt die Kameras daher am Bild.
 - `detect` vergleicht `<Kamera>-empty.png` mit `<Kamera>-darts.png` (`--before`, `--after`), nennt Feld, Punkte und Sicherheit und legt die Achsen als Kontrollbilder in `data/detect/` ab. Die Kalibrierung kommt aus der `meta.json` des Ordners, sonst `--calibration data/calibration`; `snapshot` speichert sie nicht mit.
 
+## Zwei Stände vergleichen
+
+`tools/time_detection.py` misst für zwei Checkouts `Scene.update` in Ruhe, `recognize` je Dart und die Zeit vom ersten Bild mit Dart bis zum Treffer im Browser, und vergleicht Feld und Status. Ohne Kameras, mit den Bildern aus `tests/fixtures`, wenige Minuten.
+
+Im Hauptordner, unter bash, zsh und PowerShell gleich (`7b668d2` ist der Stand vor der schnelleren Anzeige):
+
+```sh
+git worktree add --detach .agents/worktrees/before 7b668d2
+uv run playwright install chromium
+uv run python tools/time_detection.py --before .agents/worktrees/before
+git worktree remove .agents/worktrees/before
+```
+
+- `--turns data/turns data/turns-check data/turns-check2`: zusätzlich die eigenen Aufnahmen, dauert länger.
+- `--no-browser` misst nur die Rechenzeit, ohne `--before` nur den eigenen Stand.
+- `--runs` (3 je Stand, abwechselnd) und `--throws` (21 Würfe je Stand für die Anzeige).
+- Fehlercode 1 bei abweichendem Feld oder Status, jede Abweichung wird genannt.
+- Beim ersten Lauf richtet `uv` im alten Checkout eine eigene Umgebung ein.
+
 ## Künstliche Testsätze
 
 Brauchen die Gruppe `synth` (Mitsuba). Verfahren und Ergebnisse: [Genauigkeit](genauigkeit.md#ausgangsquote-künstlicher-testsätze-2026-12-30).
