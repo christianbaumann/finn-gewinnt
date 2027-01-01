@@ -128,6 +128,14 @@ uv run finn-gewinnt evaluate                   # Trefferquote der geprüften Auf
 - Kameras werden nur über die unique ID angesprochen, da der Index wechseln kann. `cam1` bis `cam3` folgen den sortierten IDs oder der Reihenfolge von `--cameras`. Die ID der USB-Kameras hängt am Anschluss, `live` erkennt die Kameras daher am Bild.
 - `detect` vergleicht `<Kamera>-empty.png` mit `<Kamera>-darts.png` (`--before`, `--after`), nennt Feld, Punkte und Sicherheit und legt die Achsen als Kontrollbilder in `data/detect/` ab. Die Kalibrierung kommt aus der `meta.json` des Ordners, sonst `--calibration data/calibration`; `snapshot` speichert sie nicht mit.
 
+## Zeit mit 3D-Dart messen
+
+```sh
+uv run python tools/measure_time.py data/turns data/turns-check data/turns-check2
+```
+
+Nennt Median und langsamsten Dart für Regeln, 3D-Dart und die Summe mit 0,3 s Ruhe. Zählt alle Darts mit Bildern, auch unbestätigte. Ordner mit Aufnahmen im Format von `data/turns`, der Rechner sollte sonst nichts tun. Stand: [Genauigkeit](genauigkeit.md#3d-dart-als-zweite-messung-2027-01-01).
+
 ## Künstliche Testsätze
 
 Brauchen die Gruppe `synth` (Mitsuba). Verfahren und Ergebnisse: [Genauigkeit](genauigkeit.md#ausgangsquote-künstlicher-testsätze-2026-12-30).
