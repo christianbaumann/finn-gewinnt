@@ -12,6 +12,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+import numpy as np
+
 from finn_gewinnt import storage
 from finn_gewinnt.cameras import live
 from finn_gewinnt.cameras.replay import ReplaySource
@@ -93,6 +95,11 @@ def _images(frames: FrameSet) -> dict:
     return {f.camera: f.image for f in frames.frames}
 
 
+def _cropped(frames: FrameSet, reference: dict) -> dict:
+    """Das Kalibrierbild ist außerhalb des Zuschnitts schwarz, sonst gälte das als Änderung."""
+    return {n: np.where(reference[n] > 0, image, 0) for n, image in _images(frames).items()}
+
+
 def _recognize(before: dict, after: dict, calibrations: dict) -> Recognition:
     """Wie live, nur ohne Bild der leeren Scheibe."""
     matrices = {name: calibration for name, (_, calibration) in calibrations.items()}
@@ -124,7 +131,7 @@ def read_empty_board(
 ) -> FrameSet | None:
     """Bild der leeren Scheibe, None nach q. Vergessene Darts machen die Aufnahme unbrauchbar."""
     frames = read()
-    while len(_recognize(reference, _images(frames), calibrations).axes) >= 2:
+    while len(_recognize(reference, _cropped(frames, reference), calibrations).axes) >= 2:
         answer = ask("  Scheibe sieht nicht leer aus. Darts ziehen, Enter (t = trotzdem): ")
         if answer.strip().lower() == "q":
             return None

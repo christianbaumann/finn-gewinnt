@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+from finn_gewinnt import storage
 from finn_gewinnt.cameras.replay import ReplaySource
 from finn_gewinnt.cameras.source import CameraError, Frame, FrameSet
 from tools import record_series
@@ -304,3 +305,30 @@ def test_drains_the_keyboard_of_a_terminal(platform, monkeypatch):
     record_series._drain_keyboard()
 
     assert (pending, flushed) == (([], []) if platform == "win32" else (["\r", "\n"], [0]))
+
+
+@pytest.fixture
+def cropped_reference(images, calibrations, tmp_path):
+    """Wie gespeichert: außerhalb des Zuschnitts schwarz."""
+    storage.save_calibration(tmp_path, images, {name: name for name in images}, calibrations)
+    return storage.load_references(tmp_path)
+
+
+def test_empty_board_matches_the_cropped_calibration_image(
+    images, calibrations, cropped_reference, out
+):
+    cameras = FakeCameras(images, images)
+
+    output = run(out, calibrations, cameras, ["", "q"], reference=cropped_reference)
+
+    assert "nicht leer" not in output
+
+
+def test_finds_a_forgotten_dart_against_the_cropped_calibration_image(
+    only_d15, calibrations, cropped_reference, out
+):
+    cameras = FakeCameras(only_d15, only_d15)
+
+    output = run(out, calibrations, cameras, ["", "q"], reference=cropped_reference)
+
+    assert "nicht leer" in output
