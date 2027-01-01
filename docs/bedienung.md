@@ -170,6 +170,14 @@ git worktree remove .agents/worktrees/synth
 
 Danach mit dem aktuellen Code auswerten, wie oben. Mit anderer Anzahl (`--count`) entstehen andere Würfe.
 
+## Ruhezeiten vergleichen
+
+```sh
+uv run python -m tools.compare_quiet
+```
+
+Spielt die Bildserien unter `data/series/` (anderer Ort: `--series`) mit Ruhezeiten von 0,3 s bis 0 s ab und nennt den kleinsten Wert, der keinen Wurf anders liest als 0,3 s. Das Programm selbst bleibt unverändert.
+
 ## Testwürfe aufnehmen
 
 Nach dem Kalibrieren:
