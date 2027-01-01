@@ -9,15 +9,6 @@ Phase: implement. Stand 2027-01-01. Pfade relativ zum Haupt-Checkout.
 3. Windows-Paket fertigstellen (unten), dann Zeitmessung durch den Nutzer
 4. Entscheidung zu den Abbruchgrenzen. Reißt eine: Nutzer fragen, 03 bis 06 nicht beginnen
 
-## Angehaltene Tasks
-
-Released. Resume these first. To take one, delete its row, commit, push.
-
-| task | branch | worktree | done so far | next step | CI run |
-|---|---|---|---|---|---|
-| 01 | `task/2027-01-01-3d-dart-second-opinion-01`, nicht gepusht | `.agents/worktrees/2027-01-01-3d-dart-second-opinion-01` | Umzug nach `vision/` committet (`a7db0ca`). `vision/dart_fit.py` geschrieben, uncommittet, ohne Tests | siehe [Task 01](#task-01) | keiner |
-| 02 | `task/2027-01-01-3d-dart-second-opinion-02`, nicht gepusht | `.agents/worktrees/2027-01-01-3d-dart-second-opinion-02` | Fertig committet (`5609ecc`), 337 lokale Tests und Ruff grün. `evaluate` an `turns-check` vorher und nachher 69/70 | Rebase, /verify durch zweiten Agenten, push, Windows-Lauf mit `tests/test_browser.py` (neuer Test `test_dart_to_check_is_marked_until_corrected`, lief noch nie) | keiner |
-
 ## Task 01
 
 Entwürfe in `.agents/worktrees/2027-01-01-3d-dart-second-opinion-entwuerfe/task01/` (kein Worktree, nicht in Git).
