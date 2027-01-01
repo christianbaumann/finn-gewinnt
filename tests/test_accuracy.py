@@ -96,6 +96,19 @@ def test_detected_dart_set_to_bounce_counts_as_wrong(tmp_path):
     assert (evaluation.right, len(evaluation.throws), evaluation.bounces) == (0, 1, 0)
 
 
+def test_hint_of_the_new_recognition_is_evaluated(tmp_path, monkeypatch):
+    shot = _shot(1)
+    _save(tmp_path / "a", [(_detected(shot), shot, False)])
+
+    def with_hint(*args):
+        result = recognize(*args)
+        return replace(result, hit=replace(result.hit, check=True))
+
+    monkeypatch.setattr(accuracy, "recognize", with_hint)
+
+    assert [t.check for t in accuracy.evaluate(tmp_path).throws] == [True]
+
+
 def test_report_counts_hints_and_errors_without_one():
     def dart(name, found, check):
         return accuracy.Throw(name, "D20", found, Confidence.CLOSE, 3, 4.0, 0.1, check)
