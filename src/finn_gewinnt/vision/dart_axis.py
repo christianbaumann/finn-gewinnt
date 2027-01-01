@@ -74,10 +74,14 @@ def change_mask(
     before: np.ndarray, after: np.ndarray, threshold: int = DIFF_THRESHOLD
 ) -> np.ndarray:
     """1, wo sich das Bild verändert hat, ohne Schatten und Rauschen."""
-    changed = cv2.absdiff(before, after).max(axis=2) > threshold
-    # Nur die veränderten Pixel prüfen: die Live-Anzeige vergleicht laufend
+    # OpenCV statt .max(axis=2) und NumPy je Achse: die Live-Anzeige vergleicht laufend
+    blue, green, red = cv2.split(cv2.absdiff(before, after))
+    changed = cv2.max(cv2.max(blue, green), red) > threshold
+    # Nur die veränderten Pixel auf Schatten prüfen
     factor = (after[changed].astype(np.float32) + 1) / (before[changed].astype(np.float32) + 1)
-    low, high = factor.min(axis=1), factor.max(axis=1)
+    first, second, third = factor.T
+    low = np.minimum(np.minimum(first, second), third)
+    high = np.maximum(np.maximum(first, second), third)
     shadow = (low >= SHADOW_MIN_FACTOR) & (high < 1) & (high - low <= SHADOW_MAX_FACTOR_SPREAD)
     changed[changed] = ~shadow
     mask = cv2.morphologyEx(changed.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
@@ -212,12 +216,14 @@ def _with_fragments(
 
 def _parts(mask: np.ndarray) -> list[np.ndarray]:
     """Pixel je Fleck, der groß genug ist, um zum Dart zu gehören."""
-    count, labels = cv2.connectedComponents(mask)
+    count, labels, stats, _ = cv2.connectedComponentsWithStats(mask)
     found = []
     for label in range(1, count):
-        rows, cols = np.nonzero(labels == label)
-        if len(rows) >= MIN_PART_PX:
-            found.append(np.c_[cols, rows].astype(float))
+        left, top, width, height, area = stats[label]
+        if area >= MIN_PART_PX:
+            # Nur im Rechteck des Flecks suchen, nicht im ganzen Bild
+            rows, cols = np.nonzero(labels[top : top + height, left : left + width] == label)
+            found.append(np.c_[cols + left, rows + top].astype(float))
     return found
 
 

@@ -11,6 +11,7 @@ from finn_gewinnt.domain import board
 from finn_gewinnt.domain.board import score_at
 from finn_gewinnt.vision import dart_axis
 from finn_gewinnt.vision.dart_axis import (
+    MIN_PART_PX,
     _consensus,
     _dart_pixels,
     _parts,
@@ -505,6 +506,74 @@ def test_lower_threshold_shows_fainter_changes(contrast, seen):
 
     assert not change_mask(before, after).any()
     assert change_mask(before, after, 20).any() == seen
+
+
+@pytest.mark.parametrize("channel", [0, 1, 2], ids=["blau", "grün", "rot"])
+@pytest.mark.parametrize(("contrast", "seen"), [(28, False), (29, True)])
+def test_threshold_applies_to_each_color_channel(channel, contrast, seen):
+    before = np.full((200, 300, 3), 100, np.uint8)
+    after = before.copy()
+    after[90:100, 50:250, channel] += contrast
+
+    assert change_mask(before, after)[95, 150] == seen
+
+
+@pytest.mark.parametrize(
+    ("color", "seen"),
+    [
+        ((60, 60, 60), False),  # gleichmäßig abgedunkelt
+        ((66, 60, 55), False),
+        ((80, 60, 50), True),  # zu ungleich
+        ((50, 50, 50), True),  # zu dunkel
+        ((140, 60, 60), True),  # ein Kanal heller
+    ],
+)
+def test_shadow_is_no_change(color, seen):
+    before = np.full((200, 300, 3), 100, np.uint8)
+    after = before.copy()
+    after[90:100, 50:250] = color
+
+    assert change_mask(before, after).any() == seen
+
+
+def _pixels(mask: np.ndarray) -> np.ndarray:
+    """Spalte und Zeile je gesetztem Pixel, zeilenweise."""
+    rows, cols = np.nonzero(mask)
+    return np.c_[cols, rows].astype(float)
+
+
+def test_parts_below_minimum_size_are_dropped():
+    mask = np.zeros((100, 200), np.uint8)
+    mask[10, 10 : 10 + MIN_PART_PX - 1] = 1
+    mask[50, 10 : 10 + MIN_PART_PX] = 1
+
+    (part,) = _parts(mask)
+
+    assert len(part) == MIN_PART_PX and set(part[:, 1]) == {50}
+
+
+def test_parts_at_the_image_border_keep_their_position():
+    mask = np.zeros((100, 200), np.uint8)
+    mask[:10, :20] = 1
+    mask[-10:, -20:] = 1
+
+    first, second = _parts(mask)
+
+    assert np.array_equal(first, _pixels(mask[:50]))
+    assert np.array_equal(second, _pixels(mask[50:]) + (0, 50))
+
+
+def test_part_inside_the_rectangle_of_another_is_kept_apart():
+    ring = np.zeros((100, 200), np.uint8)
+    ring[20:80, 20:80] = 1
+    ring[30:70, 30:70] = 0
+    inner = np.zeros_like(ring)
+    inner[40:60, 40:60] = 1
+
+    outer, nested = _parts(ring | inner)
+
+    assert np.array_equal(outer, _pixels(ring))
+    assert np.array_equal(nested, _pixels(inner))
 
 
 def test_lower_threshold_also_removes_faint_stuck_darts():
