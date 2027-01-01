@@ -29,7 +29,7 @@ dependencies: []
 * [x] Tempo: Suche an den vorhandenen Achsen beginnen, verkleinerte Masken. Ohne brauchbare Achsen über die ganze Scheibe
 * [x] Unabhängigkeit neu messen: Übereinstimmung mit den Regeln bei Suche ab den Achsen gegen freie Suche
 * [x] Künstlichen Satz `varianten` mit neuem Startwert erzeugen (nicht 1 oder 2) und daran prüfen
-* [x] Messbefehl für den Windows-Rechner bereitstellen, Messung durch den Nutzer
+* [ ] Messbefehl für den Windows-Rechner bereitstellen (erledigt: `tools/measure_time.py`), Messung durch den Nutzer (manual testing required)
 * [x] Tests: freier Dart, Dart neben steckenden, zu wenig zu sehen ergibt `None`
 
 ## Verification
