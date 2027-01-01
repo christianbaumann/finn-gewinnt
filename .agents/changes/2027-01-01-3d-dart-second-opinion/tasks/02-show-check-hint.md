@@ -1,6 +1,6 @@
 ---
 id: 02
-status: open
+status: done
 dependencies: []
 ---
 
@@ -23,18 +23,24 @@ dependencies: []
 
 ## Work
 
-* [ ] `Hit.check` und `Dart.check`, Vorgabe `False`
-* [ ] Hinweis durch `LiveSession` bis zum Zustand von `/api/state`, nach einer Korrektur entfällt er
-* [ ] Live-Ansicht: gut sichtbarer Text in der Zeile des Darts, keine Ansage
-* [ ] Im Spiel gespeicherte Darts behalten den Hinweis, alte Spiele ohne das Feld bleiben lesbar
-* [ ] `evaluate`: Anzahl der Hinweise, Fehler ohne Hinweis, unnötige Hinweise je 100 Darts, Hinweis auch in der Fehlerliste
-* [ ] Bedienung: was der Hinweis bedeutet und was zu tun ist
+* [x] `Hit.check` und `Dart.check`, Vorgabe `False`
+* [x] Hinweis durch `LiveSession` bis zum Zustand von `/api/state`, nach einer Korrektur entfällt er
+* [x] Live-Ansicht: gut sichtbarer Text in der Zeile des Darts, keine Ansage
+* [x] Im Spiel gespeicherte Darts behalten den Hinweis, alte Spiele ohne das Feld bleiben lesbar
+* [x] `evaluate`: Anzahl der Hinweise, Fehler ohne Hinweis, unnötige Hinweise je 100 Darts, Hinweis auch in der Fehlerliste
+* [x] Bedienung: was der Hinweis bedeutet und was zu tun ist
 
 ## Verification
 
-* [ ] Ein Treffer mit Hinweis zeigt "bitte prüfen", einer ohne nicht
-* [ ] Nach der Korrektur ist der Hinweis weg
-* [ ] Nach "Rückgängig" und nach Neustart stimmt der Hinweis noch
-* [ ] `evaluate` zählt an einem Beispiel mit richtigem und falschem Treffer, je mit und ohne Hinweis, richtig
-* [ ] Ohne Hinweise unterscheiden sich Anzeige und Quote nicht von heute
-* [ ] Genannte Testdateien und Ruff ohne Fehler, Browsertest auch unter Windows
+* [x] Ein Treffer mit Hinweis zeigt "bitte prüfen", einer ohne nicht
+  * **Note:** `test_dart_to_check_is_marked_until_corrected` (Windows, [Lauf](https://github.com/christianbaumann/finn-gewinnt/actions/runs/53128891098))
+* [x] Nach der Korrektur ist der Hinweis weg
+  * **Note:** derselbe Browsertest, `test_hint_is_shown_until_the_dart_is_corrected`
+* [x] Nach "Rückgängig" und nach Neustart stimmt der Hinweis noch
+  * **Note:** `test_hint_survives_undo_and_restart`
+* [x] `evaluate` zählt an einem Beispiel mit richtigem und falschem Treffer, je mit und ohne Hinweis, richtig
+  * **Note:** `test_report_counts_hints_and_errors_without_one`, von Hand nachgerechnet
+* [x] Ohne Hinweise unterscheiden sich Anzeige und Quote nicht von heute
+  * **Note:** `evaluate` alt gegen neu: 190/191, 69/70, 86/86, einziger Unterschied ist die neue Zeile "Prüfhinweise"
+* [x] Genannte Testdateien und Ruff ohne Fehler, Browsertest auch unter Windows
+  * **Note:** Mac und Windows, 129 Tests im Windows-Lauf
