@@ -26,9 +26,9 @@ dependencies:
 
 * [x] Worktree mit dem Stand von `main` vor PR 1 anlegen
 * [x] Mac: gesamter Vergleich, dazu einzeln nach 01, 02 und 03, mit `--turns` über alle 347 Darts
-* [x] Windows-Rechner: Der Nutzer führt denselben Vergleich mit `tests/fixtures` aus, Befehle fertig zum Kopieren mitgeben
-* [x] Tabelle und Bedingungen (Rechner, Last) in `genauigkeit.md` und in die PR-Beschreibung
-* [x] Grenze verfehlt: am Windows-Rechner profilieren, Ergebnis dem Nutzer zur Entscheidung vorlegen
+* [ ] Windows-Rechner: Der Nutzer führt denselben Vergleich mit `tests/fixtures` aus, Befehle fertig zum Kopieren mitgeben
+* [ ] Tabelle und Bedingungen (Rechner, Last) in `genauigkeit.md` und in die PR-Beschreibung
+* [ ] Grenze verfehlt: am Windows-Rechner profilieren, Ergebnis dem Nutzer zur Entscheidung vorlegen
 
 ## Verification
 

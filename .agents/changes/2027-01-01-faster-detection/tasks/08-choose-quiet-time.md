@@ -1,6 +1,6 @@
 ---
 id: 08
-status: open
+status: blocked
 dependencies:
 - 04
 - 06
@@ -39,3 +39,7 @@ dependencies:
 * [ ] Kurzes Spiel am Windows-Rechner mit Kameras ohne doppelte oder übersehene Darts
 * [ ] Bleibt es bei 0,3 s: kein Code geändert, Grund dokumentiert
 * [ ] Relevante Tests, `uv run ruff check` und `uv run ruff format --check` grün
+
+## Blockiert
+
+Es fehlen die etwa 40 Serien aus Termin 1 am Windows-Rechner: [Anleitung](../../2027-01-01-3d-dart-second-opinion/windows/anleitung.md). Das kurze Spiel gehört zu Termin 2. Hinweise zur Auswertung in Task 07.
