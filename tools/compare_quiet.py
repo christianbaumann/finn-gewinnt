@@ -26,8 +26,8 @@ VALUES = (0.3, 0.25, 0.2, 0.15, 0.1, 0.05, 0.0)
 EMPTY_LABEL = "empty"
 # So lange stehen leere Scheibe und erstes Bild vor der Serie, länger als jede Ruhezeit
 INTRO_S = 1.0
-# Serien gleichzeitig, jede hält gut 1 GB Bilder im Speicher
-JOBS = 4
+# Serien gleichzeitig, jede hält gut 1 GB Bilder im Speicher, auch auf 8-GB-Rechnern
+JOBS = 2
 
 RIGHT, WRONG, DOUBLE, MISSED, GHOST = "richtig", "falsch", "doppelt", "übersehen", "ohne Wurf"
 VERDICTS = (RIGHT, WRONG, DOUBLE, MISSED, GHOST)
@@ -132,7 +132,10 @@ def _introduce(scene: Scene, empty: dict, first: dict, start: float) -> None:
     for images, begin in ((empty, start - 4 * INTRO_S), (first, start - 2 * INTRO_S)):
         for now in (begin, begin + INTRO_S):
             event = scene.update(_frames(images, dict.fromkeys(images, now)))
-    if event:
+    # Mehrere Darts auf einmal hält `Scene` für eine Hand, live kommen sie einzeln
+    if scene.phase is Phase.HAND:
+        scene._reference = first
+    if event or scene.phase is Phase.HAND:
         scene.occupy()
 
 
@@ -208,12 +211,7 @@ def smallest_safe(values: Sequence[float], unsafe: set[float]) -> float:
 
 
 def report(results: Sequence[tuple[Series, Mapping[float, Reading]]], values) -> str:
-    # Auch mit 0,3 s falsch gelesene Serien sagen nichts über kürzere Werte
-    excluded = {
-        series.folder.name
-        for series, readings in results
-        if readings[QUIET_S].verdict(series.expected) != RIGHT
-    }
+    failed = [(s, r) for s, r in results if r[QUIET_S].verdict(s.expected) != RIGHT]
     lines = [
         f"{len(results)} Serien, Zeit von der ersten Bewegung bis zum Treffer ohne Rechenzeit",
         "",
@@ -230,34 +228,30 @@ def report(results: Sequence[tuple[Series, Mapping[float, Reading]]], values) ->
         counts = "".join(f"{verdicts.count(v):>11}" for v in VERDICTS)
         lines.append(f"{_seconds(value):<8}{counts}{timing}")
 
-    if excluded:
-        lines += ["", "Auch mit 0,30 s falsch, zählen nicht gegen kürzere Werte:"]
-        for series, readings in results:
-            if series.folder.name in excluded:
-                lines.append(
-                    f"  {series.folder.name}  Soll {series.expected or 'kein Dart'}: "
-                    f"{readings[QUIET_S].verdict(series.expected)} ({readings[QUIET_S]})"
-                )
+    if failed:
+        lines += ["", "Schon mit 0,30 s falsch, Aufnahme und Sollfeld prüfen:"]
+        for series, readings in failed:
+            lines.append(
+                f"  {series.folder.name}  Soll {series.expected or 'kein Dart'}: "
+                f"{readings[QUIET_S].verdict(series.expected)} ({readings[QUIET_S]})"
+            )
 
     unsafe, deviations = set(), []
     for value in values:
         for series, readings in results:
             if readings[value].events == readings[QUIET_S].events:
                 continue
-            if series.folder.name in excluded:
-                note = " [zählt nicht]"
-            else:
-                note = ""
-                unsafe.add(value)
+            unsafe.add(value)
             deviations.append(
                 f"  {_seconds(value)}  {series.folder.name}  "
                 f"Soll {series.expected or 'kein Dart'}: {readings[value]} | "
-                f"0,30 s: {readings[QUIET_S]}{note}"
+                f"0,30 s: {readings[QUIET_S]}"
             )
     lines += ["", "Abweichungen von 0,30 s:", *(deviations or ["  keine"]), ""]
 
-    if len(excluded) == len(results):
-        lines.append("Keine Serie mit 0,30 s richtig gelesen, es bleibt bei 0,30 s.")
+    # Ohne richtig gelesenen Wurf belegt auch Übereinstimmung nichts
+    if not any(s.expected and r[QUIET_S].verdict(s.expected) == RIGHT for s, r in results):
+        lines.append("Kein Wurf mit 0,30 s richtig gelesen, es bleibt bei 0,30 s.")
     else:
         safe = smallest_safe(values, unsafe)
         if safe == QUIET_S:

@@ -1,6 +1,9 @@
 import json
 import shutil
+from pathlib import Path
 
+import cv2
+import numpy as np
 import pytest
 from sequence import FRAME_S, calibrations, hand, throw
 
@@ -87,7 +90,7 @@ def test_any_hit_is_an_error_without_expected_dart(tmp_path, images):
     folder = write_series(tmp_path / "null", empty, [(empty, 0.5), (first, 1.0)], None)
     series, result = readings(folder)
     assert [result[v].verdict(series.expected) for v in VALUES] == [compare_quiet.GHOST] * 2
-    assert "zählen nicht gegen kürzere Werte" in compare_quiet.report([(series, result)], VALUES)
+    assert "Schon mit 0,30 s falsch" in compare_quiet.report([(series, result)], VALUES)
 
 
 def test_stuck_dart_does_not_count(tmp_path, images):
@@ -98,6 +101,27 @@ def test_stuck_dart_does_not_count(tmp_path, images):
     series, result = readings(folder)
     for value in VALUES:
         assert result[value].darts == ("D6",)
+
+
+def crowded(images):
+    """Wie mehrere steckende Darts: gemeinsam mehr Fläche, als `Scene` einer Hand zutraut."""
+    result = {}
+    for name, calibration in calibrations().items():
+        corners = np.array([(-120.0, -110.0), (-30.0, -110.0), (-30.0, -20.0), (-120.0, -20.0)])
+        result[name] = images[name].copy()
+        cv2.fillConvexPoly(result[name], calibration.project(corners).astype(int), (40, 40, 40))
+    return result
+
+
+def test_many_stuck_darts_are_known_from_the_start(tmp_path, images):
+    empty, first, second = images["empty"], images["first"], images["second"]
+    stuck = crowded(first)
+    thrown = pasted(stuck, second, first, second)
+    folder = write_series(
+        tmp_path / "voll", empty, [(stuck, 0.5), (hand(stuck), 0.2), (thrown, 1.0)], "D6"
+    )
+    series, result = readings(folder)
+    assert result[0.3].darts == ("D6",)
 
 
 def test_pulling_darts_is_right_without_expected_dart(tmp_path, images):
@@ -123,6 +147,34 @@ def test_smallest_value_allows_no_gap():
     assert compare_quiet.smallest_safe(values, {0.2}) == 0.25
     assert compare_quiet.smallest_safe(values, {0.25}) == 0.3
     assert compare_quiet.smallest_safe(values, set()) == 0.15
+
+
+def fake_result(name, expected, **events):
+    series = compare_quiet.Series(Path(name), {}, {}, expected)
+    readings = {
+        value: compare_quiet.Reading(
+            events[key], tuple(e.split()[0] for e in events[key] if e.startswith("D")), None
+        )
+        for value, key in zip(VALUES, ("long", "short"), strict=True)
+    }
+    return series, readings
+
+
+def test_deviation_counts_even_if_long_value_reads_wrong():
+    results = [
+        fake_result("gut", "D20", long=("D20 sicher",), short=("D20 sicher",)),
+        fake_result("daneben", "D20", long=("D1 sicher",), short=("D1 sicher", "unerkannt")),
+    ]
+    assert "es bleibt bei 0,30 s" in compare_quiet.report(results, VALUES)
+
+
+def test_series_without_dart_alone_allow_no_shorter_value():
+    results = [
+        fake_result("hand", None, long=(), short=()),
+        fake_result("daneben", "D20", long=(), short=()),
+    ]
+    text = compare_quiet.report(results, VALUES)
+    assert "Kein Wurf mit 0,30 s richtig gelesen, es bleibt bei 0,30 s." in text
 
 
 def test_incomplete_series_is_named_and_fails(tmp_path, images, capsys):
