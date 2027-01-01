@@ -1,0 +1,50 @@
+{
+  "verified": false,
+  "darts": [
+    {
+      "before": null,
+      "after": null,
+      "empty": null,
+      "changed": [],
+      "recognized": null,
+      "confirmed": {
+        "field": "20",
+        "points": 20,
+        "position": [
+          -8.968753226567003,
+          144.26875903056919
+        ]
+      }
+    },
+    {
+      "before": null,
+      "after": null,
+      "empty": null,
+      "changed": [],
+      "recognized": null,
+      "confirmed": {
+        "field": "0",
+        "points": 0,
+        "position": [
+          -116.59375162282953,
+          -136.32498678825823
+        ]
+      }
+    },
+    {
+      "before": null,
+      "after": null,
+      "empty": null,
+      "changed": [],
+      "recognized": null,
+      "confirmed": {
+        "field": "3",
+        "points": 3,
+        "position": [
+          6.406246544327644,
+          -85.07498755194263
+        ]
+      }
+    }
+  ]
+}
