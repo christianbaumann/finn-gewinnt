@@ -179,3 +179,33 @@ uv run python tools/record.py
 ```
 
 Führt durch 12 Würfe, meldet je Wurf das erkannte Feld und legt die Bildpaare unter `tests/fixtures/dart-NN/` ab. Das Skript öffnet selbst [testwuerfe/index.html](testwuerfe/index.html) mit den Zielfeldern.
+
+## Bildserien aufnehmen
+
+Echte Würfe und Handbewegungen Bild für Bild mit Zeiten, um kürzere Ruhezeiten zu prüfen. Nach dem Kalibrieren, `start`, `live` und `web` vorher beenden (sie belegen die Kameras):
+
+```sh
+uv run python -m tools.record_series
+```
+
+- Aus einem anderen Worktree den Hauptordner angeben, unter Windows in Anführungszeichen: `--data "C:\...\finn-gewinnt\data\calibration" --out "C:\...\finn-gewinnt\data\series"`.
+- Nach dem Umstecken der Kameras vorher einmal `start` laufen lassen, das speichert die neuen IDs.
+- Zuerst die leere Scheibe (gilt für alle Serien, danach Kameras und Scheibe nicht bewegen und das Licht lassen). Dann je Serie: Enter, innerhalb von 5 s werfen, getroffenes Feld eintippen.
+- Feld leer (nur Enter), wenn kein neuer Dart steckt: Handbewegung, Dart ziehen, Abpraller. `0`: Dart steckt neben der Wertung.
+- `v` verwirft die zuletzt gespeicherte Serie (mehrfach möglich), `q` beendet.
+- "Keine Bewegung": nichts gespeichert. "Bewegung bis an den Rand": zu früh oder zu spät geworfen, mit `v` verwerfen und wiederholen.
+
+Rund 40 Serien, gemischt:
+
+| Fall | Ablauf je Serie | Feld |
+|---|---|---|
+| Darts 1 bis 3 | Enter, ein Dart werfen, Hand aus dem Bild. Darts 2 und 3 je eine eigene Serie, die früheren bleiben stecken | getroffenes Feld |
+| Hand im Bild | Enter, Hand vor der Scheibe bewegen, auch kurz stillhalten, wieder weg | leer |
+| Dart ziehen | Mit steckenden Darts: Enter, alle ziehen, Hand weg | leer |
+| Wackelnder Dart | Enter, so werfen, dass der Dart lange nachschwingt (z. B. locker steckend) | getroffenes Feld |
+
+Ablage: `data/series/<Zeit>/` (nicht in Git), je Serie etwa 120 bis 200 MB, dazu kurz rund 1,5 GB Arbeitsspeicher.
+
+- `cam1-empty.png` (leere Scheibe), `cam1-0001.png` ff. (volle Bilder), entsprechend `cam2` und `cam3`.
+- `meta.json`: Kalibrierung, `times` (je Kamera Sekunden je Bild ab dem ersten, gemessen beim Eintreffen des Bilds im Programm, nicht bei der Belichtung) und `expected` (Feld oder `null`).
+- Gespeichert wird von 0,5 s vor der ersten bis 1 s nach der letzten Bewegung. Unvollständige Serien liegen nie unter `data/series/`.

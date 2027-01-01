@@ -71,7 +71,7 @@ Angesagt wird mit einer mitgelieferten künstlichen Stimme ([Kokoro-82M](https:/
 
 | Thema | Ort |
 |---|---|
-| Korrigieren, verrutschte oder schwarze Kamera, alle Befehle, Testwürfe | [docs/bedienung.md](docs/bedienung.md) |
+| Korrigieren, verrutschte oder schwarze Kamera, alle Befehle, Testwürfe, Bildserien | [docs/bedienung.md](docs/bedienung.md) |
 | Ansagen erzeugen, aufnehmen, ersetzen | [docs/ansagen.md](docs/ansagen.md) |
 | Messverfahren und Ergebnisse | [docs/genauigkeit.md](docs/genauigkeit.md) |
 | Konzept | [docs/brainstorm/index.html](docs/brainstorm/index.html) |
