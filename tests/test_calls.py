@@ -50,16 +50,22 @@ def test_third_dart_says_the_points():
     assert thrown(game(), SCORE_85[:2], SCORE_85) == [("85", 0)]
 
 
+def test_three_darts_without_points_say_no_score():
+    misses = (Dart(), Dart(), Dart())
+
+    assert thrown(game(), misses[:2], misses) == [("no_score", 0)]
+
+
 def test_pulling_says_no_points():
     assert pulled(game(), SCORE_85) == []
     assert pulled(game(), SCORE_85[:2]) == []
 
 
-def test_bust_says_zero_at_once():
+def test_bust_says_no_score_at_once():
     almost = game(*REST_141, darts(T20, S20, S20))  # Rest 41
     bust = darts(T20)
 
-    assert thrown(almost, (), bust) == [("0", 0)]
+    assert thrown(almost, (), bust) == [("no_score", 0)]
     assert thrown(almost, bust, bust + darts(S1)) == []
 
 
@@ -68,7 +74,7 @@ def test_finish_says_game_shot_and_the_match_at_the_end():
     rest_41 = (*REST_141, darts(T20, S20, S20))
     checkout = darts(S1, hit(20, 165))  # 1 + D20
 
-    assert thrown(game(*rest_41), single[:2], single) == [("0", 0)]
+    assert thrown(game(*rest_41), single[:2], single) == [("no_score", 0)]
     assert thrown(game(*rest_41), checkout[:1], checkout) == [("match", 0)]
     assert thrown(game(*rest_41, legs=2), checkout[:1], checkout) == [("game-shot", 0)]
 

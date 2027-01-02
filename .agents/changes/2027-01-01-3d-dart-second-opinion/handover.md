@@ -1,51 +1,36 @@
 # Übergabe
 
-Phase: implement. Stand 2027-01-01. Pfade relativ zum Haupt-Checkout.
+Stand 2027-01-02. Gilt auch für [`2027-01-01-faster-detection`](../2027-01-01-faster-detection/design.md). Keine angehaltenen Tasks.
 
 ## Nächste Schritte
 
-1. Task 02 prüfen und mergen
-2. Task 01 fertigstellen, messen, mergen
-3. Windows-Paket fertigstellen (unten), dann Zeitmessung durch den Nutzer
-4. Entscheidung zu den Abbruchgrenzen. Reißt eine: Nutzer fragen, 03 bis 06 nicht beginnen
+1. Ohne Warten möglich: Task 07 und 08 hier, dazu [Erkennung in eigenem Thread](../2027-01-02-recognition-thread/design.md) und [steckende Darts und Randdarts](../2027-01-02-stuck-and-edge-darts/design.md)
+2. Nutzer: Termin 1 am Windows-Rechner ([`windows/anleitung.md`](windows/anleitung.md)), am besten nach Task 08, mit Netzteil. Ergebnisse kommen als `windows/ergebnis-*` auf `main`
+3. `faster-detection` Task 05 abschließen: Windows-Werte in `docs/genauigkeit.md`, PR 1 nach `main`. Den PR mergt der Nutzer
+4. Task 01 hier entscheiden. Zeitgrenze gerissen: Nutzer fragen. Gehalten: `main` mit PR 1 in den 3D-Branch mergen, dann Task 03 und 04
+5. `faster-detection` Task 08 auf Branch `2027-01-01-faster-detection-quiet`: `QUIET_S` nach der Auswertung der Serien, dann PR 2
 
-## Task 01
+Blockiert bis Termin 1: Task 01, damit 03 und 04, in `faster-detection` Task 05 und 08.
 
-Entwürfe in `.agents/worktrees/2027-01-01-3d-dart-second-opinion-entwuerfe/task01/` (kein Worktree, nicht in Git).
+## Würfe vom 2027-01-01
 
-1. `test_dart_fit_draft.py` (lief noch nie) nach `tests/test_dart_fit.py`, mit `dart_fit.py` committen
-2. `data/synth/dartfit-1/varianten-schwierig.tmp` (732 MB, abgebrochener Lauf von uns) löschen. Dann aus dem Worktree für Startwert 1 und 3, je `schwierig` 120 und `wie-echt` 40:
-   `uv run --group synth python -m tools.synth.generate varianten <Teil> --count <n> --seed <s> --data <Haupt-Checkout>/data --out <Haupt-Checkout>/data/synth/dartfit-<s>/varianten-<Teil>`
-3. `eval.py <aus.jsonl> clean,after1,all1 axesgrid,free,axes <Ordner>` über `data/turns`, `turns-check`, `turns-check2` und beide Sätze, dann `an.py`
-4. `MIN_SCORE = 0.30` ist ein Platzhalter: nur an Startwert 1 einstellen, an Startwert 3 und echten Würfen prüfen. Der Kommentar dort verweist auf einen Abschnitt in `genauigkeit.md`, den es noch nicht gibt
-5. `tools/measure_time.py <Ordner> [<Ordner> ...]` bauen, das Windows-Skript ruft genau das auf: Median und langsamster Dart aus Regeln, 3D-Dart und 0,3 s Ruhe, ein Prozess, absolute Pfade, Umlaute auf cp1252-Konsole, Exit ungleich 0 bei Fehler
-6. `CLAUDE.md` (Aufbau), `docs/bedienung.md`
+Ausgewertet in [`design.md`](design.md#würfe-vom-2027-01-01). Geworfen mit der installierten v0.1.0, nicht mit dem Repo-Stand.
 
-Teilmessungen mit `GENERIC_SHAPE`, ohne Schwelle, noch nichts eingestellt. Keine Abbruchgrenze ist vollständig gemessen:
+- `data/turns` enthält sie jetzt auch. Die Grenzen "190/191" und "347 echte Würfe" meinen nur `data/turns/20261229-*`, `turns-check` und `turns-check2`
+- `time_detection`, `measure_time` und `windows/helfer.py` nehmen den ganzen Ordner. Bei `vergleich` zählt alt gegen neu, das bleibt gültig
 
-| Messung | Ergebnis |
-|---|---|
-| 7 `real-*`, Achsen und Raster | 6 richtig, keiner im damaligen falschen Feld |
-| 7 `real-*`, freie Suche | 5 richtig |
-| 12 Würfe aus `data/turns` | 12 einig und richtig |
-| Langsamster Dart samt Ruhe, Mac | etwa 0,9 s, die Windows-Grenze von 1 s ist damit gefährdet |
+## Beim Weiterarbeiten beachten
 
-## Windows-Paket
+- 3D-Branch und PR 1 haben Konflikte in `CLAUDE.md`, `docs/bedienung.md`, `tests/test_browser.py`, keine im Code
+- `fit_dart` braucht die leere Scheibe und erkennt "nur ein steckender Dart bewegt" nicht selbst
+- `session.py` ändern auch `cricket-clock`, `camera-reconnect` und `hold-unclear-dart`
+- `.agents/worktrees/2027-01-01-3d-dart-second-opinion-entwuerfe` ist überholt, kann weg
 
-Vom Nutzer gewünscht: Anleitung, mit der eine Claude-Sitzung am Windows-Rechner durch Zeitmessung (Task 01, 03) und Abnahme (Task 06) führt, möglichst viel automatisch.
+## Antworten des Nutzers
 
-- Entwurf in `.agents/worktrees/2027-01-01-3d-dart-second-opinion-entwuerfe/windows/`: `anleitung.md`, `helfer.py`, `test_helfer.py`. Ziel: `windows/` in diesem Änderungsordner, auf `main`
-- Geprüft: Ruff und 13 Tests am Mac. Nie gelaufen: die Befehle im Ganzen, irgendetwas unter Windows. Anleitung noch nicht gegengelesen
-- Weiter: in einem temporären Klon mit Platzhalter für `measure_time.py` `faellig`, `vorbereiten`, `zeit`, `stand`, `auswerten` durchspielen, `meta.json` dabei mit Zusatzschlüsseln `shape` und `check`. `werfen` und `kalibrieren` öffnen Kameras, am Mac nicht starten. Ergebnisdateien auf Nutzernamen und Pfade prüfen
-- Danach auf `main` ablegen und `test_helfer.py` über `windows.yml` mit `--ref main` laufen lassen
-- Der alte Stand (`319aa27`) ignoriert unbekannte Schlüssel in `meta.json`, nur gelesen, nicht ausgeführt
-- `data/turns*` fehlt am Windows-Rechner vermutlich (Aufnahmen tragen Kamera-IDs vom Mac). Dann misst das Skript an `tests/fixtures`
-
-## Offene Fragen an den Nutzer
-
-- Zahl der erträglichen unnötigen Hinweise, spätestens vor Task 06 (`design.md#offen`)
-- Liegen `data/turns*` am Windows-Rechner? Sonst kopieren oder an den Fixtures messen
-
-## Festgelegt
-
-- Subagenten: Claude Sonnet. Trefferquoten an `data/` nur am Mac messbar, weil nicht in Git; Browsertests nur in GitHub Actions. Dem Nutzer so mitgeteilt, kein Einwand
+- Prüfhinweise: keine Grenze vorab, nach den 100 Würfen entscheiden
+- Einbau des 3D-Darts erst nach der Zeitmessung am Windows-Rechner
+- Ob `data/turns*` vom Mac am Windows-Rechner liegt, prüft die Anleitung
+- Trefferquoten nur am Mac (`data/`), UI-Tests nur in GitHub Actions
+- Agenten: nur Sonnet
+- Bilder der Aufnahmen: nach der Auswahl der Testfälle aus `main` nehmen (Task 10)

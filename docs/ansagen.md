@@ -12,7 +12,7 @@ Andere Stimme: [künstlich erzeugen](#mit-künstlicher-stimme) oder [selbst aufn
 
 Feste Reihenfolge, 182 Ansagen:
 
-1. Zahlen 0 bis 180 aufsteigend, ohne 163, 166, 169, 172, 173, 175, 176, 178, 179 (mit 3 Darts nicht möglich)
+1. "No score!" für 0 Punkte (Datei `no_score.mp3`), dann die Zahlen 1 bis 180 aufsteigend, ohne 163, 166, 169, 172, 173, 175, 176, 178, 179 (mit 3 Darts nicht möglich)
 2. "Game On"
 3. "Game Shot"
 4. "Game Shot and the Match"
@@ -43,16 +43,16 @@ Danach wie unten schneiden, das Skript nennt den Befehl je Datei. Der erste Aufr
 
 - Ruhiger Raum, gleicher Abstand zum Mikrofon, z. B. Sprachmemos am Handy.
 - Nach jeder Ansage etwa 1 s Pause, innerhalb einer Ansage nicht stocken.
-- Am besten in Abschnitten, etwa 0 bis 60, 61 bis 120, 121 bis "Camera three is back".
+- Am besten in Abschnitten, etwa "No score!" bis 60, 61 bis 120, 121 bis "Camera three is back".
 - Verhaspelt: die Aufnahme neu beginnen oder die falschen Stücke vorher in einem Audioeditor herausschneiden.
 - Aufnahmen nach `data/ansagen/` legen (nicht in Git).
 
 ## Schneiden
 
-Je Aufnahme den Abschnitt als `DATEI=VON..BIS` angeben. `VON` und `BIS` sind Zahlen oder `game-on`, `game-shot`, `match`, `du-brauchst`, `camera-1-black` bis `camera-3-back`. Ohne Angabe deckt die Datei die ganze Liste ab.
+Je Aufnahme den Abschnitt als `DATEI=VON..BIS` angeben. `VON` und `BIS` sind Zahlen oder `no_score`, `game-on`, `game-shot`, `match`, `du-brauchst`, `camera-1-black` bis `camera-3-back`. Ohne Angabe deckt die Datei die ganze Liste ab.
 
 ```sh
-uv run python tools/cut_calls.py data/ansagen/teil1.m4a=0..60 \
+uv run python tools/cut_calls.py data/ansagen/teil1.m4a=no_score..60 \
   data/ansagen/teil2.m4a=61..120 data/ansagen/teil3.m4a=121..camera-3-back
 ```
 

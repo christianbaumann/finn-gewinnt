@@ -41,7 +41,7 @@ def kokoro() -> Speak:
     pipeline = KPipeline(lang_code=BRITISH_ENGLISH, repo_id=MODEL)
 
     def speak(text: str) -> np.ndarray:
-        chunks = pipeline(f"{text}.", voice=VOICE)
+        chunks = pipeline(text if text.endswith("!") else f"{text}.", voice=VOICE)
         return np.concatenate([np.asarray(chunk.audio) for chunk in chunks])
 
     return speak
