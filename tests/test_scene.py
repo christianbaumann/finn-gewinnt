@@ -1,9 +1,21 @@
 """Ereignisse der Szene aus Bildfolgen der aufgenommenen Würfe."""
 
+from itertools import permutations
+
 import cv2
 import numpy as np
 import pytest
-from sequence import FIXTURES, FRAME_S, Clock, blacked, bumped, calibrations, hand, throw
+from sequence import (
+    FIXTURES,
+    FRAME_S,
+    Clock,
+    blacked,
+    bumped,
+    calibrations,
+    edge_darts,
+    hand,
+    throw,
+)
 
 from finn_gewinnt import storage
 from finn_gewinnt.domain import board
@@ -26,8 +38,8 @@ MAX_DELAY_S = 0.5
 
 
 class Player:
-    def __init__(self):
-        self.scene, self.clock = Scene(calibrations()), Clock()
+    def __init__(self, cameras=None):
+        self.scene, self.clock = Scene(cameras or calibrations()), Clock()
         self.events = []
 
     def show(self, images, seconds=0.6):
@@ -145,6 +157,50 @@ def test_next_turn_with_darts_still_stuck(player):
     player.show(throw(2, "after")).show(throw(1, "before"))
 
     assert player.fields == ["D20", "D6"]
+    assert player.pulled == 1
+
+
+def edge_player(order):
+    """Nach drei Randdarts, dazu die Bilder: leer, ein, zwei, drei Darts."""
+    steps = edge_darts(order)
+    player = Player(calibrations("edge-darts")).show(steps[0])
+    for images in steps[1:]:
+        player.show(images)
+    return player, steps
+
+
+@pytest.mark.parametrize("order", list(permutations(range(3))))
+def test_edge_darts_keep_the_turn_open_and_their_pull_is_no_hit(order):
+    player, (empty, *_) = edge_player(order)
+    assert player.pulled == 0
+    thrown = len(player.events)
+
+    player.show(empty)
+
+    assert all(isinstance(e, DartsPulled) for _, e in player.events[thrown:])
+
+
+@pytest.mark.parametrize("order", list(permutations(range(3))))
+def test_edge_darts_pulled_one_by_one_are_no_hits(order):
+    player, (empty, one, two, _) = edge_player(order)
+    thrown = len(player.events)
+
+    player.show(two).show(one).show(empty)
+
+    assert all(isinstance(e, DartsPulled) for _, e in player.events[thrown:])
+    player.show(empty).show(two)
+    assert np.array_equal(player.events[-1][1].shot.empty["cam2"], empty["cam2"])
+
+
+def test_new_holes_do_not_keep_the_turn_open(player):
+    holes = {name: image.copy() for name, image in throw(1, "before").items()}
+    for name, calibration in calibrations().items():
+        for point in calibration.project(np.array([(0.0, 102.0), (60.0, 0.0), (-30.0, -80.0)])):
+            cv2.circle(holes[name], tuple(int(v) for v in point), 5, (0, 0, 0), -1)
+
+    player.show(throw(1, "after")).show(holes)
+
+    assert player.fields == ["D20"]
     assert player.pulled == 1
 
 

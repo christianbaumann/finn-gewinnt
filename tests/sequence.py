@@ -26,8 +26,8 @@ def blacked(images: Images, *names: str) -> Images:
     return {n: np.zeros_like(i) if n in names else i for n, i in images.items()}
 
 
-def calibrations() -> dict:
-    saved = storage.load_calibrations(FIXTURES / "dart-01")
+def calibrations(folder: str = "dart-01") -> dict:
+    saved = storage.load_calibrations(FIXTURES / folder)
     return {name: calibration for name, (_, calibration) in saved.items()}
 
 
@@ -65,3 +65,24 @@ def bumped(images: Images, empty: Images, stuck: Images, shift_px: int = 8) -> I
         moved[target] = np.roll(stuck[name], shift_px, axis=1)[target]
         result[name] = moved
     return result
+
+
+# Spaltengrenzen je Kamera, die in fixtures/edge-darts die drei Randdarts trennen
+EDGE_STRIPS = {"cam2": (0, 850, 945, 1280), "cam3": (0, 300, 352, 1280)}
+
+
+def edge_darts(order: tuple[int, int, int]) -> list[Images]:
+    """Echte Aufnahme mit 3 Darts neben der Wertung: leer, dann je ein Dart mehr.
+
+    `order` ordnet den Darts aus cam2 die Streifen in cam3 zu.
+    """
+    folder = FIXTURES / "edge-darts"
+    empty, stuck = (storage.load_images(folder, label) for label in ("empty", "stuck"))
+    steps = [empty]
+    for number in range(3):
+        images = {name: image.copy() for name, image in steps[-1].items()}
+        for name, strip in (("cam2", number), ("cam3", order[number])):
+            left, right = EDGE_STRIPS[name][strip : strip + 2]
+            images[name][:, left:right] = stuck[name][:, left:right]
+        steps.append(images)
+    return steps

@@ -206,6 +206,8 @@ class Scene:
         self._reference: Images | None = None
         # Bilder der leeren Scheibe, das letzte wird laufend nachgeführt
         self._empties: list[Images] = []
+        # Erste leere Scheibe der Aufnahme, weiter darf sich die nachgeführte nicht entfernen
+        self._anchor: Images = {}
         self._still_since = 0.0
         self._occupied = False
         self._rebase_pending = False
@@ -309,7 +311,7 @@ class Scene:
             self.phase = Phase.QUIET
             return None
         if self._reference is None:
-            self._reference, self._empties = images, [images]
+            self._reference, self._empties, self._anchor = images, [images], images
         return self._evaluate(images, now)
 
     def _evaluate(self, images: Images, now: float) -> Event | None:
@@ -319,9 +321,9 @@ class Scene:
         if max(counts.values()) < MIN_CHANGE_PX:
             self._follow(images)
             return None
-        if self._is_empty_again(images):
+        if self._is_empty_again(images, changes):
             pulled = self._occupied
-            self._start_empty(images)
+            self._start_empty(images, pulled)
             return DartsPulled() if pulled else None
         if any(counts[n] > HAND_SHARE * self._discs[n].sum() for n in counts):
             self.phase = Phase.HAND
@@ -334,6 +336,9 @@ class Scene:
         removal = self._is_removal(images, changes)
         before, self._reference = self._reference, images
         if removal:
+            # Ein Rest nach dem Ziehen ist weg: wieder ein frisches Leerbild
+            if not self._occupied and self._looks_like(self._empties[0], images, MIN_CHANGE_PX):
+                self._start_empty(images, pulled=True)
             return None
         # Auch Kameras ohne Änderung in der Scheibe: dort kann der Dart darüber hinausragen
         return self._new_dart(before, images, list(counts))
@@ -343,16 +348,28 @@ class Scene:
         self._reference = images
         if self._rebase_pending:
             self._rebase(images)
-        # Nur solange es der leeren Scheibe gleicht, sonst gälte ein Dart als leer
-        elif not self._occupied and not self._differs(self._empties[-1], images, MIN_CHANGE_PX):
+        elif not self._occupied and self._only_light_changed(images):
             self._readmit(images)
-            self._empties[-1] = images
+            self._empties = [self._empties[0], images]
 
-    def _is_empty_again(self, images: Images) -> bool:
-        """Sind die Darts gezogen oder ist das Hindernis wieder weg?"""
+    def _only_light_changed(self, images: Images) -> bool:
+        """Gegenüber der letzten und der ersten leeren Scheibe, sonst gälte ein Dart als leer.
+
+        Randdarts liegen einzeln unter der Schwelle und wanderten sonst nacheinander hinein.
+        """
+        return not self._differs(self._empties[-1], images, MIN_CHANGE_PX) and self._looks_like(
+            self._anchor, images, MIN_CHANGE_PX
+        )
+
+    def _is_empty_again(self, images: Images, changes: Mapping[str, np.ndarray]) -> bool:
+        """Sind die Darts gezogen oder ist das Hindernis wieder weg?
+
+        Randdarts ändern so wenig, dass Ähnlichkeit allein nicht reicht.
+        """
         return any(
             (self._occupied or not self._looks_like(empty, self._reference))
             and self._looks_like(empty, images)
+            and self._returns_to(empty, images, changes)
             for empty in self._empties
         )
 
@@ -365,6 +382,7 @@ class Scene:
             *older, last = self._empties
             older = [self._complete(empty, back, images) for empty in older]
             self._empties = [*older, {**last, **back}]
+            self._anchor = self._complete(self._anchor, back, images)
         self._blank = self.black
 
     def _complete(self, empty: Images, back: Images, images: Images) -> Images:
@@ -377,8 +395,10 @@ class Scene:
             return {**empty, **{name: back[name] for name in missing}}
         return {name: image for name, image in empty.items() if name not in missing}
 
-    def _start_empty(self, images: Images) -> None:
-        self._reference, self._empties = images, [images]
+    def _start_empty(self, images: Images, pulled: bool) -> None:
+        # Nach dem Ziehen können noch Randdarts stecken: ihr Ziehen zeigt nur eine frühere leere
+        older = [e for e in self._empties[:1] if pulled and self._looks_like(e, images)]
+        self._reference, self._empties, self._anchor = images, [*older, images], images
         self._occupied = self._rebase_pending = False
         self._readmit(images)
 
@@ -386,23 +406,24 @@ class Scene:
         """Anderes Licht oder eine ruhende Hand, die bisherige leere Scheibe bleibt bekannt."""
         self._reference = images
         if not self._occupied:
-            self._empties = [self._empties[0], images]
+            self._empties, self._anchor = [self._empties[0], images], images
 
     def _rebase(self, images: Images) -> None:
         self._reference = images
-        self._empties = [self._empties[0], images]
+        self._empties, self._anchor = [self._empties[0], images], images
         self._occupied = self._rebase_pending = False
         self._readmit(images)
 
     def _is_removal(self, images: Images, changes: Mapping[str, np.ndarray]) -> bool:
-        """Sieht das Veränderte wieder aus wie die leere Scheibe?"""
-        for empty in self._empties:
-            off_empty = self._changes(self._relit(empty, images), images)
-            total = sum(changes[name].sum() for name in off_empty)
-            restored = sum((changes[name] & ~off).sum() for name, off in off_empty.items())
-            if restored > REMOVAL_SHARE * total:
-                return True
-        return False
+        """Sieht das Veränderte wieder aus wie eine leere Scheibe?"""
+        return any(self._returns_to(empty, images, changes) for empty in self._empties)
+
+    def _returns_to(self, empty: Images, images: Images, changes: Mapping[str, np.ndarray]) -> bool:
+        """Sieht das Veränderte wieder aus wie diese leere Scheibe?"""
+        off_empty = self._changes(self._relit(empty, images), images)
+        total = sum(changes[name].sum() for name in off_empty)
+        restored = sum((changes[name] & ~off).sum() for name, off in off_empty.items())
+        return restored > REMOVAL_SHARE * total
 
     def _new_dart(
         self, before: Images, after: Images, changed: list[str]
