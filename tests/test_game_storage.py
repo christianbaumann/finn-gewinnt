@@ -9,13 +9,13 @@ from sequence import calibrations
 from finn_gewinnt import game_storage
 from finn_gewinnt.cameras.source import RecordingError
 from finn_gewinnt.domain.board import SECTOR_DEGREES, SECTORS, BoardPoint, polar
-from finn_gewinnt.domain.game import (
+from finn_gewinnt.domain.match import (
     DuplicatePlayerError,
     EmptyNameError,
-    Game,
     ReservedNameError,
 )
 from finn_gewinnt.domain.turn import Confidence, Correction, Dart
+from finn_gewinnt.domain.x01 import X01
 from finn_gewinnt.game_storage import GameStorage, Status
 from finn_gewinnt.web.live_app import create_live_app
 from finn_gewinnt.web.session import LiveSession
@@ -42,7 +42,7 @@ def statuses(store):
 
 
 def test_saved_game_is_loaded_unchanged(store):
-    game = Game(NAMES, 3, turns=(DARTS, (), (Dart(),)))
+    game = X01(NAMES, 3, turns=(DARTS, (), (Dart(),)))
     store.save_game("20260101-120000", game, Status.RUNNING)
 
     assert GameStorage(store.folder).load_running_game() == ("20260101-120000", game, {})
@@ -53,8 +53,8 @@ def test_saved_game_is_loaded_unchanged(store):
 
 @pytest.mark.parametrize("status", [Status.FINISHED, Status.ABORTED])
 def test_ended_game_is_not_loaded_again(store, status):
-    store.save_game("1", Game(("Anna",), 1), Status.RUNNING)
-    store.save_game("2", Game(("Ben",), 1), status)
+    store.save_game("1", X01(("Anna",), 1), Status.RUNNING)
+    store.save_game("2", X01(("Ben",), 1), status)
 
     assert store.load_running_game() is None
 
@@ -67,21 +67,24 @@ def test_ended_game_is_not_loaded_again(store, status):
         b"[]",
         {"status": "läuft", "players": [1]},
         {"status": "läuft", "players": []},
+        {"status": "läuft", "players": ["Ben"], "type": "halma"},
+        {"status": "läuft", "players": ["Ben"], "type": []},
+        {"status": "läuft", "players": ["Ben"], "single_out": 1},
     ],
 )
 def test_unreadable_game_is_reported_and_skipped(store, caplog, content):
-    store.save_game("1", Game(("Anna",), 1), Status.RUNNING)
+    store.save_game("1", X01(("Anna",), 1), Status.RUNNING)
     if isinstance(content, dict):
         settings = {"legs_to_win": 1, "play_on": False, "turns": []}
         content = json.dumps(settings | content).encode()
     (store.folder / "games" / "2.json").write_bytes(content)
 
-    assert store.load_running_game() == ("1", Game(("Anna",), 1), {})
+    assert store.load_running_game() == ("1", X01(("Anna",), 1), {})
     assert "2.json" in caplog.text
 
 
 def test_failed_write_keeps_the_old_file(store, monkeypatch):
-    store.save_game("1", Game(("Anna",), 1), Status.RUNNING)
+    store.save_game("1", X01(("Anna",), 1), Status.RUNNING)
 
     def fail(*args):
         raise OSError("Platte voll")
@@ -89,14 +92,14 @@ def test_failed_write_keeps_the_old_file(store, monkeypatch):
     monkeypatch.setattr(Path, "replace", fail)
 
     with pytest.raises(RecordingError, match="Platte voll"):
-        store.save_game("1", Game(("Ben",), 1), Status.RUNNING)
+        store.save_game("1", X01(("Ben",), 1), Status.RUNNING)
     assert store.load_running_game()[1].players == ("Anna",)
 
 
 @pytest.mark.parametrize("name", [".", ".."])
 def test_game_rejects_names_that_cannot_be_removed(name):
     with pytest.raises(ReservedNameError):
-        Game((name,), 1)
+        X01((name,), 1)
 
 
 def test_new_game_never_takes_the_name_of_a_saved_one(store, monkeypatch):
@@ -109,7 +112,7 @@ def test_new_game_never_takes_the_name_of_a_saved_one(store, monkeypatch):
     names = []
     for player in ("Anna", "Ben", "Caro"):
         names.append(store.new_game_name())
-        store.save_game(names[-1], Game((player,), 1), Status.RUNNING)
+        store.save_game(names[-1], X01((player,), 1), Status.RUNNING)
 
     assert len(files(store)) == 3
     assert names == sorted(names)
@@ -334,7 +337,7 @@ def test_player_endpoints(store, tmp_path):
 
 
 def test_single_out_is_saved_and_older_games_play_double_out(store):
-    game = Game(NAMES, 1, single_out={NAMES[0]})
+    game = X01(NAMES, 1, single_out={NAMES[0]})
     store.save_game("1", game, Status.RUNNING)
 
     assert GameStorage(store.folder).load_running_game()[1] == game
@@ -344,3 +347,40 @@ def test_single_out_is_saved_and_older_games_play_double_out(store):
     files(store)[0].write_text(json.dumps(content), encoding="utf-8")
 
     assert GameStorage(store.folder).load_running_game()[1].single_out == frozenset()
+
+
+# Wie vor dem Umbau geschrieben: ohne `type`
+OLD_FILE = {
+    "status": "läuft",
+    "players": ["Anna", "Ben"],
+    "legs_to_win": 1,
+    "play_on": False,
+    "single_out": ["Ben"],
+    "turns": [
+        [
+            {
+                "field": "T20",
+                "position": [0.0, 102.0],
+                "cameras": 3,
+                "confidence": "sicher",
+                "correction": None,
+                "by_hand": False,
+            }
+        ]
+    ],
+    "confirmed": {},
+}
+
+
+def test_game_saved_without_a_type_is_501_and_goes_on(store, tmp_path):
+    (store.folder / "games").mkdir()
+    (store.folder / "games" / "1.json").write_text(json.dumps(OLD_FILE), encoding="utf-8")
+    client = client_for(store, tmp_path)
+
+    game = client.get("/api/state").json()["game"]
+    assert (game["type"], game["thrower"], game["players"][0]["rest"]) == ("x01", "Ben", 441)
+
+    take(client, T19)
+
+    saved = json.loads(files(store)[0].read_text(encoding="utf-8"))
+    assert (saved["type"], saved["single_out"], len(saved["turns"])) == ("x01", ["Ben"], 2)

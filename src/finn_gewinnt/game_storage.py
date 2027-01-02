@@ -4,16 +4,20 @@ import json
 import logging
 import threading
 from collections.abc import Mapping
+from dataclasses import replace
 from datetime import datetime, timedelta
 from enum import Enum
 from pathlib import Path
 
 from finn_gewinnt.cameras.source import RecordingError
 from finn_gewinnt.domain.board import BoardPoint
-from finn_gewinnt.domain.game import DuplicatePlayerError, Game, GameError, check_name
+from finn_gewinnt.domain.games import DEFAULT_TYPE, create
+from finn_gewinnt.domain.match import DuplicatePlayerError, GameError, Match, check_name
 from finn_gewinnt.domain.turn import Confidence, Correction, Dart
 
 NAME_FORMAT = "%Y%m%d-%H%M%S-%f"
+# Felder einer Spieldatei, alle übrigen sind Einstellungen der Spielart
+COMMON_KEYS = frozenset(("status", "type", "players", "legs_to_win", "turns", "confirmed"))
 
 log = logging.getLogger(__name__)
 
@@ -84,35 +88,35 @@ class GameStorage:
     def save_game(
         self,
         name: str,
-        game: Game,
+        game: Match,
         status: Status,
         confirmed: Mapping[int, Path] | None = None,  # Nummer der Aufnahme und ihr Ordner
     ) -> None:
         content = {
             "status": status.value,
+            "type": game.type,
             "players": game.players,
             "legs_to_win": game.legs_to_win,
-            "play_on": game.play_on,
-            "single_out": sorted(game.single_out),
+            **game.options(),
             "turns": [[_dart_entry(dart) for dart in darts] for darts in game.turns],
             "confirmed": {str(turn): str(folder) for turn, folder in (confirmed or {}).items()},
         }
         _write(self._games / f"{name}.json", content)
 
-    def load_running_game(self) -> tuple[str, Game, dict[int, Path]] | None:
+    def load_running_game(self) -> tuple[str, Match, dict[int, Path]] | None:
         """Das jüngste lesbare Spiel, wenn es noch läuft. Namen sind nach der Zeit sortiert."""
         for path in sorted(self._games.glob("*.json"), reverse=True):
             try:
                 content = json.loads(path.read_text(encoding="utf-8"))
                 status = Status(content["status"])
-                game = Game(
-                    tuple(content["players"]),
+                game = create(
+                    content.get("type", DEFAULT_TYPE),
+                    content["players"],
                     int(content["legs_to_win"]),
-                    bool(content["play_on"]),
-                    tuple(tuple(map(_dart, darts)) for darts in content["turns"]),
-                    # Ältere Dateien kennen nur Double Out
-                    frozenset(content.get("single_out", ())),
+                    {key: value for key, value in content.items() if key not in COMMON_KEYS},
                 )
+                turns = tuple(tuple(map(_dart, darts)) for darts in content["turns"])
+                game = replace(game, turns=turns)
                 # Ältere Dateien kennen keine bestätigten Aufnahmen
                 confirmed = {
                     int(turn): Path(folder) for turn, folder in content.get("confirmed", {}).items()

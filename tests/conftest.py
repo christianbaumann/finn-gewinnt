@@ -72,3 +72,12 @@ def faint_third_camera(monkeypatch):
         return find_dart_axis(*args)
 
     monkeypatch.setattr("finn_gewinnt.vision.scene.find_dart_axis", find)
+
+
+@pytest.fixture
+def page():
+    """Browserseite für die Browsertests, Helfer dazu in browser.py."""
+    from browser import open_page  # ohne Playwright werden nur diese Tests übersprungen
+
+    with open_page() as page:
+        yield page

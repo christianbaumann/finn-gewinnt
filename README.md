@@ -61,7 +61,7 @@ Später geht das auch während des Spiels über "Kalibrierung" auf der Spielseit
 
 Werfen, Ergebnis prüfen, bei Bedarf korrigieren und "Aufnahme bestätigen" (speichert die Bilder), Darts ziehen.
 
-Für 501 vorher "501 spielen" aufklappen, Spieler und Gewinn-Legs wählen, "Spiel starten". Mit dem Ziehen der Darts wird gewertet und der Nächste ist dran, "Rückgängig" holt die vorige Aufnahme zurück. Am Ende stehen Rangliste und Statistik. Spieler und laufendes Spiel bleiben nach einem Neustart erhalten.
+Für 501 vorher "Spielen" aufklappen, Spielart, Spieler und Gewinn-Legs wählen, "Spiel starten". Mit dem Ziehen der Darts wird gewertet und der Nächste ist dran, "Rückgängig" holt die vorige Aufnahme zurück. Am Ende stehen Rangliste und Statistik. Spieler und laufendes Spiel bleiben nach einem Neustart erhalten.
 
 ![501 zu viert: Reste, Checkout-Vorschlag und erkannter Dart](docs/images/spiel.png)
 

@@ -1,14 +1,18 @@
-"""Ansagen: welche Änderung am Spielstand was sagt. Der Browser spielt nur ab."""
+"""Ansagen, die alle Spielarten teilen. Was eine Änderung sagt, legt `web/games/` fest.
+
+Der Browser spielt nur ab.
+"""
 
 import uuid
 from collections import deque
+from collections.abc import Callable
 from dataclasses import dataclass
+from typing import TypeVar
 
-from finn_gewinnt.domain.checkout import suggest_checkout
-from finn_gewinnt.domain.game import Standing
-from finn_gewinnt.domain.turn import MAX_DARTS
+from finn_gewinnt.domain.match import Standing
 
 NEED_DELAY_MS = 2000  # Pause nach dem Wechsel
+S = TypeVar("S", bound=Standing)
 KEPT_CALLS = 10  # der Browser fragt oft genug ab, je Änderung entstehen höchstens 5
 
 
@@ -26,6 +30,11 @@ class Call:
 
 GAME_ON = Call("game-on")
 NO_SCORE = Call("no_score")
+YOU_REQUIRE = Call("du-brauchst", NEED_DELAY_MS, pending=True)
+
+
+def finish_call(standing: Standing) -> Call:
+    return Call("match" if standing.over else "game-shot")
 
 
 def camera_call(camera: str, state: str) -> Call:
@@ -33,42 +42,19 @@ def camera_call(camera: str, state: str) -> Call:
     return Call(f"camera-{camera.removeprefix('cam')}-{state}", lasting=True)
 
 
-def announce(old: Standing, new: Standing) -> tuple[Call, ...]:
+def announce_change(
+    old: S,
+    new: S,
+    turn_call: Callable[[S], Call | None],  # was zur laufenden Aufnahme zu sagen ist
+    switch_calls: Callable[[S], tuple[Call, ...]],  # nach dem Werten einer Aufnahme
+) -> tuple[Call, ...]:
     """Ansagen für den Weg von einem Stand desselben Spiels zum nächsten."""
     if len(new.turns) < len(old.turns):
         return ()  # zurückgeholt
     if len(new.turns) > len(old.turns):
-        return _need(new)
-    spoken = _turn_call(new)
-    return (spoken,) if spoken and spoken != _turn_call(old) else ()
-
-
-def _turn_call(standing: Standing) -> Call | None:
-    """Was zur laufenden Aufnahme zu sagen ist."""
-    turn = standing.current
-    if not turn:
-        return None
-    if turn.bust:
-        return NO_SCORE
-    if turn.finish:
-        return Call("match" if standing.over else "game-shot")
-    if len(turn.darts) < MAX_DARTS:
-        return None
-    return Call(str(turn.points)) if turn.points else NO_SCORE
-
-
-def _need(standing: Standing) -> tuple[Call, ...]:
-    """Rest des Nächsten, nur wenn er mit einer Aufnahme zu beenden ist."""
-    if standing.over:
-        return ()
-    player = next(p for p in standing.players if p.name == standing.thrower)
-    rest = player.rest
-    if not suggest_checkout(rest, double_out=player.double_out):
-        return ()
-    return (
-        Call("du-brauchst", NEED_DELAY_MS, pending=True),
-        Call(str(rest), pending=True),
-    )
+        return switch_calls(new)
+    spoken = turn_call(new)
+    return (spoken,) if spoken and spoken != turn_call(old) else ()
 
 
 class CallLog:

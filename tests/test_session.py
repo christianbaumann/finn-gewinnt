@@ -8,7 +8,7 @@ from finn_gewinnt import accuracy, storage
 from finn_gewinnt.cameras.replay import ReplaySource
 from finn_gewinnt.cameras.source import CameraReadError, RecordingError
 from finn_gewinnt.domain.board import SECTOR_DEGREES, SECTORS, BoardPoint, polar, score_at
-from finn_gewinnt.domain.game import Game
+from finn_gewinnt.domain.x01 import X01
 from finn_gewinnt.vision.scene import recognize
 from finn_gewinnt.web import session as session_module
 from finn_gewinnt.web.live_app import create_live_app
@@ -312,7 +312,7 @@ MAXIMUM = (T20, T20, T20)
 
 
 def start(client, *players, legs=1, play_on=False):
-    body = {"players": players, "legs_to_win": legs, "play_on": play_on}
+    body = {"players": players, "legs_to_win": legs, "options": {"play_on": play_on}}
     return client.post("/api/game", json=body)
 
 
@@ -780,7 +780,7 @@ def test_session_with_cameras_is_not_simulated(session):
 def test_simulation_corrects_and_announces_like_with_cameras(turns):
     def play(source):
         session = LiveSession(source, {}, turns, {})
-        session.start_game(Game(("Anna", "Ben"), 1))
+        session.start_game(X01(("Anna", "Ben"), 1))
         session.add(1, BoardPoint(0, 0))
         session.add(1, None)
         session.correct(1, 0, BoardPoint(0, 102))
@@ -799,14 +799,30 @@ def test_simulation_corrects_and_announces_like_with_cameras(turns):
 
 
 def test_single_out_is_set_per_player_and_kept_for_a_rematch(client):
-    body = {"players": ["Anna", "Ben"], "legs_to_win": 1, "single_out": ["Ben"]}
+    body = {"players": ["Anna", "Ben"], "legs_to_win": 1, "options": {"single_out": ["Ben"]}}
     game = client.post("/api/game", json=body).json()["game"]
 
     assert [player["double_out"] for player in game["players"]] == [True, False]
 
 
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"type": "halma"}, "gibt es nicht"),
+        ({"options": {"play_on": "nein"}}, "passen nicht"),
+        ({"options": {"single_out": 1}}, "passen nicht"),
+    ],
+)
+def test_unknown_game_and_unusable_options_are_rejected(client, changes, message):
+    response = client.post("/api/game", json={"players": ["Anna"], "legs_to_win": 1} | changes)
+
+    assert response.status_code == 422
+    assert message in response.json()["detail"]
+    assert client.get("/api/state").json()["game"] is None
+
+
 def test_single_out_needs_a_player_of_the_game(client):
-    body = {"players": ["Anna"], "legs_to_win": 1, "single_out": ["Ben"]}
+    body = {"players": ["Anna"], "legs_to_win": 1, "options": {"single_out": ["Ben"]}}
 
     assert client.post("/api/game", json=body).status_code == 422
 
@@ -838,13 +854,13 @@ def test_black_camera_is_reported_once_and_so_is_its_return(session, source, cap
 def test_game_start_announces_the_black_camera_again(session, source):
     play(session, source, DARK)
 
-    session.start_game(Game(("Anna",), 1))
+    session.start_game(X01(("Anna",), 1))
     play(session, source, DARK)
 
     assert files(session) == ["game-on.mp3", "camera-1-black.mp3"]
 
     play(session, source, throw(1, "before"))
-    session.start_game(Game(("Anna",), 1))
+    session.start_game(X01(("Anna",), 1))
 
     assert files(session)[-2:] == ["camera-1-back.mp3", "game-on.mp3"]
 
@@ -852,7 +868,7 @@ def test_game_start_announces_the_black_camera_again(session, source):
 # Der Browser spielt nur, was noch in der Liste steht
 def test_starting_and_ending_a_game_keep_unplayed_camera_calls(session, source):
     play(session, source, DARK, throw(1, "before"))
-    session.start_game(Game(("Anna",), 1))
+    session.start_game(X01(("Anna",), 1))
     expected = ["camera-1-black.mp3", "camera-1-back.mp3", "game-on.mp3"]
 
     assert files(session) == expected

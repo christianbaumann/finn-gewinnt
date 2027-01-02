@@ -5,7 +5,7 @@ import threading
 from collections import deque
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
@@ -15,9 +15,7 @@ import numpy as np
 from finn_gewinnt import storage
 from finn_gewinnt.cameras.source import CameraError, FrameSource, RecordingError
 from finn_gewinnt.domain.board import BoardPoint
-from finn_gewinnt.domain.checkout import suggest_checkout
-from finn_gewinnt.domain.game import Game
-from finn_gewinnt.domain.statistics import statistics
+from finn_gewinnt.domain.match import Match
 from finn_gewinnt.domain.turn import (
     MAX_DARTS,
     Correction,
@@ -28,7 +26,8 @@ from finn_gewinnt.domain.turn import (
 from finn_gewinnt.game_storage import GameStorage, Status
 from finn_gewinnt.vision.calibration import Calibration, ImageLine
 from finn_gewinnt.vision.scene import DartsPulled, NewDart, Scene, Shot, Unrecognized
-from finn_gewinnt.web.calls import GAME_ON, CallLog, announce, camera_call
+from finn_gewinnt.web.calls import GAME_ON, CallLog, camera_call
+from finn_gewinnt.web.games import view_of
 
 RETRY_S = 1.0
 # So viele gewertete Aufnahmen behalten ihre Bilder für "Rückgängig", je etwa 40 MB
@@ -76,44 +75,20 @@ def _dart_state(dart: Dart) -> dict:
     }
 
 
-def _result_state(game: Game) -> dict:
-    return {
-        "ranked": len(game.players) > 1,  # allein gibt es keine Rangliste
-        "players": [asdict(player) for player in statistics(game)],
-    }
-
-
-def _game_state(game: Game, darts: tuple[Dart, ...]) -> dict:
-    """Spielstand mit der laufenden Aufnahme als Vorschau."""
+def _game_state(game: Match, darts: tuple[Dart, ...]) -> dict:
+    """Spielstand mit der laufenden Aufnahme als Vorschau, ergänzt um die der Spielart."""
     standing = game.standing(darts)
-    way = None
-    if not (standing.over or standing.bust or standing.finish):
-        player = next(p for p in standing.players if p.name == standing.thrower)
-        way = suggest_checkout(player.rest, MAX_DARTS - len(darts), player.double_out)
+    view = view_of(game)
     return {
+        "type": game.type,
         "leg": standing.leg,
         "legs_to_win": game.legs_to_win,
-        "play_on": game.play_on,
         "thrower": standing.thrower,
         "winner": standing.winner,
         "over": standing.over,
         # Erst nach dem Werten, eine Vorschau lässt sich noch korrigieren
-        "result": _result_state(game) if standing.over and not standing.current else None,
-        "bust": standing.bust,
-        "finish": standing.finish,
-        "checkout": [score.label for score in way] if way else None,
-        "lead": None if standing.over else standing.lead,
-        "players": [
-            {
-                "name": player.name,
-                "rest": player.rest,
-                "legs": player.legs,
-                "average": player.average_game,
-                "last_turn": player.last_turn,
-                "double_out": player.double_out,
-            }
-            for player in standing.players
-        ],
+        "result": view.result(game) if standing.over and not standing.current else None,
+        **view.state(game, standing, darts),
     }
 
 
@@ -172,11 +147,11 @@ class LiveSession:
         self._thread = threading.Thread(target=self._run, daemon=True)
 
     @property
-    def _game(self) -> Game | None:
+    def _game(self) -> Match | None:
         return self._stored_game
 
     @_game.setter
-    def _game(self, game: Game | None) -> None:
+    def _game(self, game: Match | None) -> None:
         """Jede Änderung am Spiel läuft hier durch und wird gespeichert."""
         previous, self._stored_game = self._stored_game, game
         if game:
@@ -186,7 +161,7 @@ class LiveSession:
         elif previous and not previous.standing().over:
             self._keep(previous, Status.ABORTED)
 
-    def _keep(self, game: Game, status: Status) -> None:
+    def _keep(self, game: Match, status: Status) -> None:
         if not self.store:
             return
         try:
@@ -239,7 +214,7 @@ class LiveSession:
             self._scene.next_turn()
             self._finish_turn(count_empty=True)
 
-    def start_game(self, game: Game) -> None:
+    def start_game(self, game: Match) -> None:
         """Beginnt mit leerer Aufnahme, was schon steckt, zählt nicht."""
         with self._lock:
             self._game = None
@@ -339,7 +314,8 @@ class LiveSession:
             if self._game and (self._game, self._turn.darts) != (game, darts):
                 self._calls.drop_pending()
                 old = game.standing(darts)
-                self._calls.add(*announce(old, self._game.standing(self._turn.darts)))
+                new = self._game.standing(self._turn.darts)
+                self._calls.add(*view_of(self._game).announce(old, new))
 
     def _report_black(self) -> None:
         """Sagt Ausfall und Rückkehr einer Kamera an und schreibt sie ins Log."""

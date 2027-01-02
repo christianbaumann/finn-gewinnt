@@ -1,6 +1,7 @@
 """HTTP-Schnittstelle der Live-Anzeige."""
 
 from collections.abc import Callable
+from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
@@ -11,7 +12,8 @@ from pydantic import BaseModel, FiniteFloat
 from finn_gewinnt.cameras.source import RecordingError
 from finn_gewinnt.domain import board
 from finn_gewinnt.domain.board import BoardPoint
-from finn_gewinnt.domain.game import Game, GameError
+from finn_gewinnt.domain.games import DEFAULT_TYPE, create
+from finn_gewinnt.domain.match import GameError
 from finn_gewinnt.domain.turn import TurnFullError, UnknownDartError
 from finn_gewinnt.game_storage import GameStorage
 from finn_gewinnt.web.app import ALLOWED_HOSTS, STATIC_DIR, jpeg, revalidate, start_page
@@ -45,8 +47,8 @@ class TurnBody(BaseModel):
 class GameBody(BaseModel):
     players: tuple[str, ...]  # in Startreihenfolge
     legs_to_win: int
-    play_on: bool = False
-    single_out: frozenset[str] = frozenset()
+    type: str = DEFAULT_TYPE
+    options: dict[str, Any] = {}  # Einstellungen der Spielart
 
 
 class PlayerBody(BaseModel):
@@ -155,7 +157,7 @@ def create_live_app(
 
     @app.post("/api/game")
     def start_game(body: GameBody) -> dict:
-        game = Game(body.players, body.legs_to_win, body.play_on, single_out=body.single_out)
+        game = create(body.type, body.players, body.legs_to_win, body.options)
         session.start_game(game)
         return session.snapshot()
 

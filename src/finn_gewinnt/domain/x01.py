@@ -1,39 +1,15 @@
 """501: Aus Spielern und Aufnahmen folgt der Spielstand."""
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
+from typing import Any, ClassVar, Self
 
+from finn_gewinnt.domain.match import GameError, Match, OptionsError, Replay
+from finn_gewinnt.domain.match import Standing as MatchStanding
 from finn_gewinnt.domain.turn import MAX_DARTS, Dart
 
 START_REST = 501
-MAX_PLAYERS = 4
 MIN_PLAY_ON_PLAYERS = 3
-# Als Teil einer URL fallen sie weg, der Spieler ließe sich nicht mehr entfernen
-RESERVED_NAMES = (".", "..")
-
-
-class GameError(Exception):
-    pass
-
-
-class PlayerCountError(GameError):
-    pass
-
-
-class EmptyNameError(GameError):
-    pass
-
-
-class ReservedNameError(GameError):
-    pass
-
-
-class DuplicatePlayerError(GameError):
-    pass
-
-
-class LegsError(GameError):
-    pass
 
 
 class PlayOnError(GameError):
@@ -41,14 +17,6 @@ class PlayOnError(GameError):
 
 
 class SingleOutError(GameError):
-    pass
-
-
-class GameOverError(GameError):
-    pass
-
-
-class NothingToUndoError(GameError):
     pass
 
 
@@ -79,22 +47,16 @@ class PlayerStanding:
     double_out: bool
 
 
-@dataclass(frozen=True)
-class Standing:
+@dataclass(frozen=True, kw_only=True)
+class Standing(MatchStanding):
     """Stand im angezeigten Leg. Nach dem Spielende bleibt das letzte Leg stehen.
 
     Ist ein Leg gewertet und das Spiel nicht zu Ende, steht schon das nächste da:
     `leg_winner` und `finishes` sind dann leer.
     """
 
-    leg: int
-    thrower: str | None  # None erst, wenn auch die letzte Aufnahme gewertet ist
     players: tuple[PlayerStanding, ...]
     finishes: tuple[str, ...]  # in diesem Leg, in der Reihenfolge des Finishs
-    winner: str | None
-    over: bool
-    turns: tuple[TurnResult, ...]  # gewertete Aufnahmen
-    current: TurnResult | None  # Vorschau der laufenden Aufnahme
 
     @property
     def leg_winner(self) -> str | None:
@@ -118,43 +80,35 @@ class Standing:
 
 
 @dataclass(frozen=True)
-class Game:
-    players: tuple[str, ...]  # in Startreihenfolge
-    legs_to_win: int
+class X01(Match):
+    type: ClassVar[str] = "x01"
+
     play_on: bool = False  # bis alle fertig sind
-    turns: tuple[tuple[Dart, ...], ...] = ()
     single_out: frozenset[str] = frozenset()  # Spieler, die ohne Double ausmachen
 
     def __post_init__(self) -> None:
-        if not 1 <= len(self.players) <= MAX_PLAYERS:
-            raise PlayerCountError(f"Es spielen 1 bis {MAX_PLAYERS} Spieler.")
-        names = tuple(name.strip() for name in self.players)
-        object.__setattr__(self, "players", names)
-        for name in names:
-            check_name(name)
-        if len(set(names)) < len(names):
-            raise DuplicatePlayerError("Jeder Name darf nur einmal vorkommen.")
+        super().__post_init__()
         single_out = frozenset(name.strip() for name in self.single_out)
         object.__setattr__(self, "single_out", single_out)
-        if not single_out <= set(names):
+        if not single_out <= set(self.players):
             raise SingleOutError("Single Out gibt es nur für Spieler im Spiel.")
-        if self.legs_to_win < 1:
-            raise LegsError("Es braucht mindestens 1 Gewinn-Leg.")
         if self.play_on and (self.legs_to_win > 1 or len(self.players) < MIN_PLAY_ON_PLAYERS):
             raise PlayOnError(
                 f'"Bis alle fertig sind" gibt es nur mit 1 Leg ab {MIN_PLAY_ON_PLAYERS} Spielern.'
             )
 
-    def finish_turn(self, darts: Iterable[Dart]) -> "Game":
-        if self.standing().over:
-            raise GameOverError("Das Spiel ist zu Ende.")
-        return replace(self, turns=(*self.turns, tuple(darts)))
+    @classmethod
+    def from_options(
+        cls, players: Iterable[str], legs_to_win: int, options: Mapping[str, Any]
+    ) -> Self:
+        play_on = options.get("play_on", False)
+        single_out = options.get("single_out", ())
+        if not isinstance(play_on, bool) or isinstance(single_out, str):
+            raise OptionsError("Die Einstellungen passen nicht zu 501.")
+        return cls(tuple(players), legs_to_win, play_on=play_on, single_out=frozenset(single_out))
 
-    def undo(self) -> tuple["Game", tuple[Dart, ...]]:
-        """Das Spiel ohne die letzte Aufnahme und deren Darts."""
-        if not self.turns:
-            raise NothingToUndoError("Es gibt keine Aufnahme zum Zurückholen.")
-        return replace(self, turns=self.turns[:-1]), self.turns[-1]
+    def options(self) -> dict[str, Any]:
+        return {"play_on": self.play_on, "single_out": sorted(self.single_out)}
 
     def standing(self, current: Iterable[Dart] = ()) -> Standing:
         """Rechnet alle Aufnahmen durch, `current` zählt nur als Vorschau."""
@@ -206,11 +160,8 @@ class _Score:
 
 
 @dataclass
-class _Replay:
-    game: Game
-    leg: int = 1
-    thrower: int = 0
-    over: bool = False
+class _Replay(Replay):
+    game: X01
     finishes: list[str] = field(default_factory=list)
     turns: list[TurnResult] = field(default_factory=list)
 
@@ -226,9 +177,9 @@ class _Replay:
         if self.over:
             return
         if result.finish and not self.game.play_on:
-            self._next_leg()
+            self.next_leg()
         else:
-            self._next_thrower()
+            self.next_thrower()
 
     def preview(self, darts: tuple[Dart, ...]) -> TurnResult:
         """Wertet die laufende Aufnahme, ohne weiterzugeben."""
@@ -240,16 +191,15 @@ class _Replay:
         return result
 
     def standing(self, current: TurnResult | None) -> Standing:
-        winner = self.finishes[0] if self.over else None
         return Standing(
-            self.leg,
-            None if self.over and not current else self.game.players[self.thrower],
-            tuple(score.standing() for score in self.scores),
-            tuple(self.finishes),
-            winner,
-            self.over,
-            tuple(self.turns),
-            current,
+            leg=self.leg,
+            thrower=None if self.over and not current else self.game.players[self.thrower],
+            players=tuple(score.standing() for score in self.scores),
+            finishes=tuple(self.finishes),
+            winner=self.finishes[0] if self.over else None,
+            over=self.over,
+            turns=tuple(self.turns),
+            current=current,
         )
 
     def _evaluate(self, darts: tuple[Dart, ...]) -> TurnResult:
@@ -292,24 +242,16 @@ class _Replay:
         else:
             self.over = player.legs >= self.game.legs_to_win
 
-    def _next_leg(self) -> None:
-        self.leg += 1
-        self.thrower = (self.leg - 1) % len(self.scores)
+    def next_leg(self) -> None:
+        super().next_leg()
         self.finishes.clear()
         for score in self.scores:
             score.new_leg()
 
-    def _next_thrower(self) -> None:
-        self.thrower = (self.thrower + 1) % len(self.scores)
+    def next_thrower(self) -> None:
+        super().next_thrower()
         while self.scores[self.thrower].name in self.finishes:
-            self.thrower = (self.thrower + 1) % len(self.scores)
-
-
-def check_name(name: str) -> None:
-    if not name:
-        raise EmptyNameError("Jeder Spieler braucht einen Namen.")
-    if name in RESERVED_NAMES:
-        raise ReservedNameError(f'"{name}" geht nicht als Name.')
+            super().next_thrower()
 
 
 def average(points: int, darts: int) -> float:

@@ -76,7 +76,7 @@
     <nav aria-label="Neu kalibrieren"></nav>
   </details>
   <details id="setup">
-    <summary>501 spielen</summary>
+    <summary>Spielen</summary>
     <form id="add-player">
       <label>Spieler <input id="name" autocomplete="off"></label>
       <button>Hinzufügen</button>
@@ -85,8 +85,9 @@
     <p>Es spielen, in dieser Reihenfolge:</p>
     <ol id="names"></ol>
     <form id="new-game">
+      <label>Spielart <select id="game-type" autocomplete="off"></select></label>
       <label>Gewinn-Legs <input id="legs-to-win" type="number" min="1" step="1" value="1" required></label>
-      <label><input id="play-on" type="checkbox"> bis alle fertig sind</label>
+      <span id="game-settings"></span>
       <button id="start">Spiel starten</button>
     </form>
     <p id="setup-notice" role="alert"></p>
@@ -96,24 +97,13 @@
       <span id="legs"></span>
       <span><button id="undo">Rückgängig</button> <button id="end">Beenden</button></span>
     </div>
-    <ul id="players"></ul>
+    <div id="score"></div>
     <p id="message" role="status"></p>
-    <div class="bar">
-      <span id="checkout"></span>
-      <span id="lead"></span>
-    </div>
+    <div id="score-hints" class="bar"></div>
   </section>
   <section id="result" hidden>
     <h2>Ergebnis</h2>
-    <table id="statistics">
-      <thead>
-        <tr>
-          <th id="place">Platz</th><th>Spieler</th><th>Ø</th><th>Ø je Leg</th><th>Höchste</th>
-          <th>100+</th><th>140+</th><th>180</th><th>Höchstes Finish</th><th>Doppelquote</th>
-        </tr>
-      </thead>
-      <tbody></tbody>
-    </table>
+    <div id="standings"></div>
     <button id="rematch">Revanche</button>
     <button id="new">Neues Spiel</button>
   </section>
@@ -152,6 +142,7 @@
   <script src="mode.js"></script>
   <script src="live.js"></script>
   <script src="game.js"></script>
+  <script src="games/x01.js"></script>
   <script src="players.js"></script>
   <script src="result.js"></script>
   <script src="calls.js"></script>

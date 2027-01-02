@@ -1,26 +1,38 @@
 """Bedienung der Kalibrierseite im echten Browser mit gespeicherten Bildern."""
 
 import contextlib
-import io
 import re
 import shutil
 import socket
 import threading
 import time
-import wave
-from contextlib import contextmanager
 
 import cv2
 import numpy as np
 import pytest
-import uvicorn
+from browser import (
+    S20,
+    T20,
+    TIMEOUT_MS,
+    Board,
+    add_players,
+    click_board,
+    enter_turn,
+    open_setup,
+    serve,
+    serve_calls,
+    settled,
+    sync_api,
+    throw_by_hand,
+    wait_for,
+)
 from conftest import FIXTURE
 from sequence import Clock, blacked, calibrations, throw
 
 from finn_gewinnt import cli, storage
 from finn_gewinnt.cameras import live
-from finn_gewinnt.domain.board import SECTOR_DEGREES, SECTORS, BoardPoint, polar
-from finn_gewinnt.domain.game import Game
+from finn_gewinnt.domain.board import BoardPoint
+from finn_gewinnt.domain.x01 import X01
 from finn_gewinnt.game_storage import GameStorage
 from finn_gewinnt.vision.calibration import click_points
 from finn_gewinnt.web import server, version_app
@@ -29,26 +41,6 @@ from finn_gewinnt.web.cameras import ReplayCatalog
 from finn_gewinnt.web.live_app import create_live_app
 from finn_gewinnt.web.server import choose_cameras, create_session_app
 from finn_gewinnt.web.session import LiveSession
-
-sync_api = pytest.importorskip("playwright.sync_api")
-TIMEOUT_MS = 60_000
-sync_api.expect.set_options(timeout=TIMEOUT_MS)  # sonst 5 s, zu wenig für langsame Rechner
-
-
-@contextmanager
-def serve(app):
-    sock = socket.socket()
-    sock.bind(("127.0.0.1", 0))
-    server = uvicorn.Server(uvicorn.Config(app, log_level="warning"))
-    thread = threading.Thread(target=server.run, args=([sock],), daemon=True)
-    thread.start()
-    while not server.started:
-        time.sleep(0.01)
-    try:
-        yield f"http://127.0.0.1:{sock.getsockname()[1]}"
-    finally:
-        server.should_exit = True
-        thread.join()
 
 
 class Player:
@@ -68,19 +60,6 @@ class Player:
 def url(tmp_path):
     with serve(create_app(ReplayCatalog(FIXTURE), tmp_path)) as server_url:
         yield server_url
-
-
-@pytest.fixture
-def page():
-    with sync_api.sync_playwright() as playwright:
-        try:
-            browser = playwright.chromium.launch()
-        except sync_api.Error:
-            pytest.skip("Chromium fehlt: uv run playwright install chromium")
-        page = browser.new_page(viewport={"width": 1400, "height": 1100})
-        page.set_default_timeout(TIMEOUT_MS)
-        yield page
-        browser.close()
 
 
 def click_image(page, point):
@@ -175,17 +154,6 @@ def test_live_page_shows_darts_and_lost_connection(page, tmp_path):
     expect(page.locator("#connection")).to_contain_text("Keine Verbindung")
 
 
-class Board:
-    """Kameras, deren Bild der Test während des Laufs wechselt."""
-
-    def __init__(self, images):
-        self.images, self.clock = images, Clock()
-
-    def read(self):
-        time.sleep(0.01)
-        return next(self.clock.frames(self.images))
-
-
 def test_two_players_start_a_game_and_throw(page, tmp_path):
     board = Board(throw(1, "before"))
     ids = {name: name for name in calibrations()}
@@ -199,7 +167,7 @@ def test_two_players_start_a_game_and_throw(page, tmp_path):
         expect(page.locator("#status")).to_have_text("0/3 Darts")
         expect(page.locator("#scoreboard")).to_be_hidden()
 
-        page.get_by_text("501 spielen").click()
+        open_setup(page)
         for count, name in enumerate(("Ben", "Caro", "Anna"), start=1):
             page.fill("#name", name)
             page.press("#name", "Enter")
@@ -270,13 +238,6 @@ def test_two_players_start_a_game_and_throw(page, tmp_path):
         session.stop()
 
 
-def throw_by_hand(session, *fields):
-    """Eine Aufnahme ohne Kameras, noch nicht gewertet. Felder als (Zahl, Radius)."""
-    turn = session.snapshot()["turn"]
-    for number, radius in fields:
-        session.add(turn, polar(radius, SECTORS.index(number) * SECTOR_DEGREES))
-
-
 def test_result_after_the_last_finish_offers_rematch_and_new_game(page, tmp_path):
     ids = {name: name for name in calibrations()}
     store = GameStorage(tmp_path)
@@ -300,12 +261,8 @@ def test_result_after_the_last_finish_offers_rematch_and_new_game(page, tmp_path
         page.goto(server_url)
         # Vor dem ersten Stand gestartet gälte "Game On" als alte Ansage
         sync_api.expect(page.locator("#status")).to_contain_text("Darts")
-        page.get_by_text("501 spielen").click()
-        for name in ("Anna", "Ben"):
-            page.fill("#name", name)
-            page.press("#name", "Enter")
-        # Erst mit beiden Namen in der Aufstellung starten, sie kommen vom Server
-        expect(page.locator("#names li")).to_have_count(2)
+        open_setup(page)
+        add_players(page, "Anna", "Ben")
         page.click("#start")
         players = page.locator("#players li")
         expect(players).to_have_count(2)
@@ -377,7 +334,7 @@ def test_saved_players_are_offered_as_text(page, tmp_path):
         session.start()
         expect = sync_api.expect
         page.goto(server_url)
-        page.get_by_text("501 spielen").click()
+        open_setup(page)
         expect(page.locator("#saved li span")).to_have_text([name])
         expect(page.locator("#names li")).to_have_count(0)
 
@@ -434,53 +391,6 @@ def test_newer_release_is_linked_only_in_the_installed_app(page, tmp_path, monke
             expect(footer).to_be_hidden()
 
 
-def tone(seconds=0.05):
-    """Kurze stille Tondatei, der Browser erkennt das Format am Inhalt."""
-    content = io.BytesIO()
-    with wave.open(content, "wb") as file:
-        file.setnchannels(1)
-        file.setsampwidth(2)
-        file.setframerate(8000)
-        file.writeframes(bytes(2 * round(8000 * seconds)))
-    return content.getvalue()
-
-
-def serve_calls(page, missing=(), long=()):
-    """Stellt erzeugte Tondateien bereit und sammelt die abgerufenen Namen."""
-    fetched = []
-
-    def answer(route):
-        folder, name = route.request.url.rsplit("/", 2)[1:]
-        prefix = "" if folder == "ansagen" else f"{folder}/"
-        fetched.append(prefix + name.removesuffix(".mp3"))
-        if fetched[-1] in missing:
-            route.fulfill(status=404)
-        else:
-            seconds = 60 if fetched[-1] in long else 0.05
-            route.fulfill(body=tone(seconds), content_type="audio/wav")
-
-    page.route("**/ansagen/*", answer)
-    page.route("**/ansagen-echt/*", answer)
-    return fetched
-
-
-def enter_turn(session, *positions):
-    for position in positions:
-        session.add(session.snapshot()["turn"], BoardPoint(*position))
-    session.next_turn()
-
-
-def wait_for(page, fetched, names):
-    for _ in range(200):
-        if len(fetched) >= len(names):
-            break
-        page.wait_for_timeout(100)
-    assert fetched == names
-
-
-T20, S20 = (0, 102), (0, 135)
-
-
 def test_calls_play_one_after_another_and_not_again_after_reload(page, tmp_path):
     ids = {name: name for name in calibrations()}
     store = GameStorage(tmp_path)  # ohne ihn gibt es keine Spielerrouten
@@ -491,7 +401,7 @@ def test_calls_play_one_after_another_and_not_again_after_reload(page, tmp_path)
         page.goto(server_url)
         # Vor dem ersten Stand gestartet gälte "Game On" als alte Ansage
         sync_api.expect(page.locator("#status")).to_contain_text("Darts")
-        page.get_by_text("501 spielen").click()
+        open_setup(page)
         page.fill("#name", "Anna")
         page.press("#name", "Enter")
         sync_api.expect(page.locator("#names li")).to_have_count(1)
@@ -530,7 +440,7 @@ HTMLMediaElement.prototype.play = function () {
 def test_blocked_sound_shows_a_button(page, tmp_path):
     ids = {name: name for name in calibrations()}
     session = LiveSession(Board(throw(1, "before")), calibrations(), tmp_path, ids)
-    session.start_game(Game(("Anna",), 1))
+    session.start_game(X01(("Anna",), 1))
     page.add_init_script(BLOCK_SOUND)
     with serve(create_live_app(session)) as server_url:
         session.start()
@@ -588,7 +498,7 @@ def test_ended_game_drops_the_pending_rest(page, tmp_path):
     ids = {name: name for name in calibrations()}
     session = LiveSession(Board(throw(1, "before")), calibrations(), tmp_path, ids)
     fetched = serve_calls(page)
-    session.start_game(Game(("Anna",), 1))
+    session.start_game(X01(("Anna",), 1))
     with serve(create_live_app(session)) as server_url:
         page.goto(server_url)
         sync_api.expect(page.locator("#players li")).to_have_count(1)
@@ -609,7 +519,7 @@ def test_paused_sound_does_not_stop_the_following(page, tmp_path):
     with serve(create_live_app(session)) as server_url:
         page.goto(server_url)
         sync_api.expect(page.locator("#status")).to_contain_text("Darts")
-        session.start_game(Game(("Anna",), 1))
+        session.start_game(X01(("Anna",), 1))
         page.wait_for_function("!player.paused && player.currentTime > 0")
 
         page.evaluate("player.pause()")
@@ -630,7 +540,7 @@ def test_recorded_180_plays_a_random_clip_and_is_remembered(page, tmp_path):
     session = LiveSession(Board(throw(1, "before")), calibrations(), tmp_path, ids)
     fetched = serve_calls(page)
     page.add_init_script(FIXED_RANDOM)
-    session.start_game(Game(("Anna", "Ben"), 1))
+    session.start_game(X01(("Anna", "Ben"), 1))
     with serve(create_live_app(session)) as server_url:
         expect = sync_api.expect
         page.goto(server_url)
@@ -650,7 +560,7 @@ def test_recorded_180_plays_a_random_clip_and_is_remembered(page, tmp_path):
         page.reload()
         expect(page.locator("#players li")).to_have_count(2)
         expect(page.locator("#voice")).to_have_value("recording")
-        session.start_game(Game(("Anna",), 1))
+        session.start_game(X01(("Anna",), 1))
         expected += ["game-on"]
         wait_for(page, fetched, expected)
         enter_turn(session, T20, T20, T20)
@@ -669,7 +579,7 @@ def test_recorded_180_plays_the_shipped_clip(page, tmp_path, random, clip):
     ids = {name: name for name in calibrations()}
     session = LiveSession(Board(throw(1, "before")), calibrations(), tmp_path, ids)
     page.add_init_script(f"Math.random = () => {random};")
-    session.start_game(Game(("Anna",), 1))
+    session.start_game(X01(("Anna",), 1))
     with serve(create_live_app(session)) as server_url:
         page.goto(server_url)
         sync_api.expect(page.locator("#players li")).to_have_count(1)
@@ -753,7 +663,7 @@ def test_recalibrating_all_cameras_from_a_running_game(page, tmp_path):
     data = tmp_path / "calibration"
     storage.save_calibration(data, images, ids, calibrations())
     session = LiveSession(Board(images), calibrations(), tmp_path / "turns", ids, images)
-    session.start_game(Game(("Anna", "Ben"), 1))
+    session.start_game(X01(("Anna", "Ben"), 1))
     enter_turn(session, T20)
     with serve(create_session_app(session, data)) as server_url:
         session.start()
@@ -823,28 +733,6 @@ def test_choosing_cameras_by_hand_ends_the_selection_server(page):
     assert chosen == [{"cam1": "cam2", "cam2": "cam1", "cam3": "cam3"}]
 
 
-def settled(page):
-    """Solange `live.js` auf eine Antwort wartet, verfällt der nächste Klick."""
-    page.wait_for_function("!busy")
-
-
-def click_board(page, number, radius, turned=0):
-    """Klick auf die Stelle der Scheibe in mm, wartet auf den gezählten Dart."""
-    point = polar(radius, SECTORS.index(number) * SECTOR_DEGREES + turned)
-    settled(page)
-    page.locator("#board").scroll_into_view_if_needed()
-    darts = page.locator("#board .marker")
-    count = darts.count()
-    at = page.locator("#board").evaluate(
-        "(svg, [x, y]) => { const p = new DOMPoint(x, y).matrixTransform(svg.getScreenCTM());"
-        " return [p.x, p.y]; }",
-        [point.x, -point.y],
-    )
-    page.mouse.click(*at)
-    sync_api.expect(darts).to_have_count(count + 1)
-    settled(page)  # auch vor "Nächste Aufnahme"
-
-
 def test_simulation_plays_a_leg_by_clicking_the_board(page, tmp_path):
     session = LiveSession(None, {}, tmp_path / "turns", {}, store=GameStorage(tmp_path))
     t20, t19, d12 = (20, 102), (19, 102), (12, 165)
@@ -857,7 +745,7 @@ def test_simulation_plays_a_leg_by_clicking_the_board(page, tmp_path):
             expect(page.locator(hidden)).to_be_hidden()
         expect(page.locator("#cameras img")).to_have_count(0)
 
-        page.get_by_text("501 spielen").click()
+        open_setup(page)
         page.fill("#name", "Anna")
         page.press("#name", "Enter")
         expect(page.locator("#names li")).to_have_count(1)
@@ -1020,7 +908,7 @@ def test_double_out_is_chosen_per_player(page, tmp_path):
         session.start()
         expect = sync_api.expect
         page.goto(server_url)
-        page.get_by_text("501 spielen").click()
+        open_setup(page)
         for name in ("Anna", "Ben"):
             page.fill("#name", name)
             page.press("#name", "Enter")

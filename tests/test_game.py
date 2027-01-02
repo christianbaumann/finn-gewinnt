@@ -1,18 +1,16 @@
 import pytest
 
 from finn_gewinnt.domain.board import SECTOR_DEGREES, SECTORS, polar
-from finn_gewinnt.domain.game import (
+from finn_gewinnt.domain.match import (
     DuplicatePlayerError,
     EmptyNameError,
-    Game,
     GameOverError,
     LegsError,
     NothingToUndoError,
     PlayerCountError,
-    PlayOnError,
-    SingleOutError,
 )
 from finn_gewinnt.domain.turn import Dart
+from finn_gewinnt.domain.x01 import X01, PlayOnError, SingleOutError
 
 # Radien mitten im Feld
 RADII = {"S": 130, "T": 102, "D": 165}
@@ -37,18 +35,18 @@ TO_32 = (MAXIMUM, MAXIMUM, "T20 9 D20")
 TO_50 = (MAXIMUM, MAXIMUM, "T17 D20")
 
 
-def play(game: Game, *turns: str) -> Game:
+def play(game: X01, *turns: str) -> X01:
     for turn in turns:
         game = game.finish_turn(darts(turn))
     return game
 
 
-def solo(*turns: str, legs: int = 2) -> Game:
-    return play(Game(("Anna",), legs), *turns)
+def solo(*turns: str, legs: int = 2) -> X01:
+    return play(X01(("Anna",), legs), *turns)
 
 
-def duo(legs: int = 2) -> Game:
-    return Game(("Anna", "Ben"), legs)
+def duo(legs: int = 2) -> X01:
+    return X01(("Anna", "Ben"), legs)
 
 
 def test_helper_hits_the_named_fields():
@@ -206,7 +204,7 @@ def test_leg_averages_start_again_and_game_averages_continue():
 
 
 def test_start_moves_by_one_player_each_leg():
-    game = Game(("Anna", "Ben", "Caro", "David"), 5)
+    game = X01(("Anna", "Ben", "Caro", "David"), 5)
     starters = []
     for _ in range(5):
         starter = game.standing().thrower
@@ -220,7 +218,7 @@ def test_start_moves_by_one_player_each_leg():
 
 
 def test_play_on_skips_finished_players_and_ends_with_one_left():
-    game = Game(("Anna", "Ben", "Caro"), 1, play_on=True)
+    game = X01(("Anna", "Ben", "Caro"), 1, play_on=True)
     game = play(game, MAXIMUM, MAXIMUM, "", MAXIMUM, MAXIMUM, "", "T20 T19 D12")
 
     standing = game.standing()
@@ -238,7 +236,7 @@ def test_play_on_skips_finished_players_and_ends_with_one_left():
 
 
 def test_play_on_skips_two_finished_players_in_a_row():
-    game = Game(("Anna", "Ben", "Caro", "David"), 1, play_on=True)
+    game = X01(("Anna", "Ben", "Caro", "David"), 1, play_on=True)
     game = play(game, *(MAXIMUM, MAXIMUM, "", "") * 2, "T20 T19 D12", "T20 T19 D12")
 
     game = play(game, "", "")
@@ -248,7 +246,7 @@ def test_play_on_skips_two_finished_players_in_a_row():
 
 
 def test_preview_of_a_finish_with_play_on_keeps_the_game_running():
-    game = Game(("Anna", "Ben", "Caro"), 1, play_on=True)
+    game = X01(("Anna", "Ben", "Caro"), 1, play_on=True)
     game = play(game, *(MAXIMUM, MAXIMUM, "") * 2)
 
     standing = game.standing(darts("T20 T19 D12"))
@@ -259,7 +257,7 @@ def test_preview_of_a_finish_with_play_on_keeps_the_game_running():
 
 
 def test_names_are_stored_without_surrounding_blanks():
-    game = Game((" Anna", "Ben "), 1)
+    game = X01((" Anna", "Ben "), 1)
 
     assert game.players == ("Anna", "Ben")
     assert game.standing().thrower == "Anna"
@@ -296,7 +294,7 @@ def test_undo_without_a_turn_is_rejected():
 )
 def test_rejects_invalid_settings(players, legs, play_on, error):
     with pytest.raises(error):
-        Game(players, legs, play_on)
+        X01(players, legs, play_on=play_on)
 
 
 @pytest.mark.parametrize(
@@ -308,7 +306,9 @@ def test_lead_is_the_distance_to_the_best_opponent(turns, lead):
 
 
 def test_lead_ignores_finished_players():
-    game = play(Game(("A", "B", "C"), 1, True), MAXIMUM, "", "", MAXIMUM, "", "", "T20 T19 D12")
+    game = play(
+        X01(("A", "B", "C"), 1, play_on=True), MAXIMUM, "", "", MAXIMUM, "", "", "T20 T19 D12"
+    )
 
     assert game.standing().lead == 0
 
@@ -317,8 +317,8 @@ def test_alone_there_is_no_lead():
     assert solo(MAXIMUM).standing().lead is None
 
 
-def single_out(*turns: str) -> Game:
-    return play(Game(("Anna",), 2, single_out={"Anna"}), *turns)
+def single_out(*turns: str) -> X01:
+    return play(X01(("Anna",), 2, single_out={"Anna"}), *turns)
 
 
 TO_71 = (MAXIMUM, MAXIMUM, "T20 T3 1")
@@ -354,7 +354,7 @@ def test_single_out_is_bust_below_zero():
 
 
 def test_each_player_has_an_own_out_rule():
-    game = play(Game(("Anna", "Ben"), 2, single_out={"Ben"}), MAXIMUM, MAXIMUM, MAXIMUM, MAXIMUM)
+    game = play(X01(("Anna", "Ben"), 2, single_out={"Ben"}), MAXIMUM, MAXIMUM, MAXIMUM, MAXIMUM)
     standing = play(game, "T20 T3 1", "T20 T3 1", "T20 1 10", "T20 1 10").standing()
 
     anna, ben = standing.turns[-2:]
@@ -364,4 +364,4 @@ def test_each_player_has_an_own_out_rule():
 
 def test_single_out_only_for_players_of_the_game():
     with pytest.raises(SingleOutError):
-        Game(("Anna",), 1, single_out={"Ben"})
+        X01(("Anna",), 1, single_out={"Ben"})

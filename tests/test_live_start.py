@@ -8,7 +8,7 @@ from finn_gewinnt import cli, storage
 from finn_gewinnt.cameras import live
 from finn_gewinnt.cameras.source import FrameSet, Renamed
 from finn_gewinnt.domain.board import polar
-from finn_gewinnt.domain.game import Game
+from finn_gewinnt.domain.x01 import X01
 from finn_gewinnt.vision.calibration import click_points
 from finn_gewinnt.web import server
 from finn_gewinnt.web.assign_app import create_assign_app
@@ -148,7 +148,7 @@ def running_game(data, tmp_path):
         Source(), calibrations(), tmp_path / "turns", ids, storage.load_references(data)
     )
     session.step()
-    session.start_game(Game(("Anna", "Ben"), 1))
+    session.start_game(X01(("Anna", "Ben"), 1))
     for _ in range(2):
         session.add(session.snapshot()["turn"], polar(102, 0))
         session.next_turn()

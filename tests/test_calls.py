@@ -6,11 +6,12 @@ from sequence import calibrations, throw
 from test_session import Source, hit, play
 
 from finn_gewinnt.domain.board import BoardPoint
-from finn_gewinnt.domain.game import Game
 from finn_gewinnt.domain.turn import Dart
+from finn_gewinnt.domain.x01 import X01
 from finn_gewinnt.game_storage import GameStorage
 from finn_gewinnt.web import calls
-from finn_gewinnt.web.calls import KEPT_CALLS, announce, camera_call
+from finn_gewinnt.web.calls import KEPT_CALLS, camera_call
+from finn_gewinnt.web.games.x01 import announce
 from finn_gewinnt.web.session import LiveSession
 
 T20, T7, D16 = hit(20, 102), hit(7, 102), hit(16, 165)
@@ -27,7 +28,7 @@ REST_141 = (MAXIMUM, MAXIMUM)
 
 
 def game(*turns, players=("Anna",), legs=1):
-    return Game(players, legs, turns=turns)
+    return X01(players, legs, turns=turns)
 
 
 def said(old, new):
@@ -121,7 +122,7 @@ def test_state_numbers_the_calls(tmp_path):
     session = live(tmp_path)
     assert session.snapshot()["calls"] == []
 
-    session.start_game(Game(("Anna",), 1))
+    session.start_game(X01(("Anna",), 1))
     enter(session, T20, S20, S5)
 
     assert session.snapshot()["calls"] == [
@@ -132,7 +133,7 @@ def test_state_numbers_the_calls(tmp_path):
 
 def test_correction_removal_and_next_turn_are_announced(tmp_path):
     session = live(tmp_path)
-    session.start_game(Game(("Anna",), 1))
+    session.start_game(X01(("Anna",), 1))
     for _ in range(2):
         enter(session, T20, T20, T20)
         session.next_turn()
@@ -160,7 +161,7 @@ def test_without_a_game_nothing_is_announced(tmp_path):
 
 def test_only_the_last_calls_are_kept(tmp_path):
     session = live(tmp_path)
-    session.start_game(Game(("Anna",), 1))
+    session.start_game(X01(("Anna",), 1))
     turn = session.snapshot()["turn"]
     enter(session, T20, T20, S1)
     for count in range(KEPT_CALLS):
@@ -175,7 +176,7 @@ def test_only_the_last_calls_are_kept(tmp_path):
 def rest_141(tmp_path):
     """Nach dem Wechsel steht die Ansage des Rests an."""
     session = live(tmp_path)
-    session.start_game(Game(("Anna",), 1))
+    session.start_game(X01(("Anna",), 1))
     for _ in range(2):
         enter(session, T20, T20, T20)
         session.next_turn()
@@ -205,7 +206,7 @@ def test_a_resumed_game_says_nothing(tmp_path):
     store = GameStorage(tmp_path)
     ids = {name: name for name in calibrations()}
     before = LiveSession(Source(), calibrations(), tmp_path / "turns", ids, store=store)
-    before.start_game(Game(("Anna",), 1))
+    before.start_game(X01(("Anna",), 1))
     enter(before, T20, T20, T20)
     before.next_turn()
     source = Source()
@@ -225,9 +226,9 @@ def test_ending_the_game_and_rematch_drop_all_calls(tmp_path):
     assert files(session) == []
     assert session.snapshot()["calls_last"] == 5
 
-    session.start_game(Game(("Anna",), 1))
+    session.start_game(X01(("Anna",), 1))
     enter(session, T20, T20, T20)
-    session.start_game(Game(("Anna",), 1))
+    session.start_game(X01(("Anna",), 1))
 
     assert files(session) == ["game-on.mp3"]
 
@@ -243,7 +244,7 @@ def test_pulling_and_recalibration_announce_the_next_rest(tmp_path):
     source = Source()
     session = live(tmp_path, source)
     play(session, source, throw(1, "before"))
-    session.start_game(Game(("Anna",), 1))
+    session.start_game(X01(("Anna",), 1))
     for _ in range(2):
         enter(session, T20, T20, T20)
         session.next_turn()
@@ -259,7 +260,7 @@ def test_pulling_and_recalibration_announce_the_next_rest(tmp_path):
 
 
 def test_single_out_announces_what_that_player_can_finish():
-    before = Game(("Anna",), 1, single_out={"Anna"}, turns=(MAXIMUM,))
+    before = X01(("Anna",), 1, single_out={"Anna"}, turns=(MAXIMUM,))
     after = before.finish_turn(darts(T20, T20, S20))  # Rest 181, 140 geworfen
 
     assert [name for name, _ in pulled(before, darts(T20, T20, S20))] == []

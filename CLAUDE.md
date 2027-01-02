@@ -13,14 +13,15 @@ uv run pytest -k <Teil des Testnamens>
 
 ## Aufbau (`src/finn_gewinnt/`)
 
-- Ablauf live: `FrameSource` (`cameras/`) → `vision.scene.Scene.update` → Ereignis `NewDart` / `Unrecognized` / `DartsPulled` → `web.session.LiveSession` (eigener Thread, hält `domain.turn.Turn` und im Spiel `domain.game.Game`) → `web.live_app`
+- Ablauf live: `FrameSource` (`cameras/`) → `vision.scene.Scene.update` → Ereignis `NewDart` / `Unrecognized` / `DartsPulled` → `web.session.LiveSession` (eigener Thread, hält `domain.turn.Turn` und im Spiel ein `domain.match.Match`) → `web.live_app`
 - Simulation: `LiveSession(source=None)` ohne Thread und Erkennung, Darts nur über die Endpunkte, der Zustand meldet `simulated`
 - Erkennung je Dart: `dart_axis` (Achse je Kamerabild) → `Calibration.to_board` → `locate` (Schnittpunkt in Scheiben-mm) → `domain.board.score_at`
-- `domain/`: Scheibe, Wertung und 501 (`game.py`, `checkout.py`, `statistics.py`), ohne Kamera und Web; `Game` hält nur Einstellungen und Aufnahmen, der Stand wird daraus berechnet
-- `web/static/`: nur `live.js` fragt `/api/state` ab und meldet jeden Stand als Ereignis `state`, weitere Skripte (`game.js`, `result.js`, `calls.js`) hören darauf, `players.js` pflegt die gespeicherten Spieler
+- `domain/`: Scheibe, Wertung und Spiele, ohne Kamera und Web; `match.py` hat das Gemeinsame (Spieler, Legs, Aufnahmen, Rückgängig), je Spielart ein Modul (501: `x01.py`, `checkout.py`, `statistics.py`); ein Spiel hält nur Einstellungen und Aufnahmen, der Stand wird daraus berechnet
+- Neue Spielart: `domain/<type>.py` (Unterklasse von `Match`), Zeile in `domain/games.py`, `web/games/<type>.py` (`state`, `announce`, `result`), `web/static/games/<type>.js` (`registerGame`) mit Script-Zeile in `live.html`, eigene `tests/test_<type>*.py` (Browser-Helfer in `tests/browser.py`)
+- `web/static/`: nur `live.js` fragt `/api/state` ab und meldet jeden Stand als Ereignis `state`, weitere Skripte (`game.js`, `result.js`, `calls.js`) hören darauf, `games/*.js` liefern je Spielart Einstellungen, Spielstand und Ergebnis, `players.js` pflegt die gespeicherten Spieler
 - `storage.py` speichert Kalibrierung und Aufnahmen so, dass `ReplaySource` sie liest; `accuracy.py` wertet sie erneut aus
 - `game_storage.py`: Spieler und Spiele als JSON unter `data/`; jede Zuweisung an `LiveSession._game` speichert das Spiel
-- Ansagen: `web/calls.py` leitet sie aus altem und neuem `Standing` ab (`LiveSession._announcing` um jede Änderung am Spiel), Ausfall und Rückkehr einer Kamera (`Scene.black`) auch ohne Spiel (`LiveSession._report_black`), `static/calls.js` spielt sie ab (bei der 180 wahlweise eine echte Aufnahme)
+- Ansagen: `web/games/<type>.py` leitet sie aus altem und neuem `Standing` ab, Gemeinsames in `web/calls.py` (`LiveSession._announcing` um jede Änderung am Spiel), Ausfall und Rückkehr einer Kamera (`Scene.black`) auch ohne Spiel (`LiveSession._report_black`), `static/calls.js` spielt sie ab (bei der 180 wahlweise eine echte Aufnahme)
 - `desktop.py`: Einstieg der installierten App (`python -m finn_gewinnt.desktop`), ruft `cli start` in `%LOCALAPPDATA%\finn-gewinnt` auf, setzt `FINN_GEWINNT_INSTALLED=1`, öffnet den Browser, Log in `log\`
 - `web/version_app.py`: `/api/version` fragt GitHub nur mit `FINN_GEWINNT_INSTALLED`, je Programmlauf einmal; `static/version.js` zeigt Version und Link
 - `web/app.py` (Kalibrierung) läuft allein (`web`) und in `live` zur Neukalibrierung einer oder aller Kameras; `web/server.py` verdrahtet
@@ -36,7 +37,7 @@ uv run pytest -k <Teil des Testnamens>
 - `resources/`: fremde Projekte als Referenz, nicht Teil dieses Codes
 - Sprache in Code-Kommentaren, Meldungen, Doku und Commits: Deutsch, Bezeichner Englisch
 - Design und Tasks: `.agents/changes/`
-- Ansage-Namen kommen aus `CALLS` in `tools/cut_calls.py`, `web/calls.py` verwendet dieselben; die MP3 in `web/static/ansagen/` liegen in Git, Stimme `bm_george` ([docs/ansagen.md](docs/ansagen.md))
+- Ansage-Namen kommen aus `CALLS` in `tools/cut_calls.py`, `web/calls.py` und `web/games/` verwenden dieselben; die MP3 in `web/static/ansagen/` liegen in Git, Stimme `bm_george` ([docs/ansagen.md](docs/ansagen.md))
 - `tools/speak_calls.py` hat eigene Abhängigkeiten im Skriptkopf: `uv run tools/speak_calls.py` (ohne `python`)
 - Jede App unter derselben Adresse ruft `web.app.revalidate` auf, sonst läuft im Browser nach einem Update das alte Skript
 - Echte Aufnahmen der 180 liegen in `web/static/ansagen-echt/` in Git, die Liste steht in `static/calls.js`

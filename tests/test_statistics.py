@@ -1,8 +1,8 @@
 import pytest
 from test_game import NINE_DARTER, darts, play
 
-from finn_gewinnt.domain.game import Game
 from finn_gewinnt.domain.statistics import statistics
+from finn_gewinnt.domain.x01 import X01
 
 # Zwei Legs zu zweit, die Werte im Test sind von Hand gerechnet
 LEG_1 = (  # Anna beginnt und gewinnt
@@ -28,11 +28,11 @@ LEG_2 = (  # Ben beginnt, Anna gewinnt
 )
 
 
-def example() -> Game:
-    return play(Game(("Anna", "Ben"), 2), *LEG_1, *LEG_2)
+def example() -> X01:
+    return play(X01(("Anna", "Ben"), 2), *LEG_1, *LEG_2)
 
 
-def by_name(game: Game) -> dict:
+def by_name(game: X01) -> dict:
     return {player.name: player for player in statistics(game)}
 
 
@@ -73,7 +73,7 @@ def test_double_rate_counts_darts_at_a_double_also_when_bust():
 
 @pytest.mark.parametrize(("turn", "rate"), [("T20 T20 T20", None), ("T20 T19 D12", 1)])
 def test_without_a_dart_at_a_double_there_is_no_rate(turn, rate):
-    game = play(Game(("Anna",), 1), "T20 T20 T20", "T20 T20 T20")
+    game = play(X01(("Anna",), 1), "T20 T20 T20", "T20 T20 T20")
 
     (anna,) = statistics(game.finish_turn(darts(turn)))
 
@@ -84,25 +84,25 @@ def test_missing_darts_count_as_misses_at_a_double():
     # "T20 T20 9" lässt Rest 12 ohne Dart auf ein Double, die leere Aufnahme sind 3 Fehlwürfe
     turns = ("T20 T20 T20", "T20 T20 T20", "T20 T20 9", "", "D6")
 
-    (anna,) = statistics(play(Game(("Anna",), 1), *turns))
+    (anna,) = statistics(play(X01(("Anna",), 1), *turns))
 
     assert anna.double_rate == pytest.approx(1 / 4)
 
 
 def test_new_game_has_empty_values():
-    (anna,) = statistics(Game(("Anna",), 1))
+    (anna,) = statistics(X01(("Anna",), 1))
 
     assert (anna.average, anna.highest_turn, anna.maximums) == (0, 0, 0)
     assert (anna.highest_finish, anna.double_rate) == (None, None)
 
 
-def names(game: Game) -> list[str]:
+def names(game: X01) -> list[str]:
     return [player.name for player in statistics(game)]
 
 
 def test_ranking_follows_the_rest_at_equal_legs():
     maximum, finish = NINE_DARTER[0], NINE_DARTER[2]
-    game = Game(("Ben", "Anna", "Caro"), 1)
+    game = X01(("Ben", "Anna", "Caro"), 1)
     # Ben Rest 380, Caro Rest 320, Anna checkt
     turns = ("20 20 20", maximum, "T20 T20 T20", "20 20 20", maximum, "1", "1", finish)
 
@@ -111,7 +111,7 @@ def test_ranking_follows_the_rest_at_equal_legs():
 
 def test_ranking_puts_won_legs_before_the_rest():
     maximum, finish = NINE_DARTER[0], NINE_DARTER[2]
-    game = Game(("Anna", "Ben", "Caro"), 2)
+    game = X01(("Anna", "Ben", "Caro"), 2)
     first = (maximum, "1", "1", maximum, "1", "1", finish)
     second = (maximum, maximum, "1", maximum, "1", "1", finish)  # Ben beginnt und gewinnt
     third = (maximum, maximum, "1", "1", maximum, "1", "1", finish)  # Caro beginnt, Anna gewinnt
@@ -124,7 +124,7 @@ def test_ranking_puts_won_legs_before_the_rest():
 
 def test_ranking_follows_the_finishes_when_played_on():
     maximum, finish = NINE_DARTER[0], NINE_DARTER[2]
-    game = Game(("Anna", "Ben", "Caro"), 1, play_on=True)
+    game = X01(("Anna", "Ben", "Caro"), 1, play_on=True)
     # Caro checkt zuerst, danach Anna
     turns = (maximum, "1", maximum, maximum, "1", maximum, "", "1", finish, finish)
 
@@ -135,6 +135,6 @@ def test_ranking_follows_the_finishes_when_played_on():
 
 
 def test_single_out_has_no_double_rate():
-    game = Game(("Anna",), 1, single_out={"Anna"}).finish_turn(darts("T20 T20 T20"))
+    game = X01(("Anna",), 1, single_out={"Anna"}).finish_turn(darts("T20 T20 T20"))
 
     assert statistics(game)[0].double_rate is None

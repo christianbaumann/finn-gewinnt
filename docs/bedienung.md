@@ -43,7 +43,7 @@ Danach erscheint wieder die Spielseite, das Spiel läuft weiter. Eine neue Aufna
 
 ### 501
 
-- "501 spielen" aufklappen, gespeicherte Spieler mit "Auswählen" aufstellen (1 bis 4) oder neue Namen eingeben ("Hinzufügen" oder Enter), mit den Pfeilen in die Startreihenfolge bringen.
+- "Spielen" aufklappen, als Spielart "501" wählen, gespeicherte Spieler mit "Auswählen" aufstellen (1 bis 4) oder neue Namen eingeben ("Hinzufügen" oder Enter), mit den Pfeilen in die Startreihenfolge bringen.
 - "Abwählen" nimmt aus der Aufstellung, "Entfernen" löscht den gespeicherten Namen. Gespeicherte Spiele bleiben dabei unverändert.
 - Gewinn-Legs wählen, "Spiel starten". "bis alle fertig sind" gibt es mit 1 Leg ab 3 Spielern: Fertige werden übersprungen, bis nur noch einer übrig ist.
 - Regeln: Je Spieler wählbar neben dem Namen, ob "Double Out" gilt (Standard). Mit Double Out ist unter 0, Rest 1 oder Rest 0 ohne Double überworfen und zählt 0. Ohne (Single Out) macht jedes Feld aus, überworfen ist nur unter 0, und die Doppelquote entfällt. Jedes neue Leg beginnt der nächste Spieler.

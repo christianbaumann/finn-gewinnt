@@ -35,7 +35,7 @@ async function changePlayers(path, body, method) {
 async function forget(name) {
   const path = `/api/players/${encodeURIComponent(name)}`;
   if (await changePlayers(path, null, "DELETE")) return;
-  singleOut.delete(name); // neu angelegt gilt wieder Double Out
+  for (const view of Object.values(views)) view.forget?.(name);
   if (names.includes(name)) names.splice(names.indexOf(name), 1);
   showNames();
 }

@@ -3,8 +3,8 @@
 from dataclasses import dataclass
 
 from finn_gewinnt.domain.board import BULL_POINTS
-from finn_gewinnt.domain.game import START_REST, Game, Standing, TurnResult, average
 from finn_gewinnt.domain.turn import MAX_DARTS
+from finn_gewinnt.domain.x01 import START_REST, X01, Standing, TurnResult, average
 
 TON = 100
 HIGH_TON = 140
@@ -25,7 +25,7 @@ class PlayerStatistics:
     double_rate: float | None  # None ohne Dart auf ein Double und bei Single Out
 
 
-def statistics(game: Game) -> tuple[PlayerStatistics, ...]:
+def statistics(game: X01) -> tuple[PlayerStatistics, ...]:
     """In der Reihenfolge der Rangliste."""
     standing = game.standing()
     return tuple(
@@ -33,7 +33,7 @@ def statistics(game: Game) -> tuple[PlayerStatistics, ...]:
     )
 
 
-def _ranking(game: Game, standing: Standing) -> list[str]:
+def _ranking(game: X01, standing: Standing) -> list[str]:
     """Nach Legs und Rest, bei "bis alle fertig sind" nach den Finishes."""
     if game.play_on:
         order = {name: place for place, name in enumerate(standing.finishes)}
