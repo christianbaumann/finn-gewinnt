@@ -106,7 +106,7 @@ Bestätigte und korrigierte Aufnahmen (Treffer geändert, ergänzt oder gelösch
 - Nur Bestätigen setzt `verified` auf `true`, nur solche Aufnahmen wertet `evaluate` aus, sonst nur Darts mit nachgeprüftem Soll ([Zählweise](genauigkeit.md#messen)). Eine spätere Änderung setzt es auf `false`, bis erneut bestätigt wird.
 - Ein von Hand ergänzter Treffer hat nur Bilder, wenn die Erkennung eine Änderung im Bild bemerkt hat.
 
-`data/` ist nicht in Git.
+`data/` ist nicht in Git. Ausnahme: die `meta.json` mit den Solls der Aufnahmen vom 2027-01-01 unter `data/turns/`, ihre Bilder liegen außerhalb des Repos.
 
 ## Befehle
 
