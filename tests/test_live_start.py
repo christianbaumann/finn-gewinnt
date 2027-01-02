@@ -82,6 +82,17 @@ def test_unclear_cameras_are_chosen_by_hand(data, tmp_path, monkeypatch):
     assert served[0][7] == {"cam1": "b", "cam2": "a", "cam3": "c"}
 
 
+def test_live_determines_the_code_state_at_start(data, tmp_path, monkeypatch):
+    plug(monkeypatch, {"a": "cam1", "b": "cam2", "c": "cam3"})
+    calls = []
+    monkeypatch.setattr(cli, "app_info", lambda: calls.append("app_info"))
+    monkeypatch.setattr(server, "serve_live", lambda *args: calls.append("serve"))
+
+    assert cli.main(["live", "--data", str(data), "--turns", str(tmp_path)]) == 0
+
+    assert calls == ["app_info", "serve"]
+
+
 def test_assign_page_accepts_only_a_complete_choice():
     images = throw(1, "before")
     chosen = []

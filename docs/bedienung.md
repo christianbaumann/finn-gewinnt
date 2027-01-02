@@ -101,7 +101,7 @@ Danach erscheint wieder die Spielseite, das Spiel läuft weiter. Eine neue Aufna
 Bestätigte und korrigierte Aufnahmen (Treffer geändert, ergänzt oder gelöscht) landen in `data/turns/<Zeit>-<Aufnahme>/` (anderer Ort: `--turns`):
 
 - Bilder: leere Scheibe (`empty1`), je Dart davor (`dartN-before`) und danach (`dartN-after`). Vollbilder (1280x720), Hintergrund samt Personen ist darauf. Ca. 24 MB je Aufnahme.
-- `meta.json`: erkanntes (`recognized`) und bestätigtes (`confirmed`) Ergebnis samt Kalibrierung.
+- `meta.json`: erkanntes (`recognized`) und bestätigtes (`confirmed`) Ergebnis samt Kalibrierung, dazu unter `app` der Codestand: Version, ob installierte App, Commit (nur beim Start aus dem Repo).
 - Nur Bestätigen setzt `verified` auf `true`, nur solche Aufnahmen wertet `evaluate` aus. Eine spätere Änderung setzt es auf `false`, bis erneut bestätigt wird.
 - Ein von Hand ergänzter Treffer hat nur Bilder, wenn die Erkennung eine Änderung im Bild bemerkt hat.
 

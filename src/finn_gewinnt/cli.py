@@ -7,6 +7,7 @@ from pathlib import Path
 import cv2
 
 from finn_gewinnt import accuracy, storage
+from finn_gewinnt.app_info import app_info
 from finn_gewinnt.cameras import live
 from finn_gewinnt.cameras.replay import ReplaySource
 from finn_gewinnt.cameras.source import (
@@ -150,6 +151,7 @@ def _play(args: argparse.Namespace, switching: bool = False) -> Switch | None:
     """Spielseite mit Kameras, mit `switching` bis zum Schalter."""
     from finn_gewinnt.web.server import choose_cameras, serve_live
 
+    app_info()  # Codestand beim Start festhalten, nicht erst beim ersten Speichern
     saved = storage.load_calibrations(args.data)
     calibrations = {name: c for name, (_, c) in saved.items()}
     references = storage.load_references(args.data)

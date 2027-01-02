@@ -5,11 +5,12 @@ import json
 import shutil
 import time
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 import numpy as np
 
+from finn_gewinnt.app_info import app_info
 from finn_gewinnt.cameras.replay import META_FILE, ReplaySource
 from finn_gewinnt.cameras.source import Frame, FrameSet, RecordingError
 from finn_gewinnt.domain import board
@@ -179,7 +180,7 @@ def save_turn(
             entries.append(entry)
         meta_path = draft / META_FILE
         meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
-        meta |= {"verified": verified, "darts": entries}
+        meta |= {"verified": verified, "app": asdict(app_info()), "darts": entries}
         meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
         _replace_folder(draft, folder)
     except OSError as error:

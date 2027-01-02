@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from finn_gewinnt import storage
+from finn_gewinnt import app_info, storage
 from finn_gewinnt.cameras.replay import ReplaySource
 from finn_gewinnt.cameras.source import Frame, FrameSet, RecordingError
 from finn_gewinnt.domain import board
@@ -69,6 +69,41 @@ def test_saved_turn_is_recognized_like_the_live_images(tmp_path, images, only_d1
         storage.load_images(tmp_path / "turn", label) for label in ("dart1-before", "dart1-after")
     )
     assert recognize(before, after, images, calibrations, list(calibrations)) == live
+
+
+def test_turn_names_the_code_that_saved_it(tmp_path, images, calibrations, monkeypatch):
+    info = app_info.AppInfo("1.2.3", False, "abc")
+    monkeypatch.setattr(storage, "app_info", lambda: info)
+
+    storage.save_turn(tmp_path / "turn", [], {n: n for n in images}, calibrations, True)
+
+    meta = json.loads((tmp_path / "turn" / "meta.json").read_text(encoding="utf-8"))
+    assert meta["app"] == {"version": "1.2.3", "installed": False, "commit": "abc"}
+
+
+def test_turn_is_saved_without_git(tmp_path, images, calibrations, monkeypatch):
+    monkeypatch.delenv("FINN_GEWINNT_INSTALLED", raising=False)
+    monkeypatch.setenv("PATH", str(tmp_path))
+    app_info.app_info.cache_clear()
+
+    storage.save_turn(tmp_path / "turn", [], {n: n for n in images}, calibrations, True)
+
+    app_info.app_info.cache_clear()
+    meta = json.loads((tmp_path / "turn" / "meta.json").read_text(encoding="utf-8"))
+    assert meta["app"]["commit"] is None
+
+
+def test_turn_without_app_loads_as_before(tmp_path, images, only_d15, calibrations):
+    ids = {name: name for name in images}
+    folder = tmp_path / "turn"
+    shot = Shot(images, only_d15, images, ("cam1",))
+    storage.save_turn(folder, [(Dart(), shot, False)], ids, calibrations, True)
+    loaded = storage.load_turn(folder)
+    meta = json.loads((folder / "meta.json").read_text(encoding="utf-8"))
+    del meta["app"]
+    (folder / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
+
+    assert storage.load_turn(folder) == loaded
 
 
 def test_empty_board_is_saved_once_per_turn(tmp_path, images, only_d15, darts, calibrations):
