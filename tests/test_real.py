@@ -25,7 +25,10 @@ UNSOLVED = {
     "real-double-3": "zwei Darts, die Achsen der Kameras mischen sich, 0 statt D19 und 8",
 }
 NAMES = [
-    pytest.param(f.name, marks=pytest.mark.xfail(strict=True, reason=UNSOLVED[f.name]))
+    pytest.param(
+        f.name,
+        marks=pytest.mark.xfail(strict=True, raises=AssertionError, reason=UNSOLVED[f.name]),
+    )
     if f.name in UNSOLVED
     else f.name
     for f in sorted(FIXTURES.glob("real-*"))
