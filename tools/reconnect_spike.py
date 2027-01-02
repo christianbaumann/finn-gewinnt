@@ -12,14 +12,19 @@ Ablauf, sobald die Sekundenzeilen laufen (zwischen den Schritten je 30 s warten)
 3. Dieselbe oder eine andere Kamera abziehen und an einem anderen Anschluss anstecken.
 4. Mit Strg+C beenden.
 
-Zurückmelden: die Logdatei aus data/reconnect-spike/ (Pfad steht am Anfang und Ende),
+Nicht ins Konsolenfenster klicken, unter Windows hält eine Markierung das Programm an.
+
+Zurückmelden: den Ordner des Laufs in data/reconnect-spike/ (Pfad steht am Anfang und Ende),
 welche Schritte wann passiert sind, ob das Programm hing oder abstürzte, und ob die
 Bilder `neu-*.png` im selben Ordner die jeweils abgezogene Kamera zeigen.
 """
 
+import faulthandler
 import platform
+import sys
 import threading
 import time
+import traceback
 from datetime import datetime
 from pathlib import Path
 
@@ -50,8 +55,10 @@ def log(text: str) -> None:
 class LoggedCapture:
     """Protokolliert Dauer und Ergebnis von read() und release() eines VideoCapture."""
 
-    def __init__(self, label: str, capture: cv2.VideoCapture):
+    def __init__(self, label: str, index: int, capture: cv2.VideoCapture):
         self.label = label
+        self.index = index
+        self.released = False
         self.capture = capture
         self.reading_since: float | None = None
         self.releasing_since: float | None = None
@@ -85,6 +92,7 @@ class LoggedCapture:
         self.capture.release()
         log(f"{self.label}: release() fertig nach {time.monotonic() - self.releasing_since:.3f} s")
         self.releasing_since = None
+        self.released = True
 
 
 class Slot:
@@ -99,19 +107,27 @@ class Slot:
         self.seen_at = time.monotonic()
         self.bright_at = time.monotonic()
         self.tried_at = 0.0
+        self.blocked = ""
+        # check() und die Übernahme einer neu geöffneten Kamera laufen in zwei Threads
+        self.lock = threading.Lock()
 
     def check(self) -> str:
+        with self.lock:
+            return self._check()
+
+    def _check(self) -> str:
         """Zeile für die Sekundenausgabe, merkt dabei den Ausfall."""
         now = time.monotonic()
         reader, capture = self.reader, self.reader.capture
         frame, count = reader.latest, reader.count
         frames, self.counted = count - self.counted, count
-        brightest = int(frame.image.max()) if frame else 0
+        # Ohne neues Bild sagt das letzte nichts über die Helligkeit
+        brightest = int(frame.image.max()) if frames else None
         if frames:
             self.seen_at = now
-        if brightest > 0:
+        if brightest:
             self.bright_at = now
-        state = f"{self.name}={frames} (max={brightest}"
+        state = f"{self.name}={frames} (max={'-' if brightest is None else brightest}"
         if capture.failed:
             state += f", Fehler={capture.failed}"
         state += f", read max={capture.slowest:.2f} s"
@@ -143,6 +159,7 @@ class Searcher(threading.Thread):
     def __init__(self, slots: list[Slot]):
         super().__init__(daemon=True)
         self.slots = slots
+        self.captures = [s.reader.capture for s in slots]
         self.listed: list[live.CameraInfo] = []
         self.step = "Start"
         self.step_since = time.monotonic()
@@ -177,11 +194,13 @@ class Searcher(threading.Thread):
         for camera in listed:
             if not camera.is_usb or camera.name != slot.info.name or camera.unique_id in in_use:
                 continue
+            if self._index_held(slot, camera.index):
+                continue
             slot.tried_at = time.monotonic()
             label = f"{slot.name} neu"
             log(f"{label}: öffne Index {camera.index}, ID {camera.unique_id}")
             self._begin(f"Öffnen von Index {camera.index}")
-            capture = LoggedCapture(label, live.open_capture(camera.index))
+            capture = LoggedCapture(label, camera.index, live.open_capture(camera.index))
             log(
                 f"{label}: open nach {time.monotonic() - self.step_since:.3f} s, "
                 f"isOpened={capture.isOpened()}"
@@ -189,6 +208,7 @@ class Searcher(threading.Thread):
             if not capture.isOpened():
                 capture.release()
                 continue
+            self.captures.append(capture)
             reader = live._Reader(slot.name, capture)
             reader.start()
             self._begin(f"Anlauf von Index {camera.index}")
@@ -200,11 +220,27 @@ class Searcher(threading.Thread):
                 continue
             height, width = frame.image.shape[:2]
             log(f"{label}: liefert Bilder {width}x{height}, max={int(frame.image.max())}")
+            with slot.lock:
+                slot.reader, slot.info, slot.counted = reader, camera, reader.count
+                slot.seen_at = slot.bright_at = time.monotonic()
+                slot.lost = False
             write_image(folder / f"neu-{slot.name}-{datetime.now():%H%M%S}.png", frame.image)
-            slot.reader, slot.info, slot.counted = reader, camera, reader.count
-            slot.seen_at = slot.bright_at = time.monotonic()
-            slot.lost = False
             return
+
+    def _index_held(self, slot: Slot, index: int) -> bool:
+        """DirectShow in OpenCV führt offene Geräte prozessweit nach dem Index.
+
+        Ein belegter Index ließe sich scheinbar öffnen, lieferte aber das Bild der anderen
+        Kamera, und release() hielte diese an.
+        """
+        if sys.platform != "win32":
+            return False
+        holder = next((c for c in self.captures if c.index == index and not c.released), None)
+        blocked = f"Index {index} noch durch {holder.label} belegt" if holder else ""
+        if blocked and blocked != slot.blocked:
+            log(f"{slot.name}: {blocked}, öffne nicht")
+        slot.blocked = blocked
+        return holder is not None
 
 
 def open_slots() -> list[Slot]:
@@ -213,7 +249,7 @@ def open_slots() -> list[Slot]:
     for number, info in enumerate(cameras, start=1):
         name = f"cam{number}"
         log(f"{name}: Index {info.index}, {info.name}, ID {info.unique_id}")
-        capture = LoggedCapture(name, live.open_capture(info.index))
+        capture = LoggedCapture(name, info.index, live.open_capture(info.index))
         if not capture.isOpened():
             raise SystemExit(f"{name} lässt sich nicht öffnen. {live.ACCESS_HINT}")
         reader = live._Reader(name, capture)
@@ -227,10 +263,7 @@ def open_slots() -> list[Slot]:
     return slots
 
 
-def main() -> None:
-    folder.mkdir(parents=True, exist_ok=True)
-    log(f"Logdatei: {(folder / 'log.txt').resolve()}")
-    log(f"{platform.platform()}, Python {platform.python_version()}, OpenCV {cv2.__version__}")
+def watch() -> None:
     slots = open_slots()
     searcher = Searcher(slots)
     searcher.start()
@@ -251,6 +284,20 @@ def main() -> None:
             slot.reader.join(live.READ_TIMEOUT_S)
             if slot.reader.is_alive():
                 log(f"{slot.name}: Lese-Thread hängt beim Beenden")
+
+
+def main() -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    log(f"Logdatei: {(folder / 'log.txt').resolve()}")
+    log(f"{platform.platform()}, Python {platform.python_version()}, OpenCV {cv2.__version__}")
+    # Bleibt offen, damit auch ein Absturz in OpenCV oder im Treiber eine Spur hinterlässt
+    faulthandler.enable(file=(folder / "absturz.txt").open("w"))
+    try:
+        watch()
+    except Exception:
+        log(traceback.format_exc())
+        raise
+    finally:
         log(f"Logdatei: {(folder / 'log.txt').resolve()}")
 
 
