@@ -49,6 +49,15 @@ CALLS = (
         for state in ("black", "back")
         for number, word in enumerate(("one", "two", "three"), start=1)
     ),
+    Call("no-marks", "No marks"),
+    Call("marks-1", "One mark"),
+    *(
+        Call(f"marks-{number}", f"{word} marks")
+        for number, word in enumerate(
+            ("Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"), start=2
+        )
+    ),
+    *(Call(text.lower(), text) for text in ("Double", "Triple", "Inner", "Outer", "Bull")),
 )
 
 

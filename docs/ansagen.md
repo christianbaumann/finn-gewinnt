@@ -4,13 +4,13 @@
 
 ## Mitgeliefert
 
-Die 182 MP3-Dateien liegen im Repo, nach einem Klon ist nichts zu installieren. Gesprochen sind sie mit [Kokoro-82M](#mit-künstlicher-stimme), Stimme `bm_george` (Apache-2.0). `live` spielt, was in `src/finn_gewinnt/web/static/ansagen/` liegt, fehlende Dateien bleiben still.
+Die 197 MP3-Dateien liegen im Repo, nach einem Klon ist nichts zu installieren. Gesprochen sind sie mit [Kokoro-82M](#mit-künstlicher-stimme), Stimme `bm_george` (Apache-2.0). `live` spielt, was in `src/finn_gewinnt/web/static/ansagen/` liegt, fehlende Dateien bleiben still.
 
 Andere Stimme: [künstlich erzeugen](#mit-künstlicher-stimme) oder [selbst aufnehmen](#aufnehmen), dann [schneiden](#schneiden). Das Schneiden überschreibt die mitgelieferten Dateien.
 
 ## Sprechliste
 
-Feste Reihenfolge, 182 Ansagen:
+Feste Reihenfolge, 197 Ansagen:
 
 1. "No score!" für 0 Punkte (Datei `no_score.mp3`), dann die Zahlen 1 bis 180 aufsteigend, ohne 163, 166, 169, 172, 173, 175, 176, 178, 179 (mit 3 Darts nicht möglich)
 2. "Game On"
@@ -19,6 +19,8 @@ Feste Reihenfolge, 182 Ansagen:
 5. "You require" (Datei `du-brauchst.mp3`)
 6. "Camera one is black", "Camera two is black", "Camera three is black" (Dateien `camera-1-black.mp3` bis `camera-3-black.mp3`)
 7. "Camera one is back", "Camera two is back", "Camera three is back" (Dateien `camera-1-back.mp3` bis `camera-3-back.mp3`)
+8. "No marks" (Datei `no-marks.mp3`), "One mark", "Two marks" bis "Nine marks" (Dateien `marks-1.mp3` bis `marks-9.mp3`)
+9. "Double", "Triple", "Inner", "Outer", "Bull"
 
 Zum Ablesen, eine Ansage je Zeile:
 
@@ -43,17 +45,17 @@ Danach wie unten schneiden, das Skript nennt den Befehl je Datei. Der erste Aufr
 
 - Ruhiger Raum, gleicher Abstand zum Mikrofon, z. B. Sprachmemos am Handy.
 - Nach jeder Ansage etwa 1 s Pause, innerhalb einer Ansage nicht stocken.
-- Am besten in Abschnitten, etwa "No score!" bis 60, 61 bis 120, 121 bis "Camera three is back".
+- Am besten in Abschnitten, etwa "No score!" bis 60, 61 bis 120, 121 bis "Bull".
 - Verhaspelt: die Aufnahme neu beginnen oder die falschen Stücke vorher in einem Audioeditor herausschneiden.
 - Aufnahmen nach `data/ansagen/` legen (nicht in Git).
 
 ## Schneiden
 
-Je Aufnahme den Abschnitt als `DATEI=VON..BIS` angeben. `VON` und `BIS` sind Zahlen oder `no_score`, `game-on`, `game-shot`, `match`, `du-brauchst`, `camera-1-black` bis `camera-3-back`. Ohne Angabe deckt die Datei die ganze Liste ab.
+Je Aufnahme den Abschnitt als `DATEI=VON..BIS` angeben. `VON` und `BIS` sind Zahlen oder `no_score`, `game-on`, `game-shot`, `match`, `du-brauchst`, `camera-1-black` bis `camera-3-back`, `no-marks`, `marks-1` bis `marks-9`, `double`, `triple`, `inner`, `outer`, `bull`. Ohne Angabe deckt die Datei die ganze Liste ab.
 
 ```sh
 uv run python tools/cut_calls.py data/ansagen/teil1.m4a=no_score..60 \
-  data/ansagen/teil2.m4a=61..120 data/ansagen/teil3.m4a=121..camera-3-back
+  data/ansagen/teil2.m4a=61..120 data/ansagen/teil3.m4a=121..bull
 ```
 
 Das Skript entfernt die Stille am Rand und gleicht die Lautstärke an. Stimmt bei einer Aufnahme die Zahl der Stücke nicht, nennt es Soll und Ist und schreibt nichts, auch nicht für die anderen.

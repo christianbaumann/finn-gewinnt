@@ -91,6 +91,13 @@ def test_list_has_all_reachable_scores_and_then_the_words():
         "camera-1-back",
         "camera-2-back",
         "camera-3-back",
+        "no-marks",
+        *(f"marks-{n}" for n in range(1, 10)),
+        "double",
+        "triple",
+        "inner",
+        "outer",
+        "bull",
     ]
     assert len(numbers) == 171
 
@@ -99,7 +106,7 @@ def test_prints_the_list_in_speaking_order(capsys):
     assert cut_calls.main(["--list"]) == 0
 
     lines = capsys.readouterr().out.splitlines()
-    assert [line.split(maxsplit=1)[1] for line in lines[-11:]] == [
+    assert [line.split(maxsplit=1)[1] for line in lines[-26:]] == [
         "180",
         "Game On",
         "Game Shot",
@@ -111,6 +118,21 @@ def test_prints_the_list_in_speaking_order(capsys):
         "Camera one is back",
         "Camera two is back",
         "Camera three is back",
+        "No marks",
+        "One mark",
+        "Two marks",
+        "Three marks",
+        "Four marks",
+        "Five marks",
+        "Six marks",
+        "Seven marks",
+        "Eight marks",
+        "Nine marks",
+        "Double",
+        "Triple",
+        "Inner",
+        "Outer",
+        "Bull",
     ]
     assert len(lines) == len(cut_calls.CALLS)
 
