@@ -75,7 +75,7 @@ Beim Start mit Darts fehlt ein Bild der leeren Scheibe ganz. Welcher der Wege zu
 
 ## Reihenfolge
 
-Unabhängig vom 3D-Dart. Ändert `scene.py` wie die [Erkennung in eigenem Thread](../2027-01-02-recognition-thread/design.md), daher nacheinander, nicht parallel.
+Unabhängig vom 3D-Dart. Ändert `scene.py` wie die [Erkennung in eigenem Thread](../2027-01-02-recognition-thread/design.md), aber andere Methoden. Parallel möglich, die Randdarts sind klein und kommen zuerst nach `main`.
 
 ## Key Decisions
 

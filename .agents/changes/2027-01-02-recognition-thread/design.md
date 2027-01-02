@@ -87,16 +87,17 @@ Die Anzeige nennt als Phase "rechnet", solange Aufträge warten.
 ```text
 src/finn_gewinnt/
 ├── vision/scene.py     # meldet Shot und "gezogen", ruft recognize nicht mehr auf
-├── web/session.py      # Warteschlange, Thread, Aktionen bei wartenden Aufträgen
-├── storage.py          # app und timing in meta.json, ältere Aufnahmen bleiben lesbar
-└── web/static/live.js  # Phase "rechnet"
+├── web/recognition.py  # neu: Warteschlange und Thread
+├── web/session.py      # übernimmt Ergebnisse, Aktionen bei wartenden Aufträgen
+├── app_info.py         # neu: Version, installiert, Commit
+└── storage.py          # app und timing in meta.json, ältere Aufnahmen bleiben lesbar
 ```
 
-`evaluate`, `detect` und `tools/record.py` rufen `recognize` weiter direkt auf.
+`live.js` zeigt die Phase schon heute an. `evaluate`, `detect` und `tools/record.py` rufen `recognize` weiter direkt auf.
 
 ## Reihenfolge
 
-- Nach PR 1 von [Treffer schneller anzeigen](../2027-01-01-faster-detection/design.md#pr-1-rechenzeit-und-abfrage): `Scene.update` braucht sonst selbst zu viel Rechenzeit
+- Ausliefern nach PR 1 von [Treffer schneller anzeigen](../2027-01-01-faster-detection/design.md#pr-1-rechenzeit-und-abfrage): `Scene.update` braucht sonst selbst zu viel Rechenzeit
 - Vor dem Einbau des 3D-Darts, der je Dart länger rechnet
 - Mit [Cricket](../2027-01-02-cricket-clock/design.md), [unklarer Dart](../2027-01-02-hold-unclear-dart/design.md) und [Kamera neu verbinden](../2027-01-02-camera-reconnect/design.md) abstimmen, alle ändern `session.py`
 - Danach neuer Installer mit höherer Version

@@ -10,7 +10,7 @@ tags: [vision, detection, accuracy, 3d-fit]
 
 Jeder Dart wird zweimal gemessen: mit den heutigen Regeln und mit einem 3D-Dart, der an alle Kamerabilder zugleich angepasst wird. Sind sich die Regeln nicht sicher, entscheidet der 3D-Dart. Widersprechen sich beide, erscheint zusätzlich "bitte prüfen".
 
-**Stand 2027-01-02:** Rolle des 3D-Darts nach den [neuen Würfen](#würfe-vom-2027-01-01) geändert, [mehrere Darts je Ereignis](#mehrere-darts-je-ereignis) ergänzt. Die Tasks sind noch nicht angepasst.
+**Stand 2027-01-02:** Rolle des 3D-Darts nach den [neuen Würfen](#würfe-vom-2027-01-01) geändert, [mehrere Darts je Ereignis](#mehrere-darts-je-ereignis) ergänzt.
 
 **Nicht dabei:** KI, neue Hardware, mehrere Achsen je Kamera (siehe [Danach](#danach)).
 
@@ -146,6 +146,8 @@ Kameramodell und Lage des Darts ziehen aus `tools/synth/` nach `src/finn_gewinnt
 6. Abnahme:   100 neue Würfe
 ```
 
+Schritt 0 muss vor Schritt 3 auf `main` sein. Die Suche nach weiteren Darts entsteht schon vor der Windows-Messung, damit diese sie mitmisst. Reißt der 3D-Dart die Zeitgrenze, entfällt sie.
+
 Schritt 1 klärt beide Hauptrisiken, bevor etwas eingebaut wird:
 
 - **Tempo:** am Windows-Rechner messen. Ansatz: Suche an den vorhandenen Achsen beginnen. Damit ist die zweite Messung nicht mehr ganz unabhängig, die Zahlen oben sind dann neu zu messen
@@ -167,7 +169,7 @@ Reißt eine Grenze, endet die Änderung ohne Einbau. Die Messung kommt dann nach
 
 - **Soll je Ereignis:** Mehrere Korrekturen stehen am falschen Bild, etwa alle drei in `182632-032`. `meta.json` bekommt je Ereignis `expected`, eine Liste von Feldern, auch leer. `evaluate` nutzt sie, sonst wie bisher `confirmed`. Startliste in [`prototype/two_darts.py`](prototype/two_darts.py), strittige prüft der Nutzer, sicher `180129-026`, `180304-029` und `182944-037`
 - **Testfälle:** etwa 8 typische nach `tests/fixtures/real-*`, darunter 3 Doppelwürfe. Der Rest dient nur der Messung
-- **Übrige Bilder aus `main` entfernen**, sie liegen im öffentlichen Repo. Vorher am Windows-Rechner und am Mac außerhalb des Repos sichern: Der nächste `git pull` löscht sie dort sonst. Die Historie bleibt
+- **Übrige Bilder aus `main` entfernen**, sie liegen im öffentlichen Repo. Die `meta.json` mit den Solls bleiben. Vorher am Windows-Rechner und am Mac außerhalb des Repos sichern: Der nächste `git pull` löscht sie dort sonst. Die Historie bleibt
 
 ## Abnahme
 
