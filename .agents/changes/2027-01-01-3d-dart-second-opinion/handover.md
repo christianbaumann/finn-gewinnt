@@ -4,7 +4,7 @@ Stand 2027-01-02. Gilt auch für [`2027-01-01-faster-detection`](../2027-01-01-f
 
 ## Nächste Schritte
 
-1. Ohne Warten möglich: Task 07 und 08 hier, dazu [Erkennung in eigenem Thread](../2027-01-02-recognition-thread/design.md) und [steckende Darts und Randdarts](../2027-01-02-stuck-and-edge-darts/design.md)
+1. Ohne Warten möglich: Task 08 hier, dazu [Erkennung in eigenem Thread](../2027-01-02-recognition-thread/design.md) und [steckende Darts und Randdarts](../2027-01-02-stuck-and-edge-darts/design.md)
 2. Nutzer: Termin 1 am Windows-Rechner ([`windows/anleitung.md`](windows/anleitung.md)), am besten nach Task 08, mit Netzteil. Ergebnisse kommen als `windows/ergebnis-*` auf `main`
 3. `faster-detection` Task 05 abschließen: Windows-Werte in `docs/genauigkeit.md`, PR 1 nach `main`. Den PR mergt der Nutzer
 4. Task 01 hier entscheiden. Zeitgrenze gerissen: Nutzer fragen. Gehalten: `main` mit PR 1 in den 3D-Branch mergen, dann Task 03 und 04
