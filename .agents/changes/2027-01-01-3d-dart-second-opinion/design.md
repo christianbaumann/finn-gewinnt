@@ -1,5 +1,5 @@
 ---
-datetime: 2027-01-01T11:15:25+01:00
+datetime: 2027-01-02T11:15:00+01:00
 author: Christian Baumann
 tags: [vision, detection, accuracy, 3d-fit]
 ---
@@ -8,16 +8,16 @@ tags: [vision, detection, accuracy, 3d-fit]
 
 ## Ziel
 
-Jeder Dart wird zweimal unabhängig gemessen: mit den heutigen Regeln und mit einem 3D-Dart, der an alle Kamerabilder zugleich angepasst wird. Widersprechen sich beide, erscheint "bitte prüfen".
+Jeder Dart wird zweimal gemessen: mit den heutigen Regeln und mit einem 3D-Dart, der an alle Kamerabilder zugleich angepasst wird. Sind sich die Regeln nicht sicher, entscheidet der 3D-Dart. Widersprechen sich beide, erscheint zusätzlich "bitte prüfen".
 
-**Erwartung:** Die erste Stufe macht Fehler sichtbar. Mehr richtige Felder bringt erst eine gute Entscheidung bei Widerspruch, die ist noch ungelöst.
+**Stand 2027-01-02:** Rolle des 3D-Darts nach den [neuen Würfen](#würfe-vom-2027-01-01) geändert, [mehrere Darts je Ereignis](#mehrere-darts-je-ereignis) ergänzt.
 
 **Nicht dabei:** KI, neue Hardware, mehrere Achsen je Kamera (siehe [Danach](#danach)).
 
 ## Ausgangslage
 
 - 345 von 347 echten Würfen richtig, aber an denselben Würfen eingestellt. Beim Werfen waren es 315 (90,8 %), siehe [`genauigkeit.md`](../../../docs/genauigkeit.md)
-- Neue, nicht zum Einstellen genutzte Würfe gibt es nicht
+- Neue Würfe liegen seit dem 2027-01-01 vor, aber nur Aufnahmen mit Fehlern
 - Ein Fehler in einer Linie schlägt heute auf den Schnittpunkt durch, weil jede Kamera für sich entscheidet
 
 ```text
@@ -53,6 +53,28 @@ Gemessen am 2027-01-01 mit [`prototype/exp.py`](prototype/exp.py). Die Suche ist
 - 315 der 347 Felder hat der Nutzer nur bestätigt, nicht korrigiert. Das begünstigt die Regeln
 - Der Referenzdart ist dem meist geworfenen Dart nachgebaut, die Brennweite an dessen echten Würfen geschätzt. Für diesen Dart ist das Ergebnis also eher zu gut
 
+## Würfe vom 2027-01-01
+
+45 Aufnahmen vom Windows-Rechner (`0ea8be3`, `f21e965`), geworfen mit v0.1.0. Soll je Ereignis am Bild geprüft, gemessen mit [`prototype/two_darts.py`](prototype/two_darts.py) und dem schnelleren `fit_dart` aus Task 01.
+
+| Richtige Darts | Regeln heute | 3D-Dart allein | Regeln + 3D-Dart |
+|---|---|---|---|
+| 84 einzelne | 67 | 77 | **78** |
+| 30 in 15 Doppelwürfen | 8 | | **23**, mit Suche nach dem zweiten |
+| 347 alte | 345 | 339 | 345 |
+
+| Widerspruch, neue und alte einzelne Darts | 3D-Dart richtig | Regeln richtig | keiner |
+|---|---|---|---|
+| Regeln "knapp" | 10 | 3 | 1 |
+| Regeln "sicher" | 0 | 2 | 0 |
+
+**Grenzen der Aussage:**
+
+- Gespeichert wurden nur Aufnahmen mit mindestens einem Fehler. Daraus folgt keine Trefferquote, und die Regeln schneiden zu schlecht ab
+- Die Auswahl nach "knapp" und "sicher" ist an genau diesen Würfen abgelesen
+- Die Deckung des 3D-Darts trennt nicht: Er irrt auch bei 0,64 und 0,67
+- Meist arbeiteten nur 2 Kameras. Diese Würfe bleiben, zählen aber getrennt von denen mit 3 Kameras
+
 ## Ablauf
 
 ```text
@@ -60,14 +82,32 @@ scene.recognize
 ├── nur ein steckender Dart bewegt?   wie heute, dann kein Treffer
 ├── find_dart_axis je Kamera, locate  wie heute        -> Treffer R
 ├── 3D-Dart anpassen                  neu              -> Treffer M oder Enthaltung
-└── Vergleich
-      M enthält sich   -> R, wie heute
-      R = M            -> R, Status wie heute
-      R ≠ M            -> R, höchstens "knapp", Hinweis "bitte prüfen"
-      nur M            -> M, höchstens "knapp", Hinweis "bitte prüfen"
+├── Vergleich
+│     M enthält sich            -> R, wie heute
+│     R = M                     -> R, Status wie heute
+│     R ≠ M, R "sicher"         -> R, "knapp", Hinweis "bitte prüfen"
+│     R ≠ M, R "knapp"          -> M, "knapp", Hinweis "bitte prüfen"
+│     nur M                     -> M, "knapp", Hinweis "bitte prüfen"
+└── genug Änderung übrig?       -> nächster Dart, "knapp", Hinweis "bitte prüfen"
 ```
 
 Verglichen wird das Feld, nicht der Punkt.
+
+### Mehrere Darts je Ereignis
+
+Reserve für den Fall, dass trotz [eigenem Thread](../2027-01-02-recognition-thread/design.md) zwei Darts in einem Ereignis landen.
+
+```text
+ersten Dart samt Rand aus der Änderung ausblenden
+└── Rest in mindestens 2 Kameras ab 250 px?  -> 3D-Dart erneut anpassen
+      Deckung ab etwa 0,43                   -> weiterer Dart
+      sonst                                  -> fertig
+```
+
+- Höchstens so viele Darts, wie in der Aufnahme noch fehlen
+- Reihenfolge unbekannt, sortiert nach Deckung. Die Summe stimmt, beim Auschecken muss der Nutzer prüfen
+- Prototyp: zweiter Dart in 13 von 15 Doppelwürfen gefunden, 10 ganz richtig. Erfunden bei 3 von 347 alten und 0 von 84 neuen einzelnen Darts. Die Schwelle ist an den neuen Würfen abgelesen
+- Eng beieinander steckende Darts trennt er nicht zuverlässig (`180129-026`, `182146-023`)
 
 ### Dartmaße
 
@@ -88,6 +128,7 @@ def fit_dart(before, after, empty, calibrations, axes, shape) -> BoardPoint | No
 def estimate_shape(throws, calibrations, start) -> DartShape     # aus bestätigten Würfen
 
 Hit.check, Dart.check: bool = False      # "bitte prüfen", entfällt nach einer Korrektur
+Recognition.hits: tuple[Hit, ...]        # statt hit, NewDart ebenso
 Shot.shape                               # steht in meta.json, damit evaluate wie live rechnet
 ```
 
@@ -96,11 +137,16 @@ Kameramodell und Lage des Darts ziehen aus `tools/synth/` nach `src/finn_gewinnt
 ## Reihenfolge
 
 ```text
+0. Voraussetzung: Erkennung in eigenem Thread, sonst entstehen mehr Doppelwürfe
 1. Versuch:   Tempo und unbekannte Darts           -> Abbruch möglich
-2. Einbau:    zweite Messung, Vergleich, Hinweis
-3. Maße:      Anpassung aus bestätigten Würfen
-4. Abnahme:   100 neue Würfe
+2. Testdaten: Solls berichtigen, Testfälle wählen
+3. Einbau:    zweite Messung, Vergleich, Hinweis
+4. Mehrere Darts je Ereignis
+5. Maße:      Anpassung aus bestätigten Würfen
+6. Abnahme:   100 neue Würfe
 ```
+
+Schritt 0 muss vor Schritt 3 auf `main` sein. Die Suche nach weiteren Darts entsteht schon vor der Windows-Messung, damit diese sie mitmisst. Reißt der 3D-Dart die Zeitgrenze, entfällt sie.
 
 Schritt 1 klärt beide Hauptrisiken, bevor etwas eingebaut wird:
 
@@ -119,11 +165,19 @@ Schritt 1 klärt beide Hauptrisiken, bevor etwas eingebaut wird:
 
 Reißt eine Grenze, endet die Änderung ohne Einbau. Die Messung kommt dann nach [`genauigkeit.md`](../../../docs/genauigkeit.md).
 
+## Testdaten
+
+- **Soll je Ereignis:** Mehrere Korrekturen stehen am falschen Bild, etwa alle drei in `182632-032`. `meta.json` bekommt je Ereignis `expected`, eine Liste von Feldern, auch leer. `evaluate` nutzt sie, sonst wie bisher `confirmed`. Startliste in [`prototype/two_darts.py`](prototype/two_darts.py), strittige prüft der Nutzer, sicher `180129-026`, `180304-029` und `182944-037`
+- **Testfälle:** etwa 8 typische nach `tests/fixtures/real-*`, darunter 3 Doppelwürfe. Der Rest dient nur der Messung
+- **Übrige Bilder aus `main` entfernen**, sie liegen im öffentlichen Repo. Die `meta.json` mit den Solls bleiben. Vorher am Windows-Rechner und am Mac außerhalb des Repos sichern: Der nächste `git pull` löscht sie dort sonst. Die Historie bleibt
+
 ## Abnahme
 
 | Prüfung | Grenze |
 |---|---|
-| 100 neue Würfe, verschiedene Darts, nicht zum Einstellen genutzt | mindestens 95 % richtig |
+| 100 neue Würfe, 3 Kameras, verschiedene Darts, nicht zum Einstellen genutzt, **alle** bestätigt und gespeichert | mindestens 95 % richtig |
+| Erfundene Darts darin | höchstens 1 |
+| Dazu schnelle Doppelwürfe, getrennt gezählt | nur gemessen |
 | Fehler ohne Hinweis darin | höchstens 1 |
 | Unnötige Hinweise | keine, nur [gemessen](#offen) |
 | `turns`, `turns-check`, `turns-check2` | mindestens 190/191, 69/70, 86/86 |
@@ -140,11 +194,23 @@ Der alte Stand wird an denselben 100 Würfen nachgerechnet, so bleibt der Vergle
 - **Reason:** Er macht andere Fehler als die Regeln, Übereinstimmung ist fast immer richtig. Die Regeln haben an den alten Würfen kaum noch Spielraum
 - **Trade-offs:** Mehr Rechenzeit, ein Dartmodell ist nötig. Verworfen: LED-Ring zuerst (hilft nicht gegen Verdeckung), eigenes KI-Modell (hebt "ohne KI" auf, Training und Pflege), nur neu messen (verbessert nichts), die Regeln ersetzen (324 statt 345)
 
-### Regeln gewinnen bei Widerspruch
+### 3D-Dart gewinnt, wenn die Regeln "knapp" sind
 
-- **Decision:** Das Feld der Regeln gilt, dazu kommt der Hinweis. Der 3D-Dart überstimmt erst, wenn neue Würfe den Gewinn belegen
-- **Reason:** Bei 22 von 23 Widersprüchen hatten die Regeln recht
-- **Trade-offs:** Fehler werden gemeldet, nicht behoben. Verworfen: beste Deckung entscheidet (Auswahlregel ungelöst), immer von Hand eingeben (etwa 7 % der Würfe)
+- **Decision:** Bei "sicher" gilt das Feld der Regeln, bei "knapp" das des 3D-Darts. Der Hinweis erscheint in beiden Fällen
+- **Reason:** Bei "knapp" hatte der 3D-Dart 10-mal recht, die Regeln 3-mal. An den alten Würfen kostet es nichts
+- **Trade-offs:** An denselben Würfen abgelesen, die Abnahme muss es bestätigen. Verworfen: Regeln gewinnen immer (so das Design bis 2027-01-01, Fehler würden nur gemeldet), gute Deckung entscheidet (trennt nicht), nur die Regeln nachbessern (wieder Einzelfälle)
+
+### Zweiten Dart nur als Reserve suchen
+
+- **Decision:** Erst der eigene Thread, dann die Suche nach weiteren Darts
+- **Reason:** Eigene Bilder je Dart sind zuverlässiger als das Trennen: 23 von 30 Darts richtig
+- **Trade-offs:** Zusätzliche Rechenzeit, noch nicht gemessen, aber nur bei genug restlicher Änderung. Verworfen: weglassen, schnelle Würfe bleiben möglich
+
+### Würfe mit 2 Kameras behalten
+
+- **Decision:** Zum Messen nutzen, getrennt auswerten
+- **Reason:** Sie enthalten fast alle Doppelwürfe, und eine Kamera kann wieder ausfallen
+- **Trade-offs:** Sie sagen wenig über den Normalfall mit 3 Kameras
 
 ### Dartmaße aus bestätigten Würfen
 
@@ -196,6 +262,8 @@ Nächster Schritt: mehrere Achsen je Kamera, die stimmige Kombination zählt, na
 
 ## Verweise
 
+- [Erkennung in eigenem Thread](../2027-01-02-recognition-thread/design.md)
+- [Steckende Darts und Randdarts](../2027-01-02-stuck-and-edge-darts/design.md)
 - [Design der Darterkennung](../2026-12-29-dart-detection/design.md)
 - [Achse am Barrel und sichtbare Stahlspitze](../2026-12-31-axis-and-steel-tip/design.md)
 - [Falsch gelesene Würfe korrigieren](../2026-12-31-fix-misread-throws/design.md)

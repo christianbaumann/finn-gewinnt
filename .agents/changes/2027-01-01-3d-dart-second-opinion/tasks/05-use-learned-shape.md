@@ -14,6 +14,7 @@ dependencies:
 
 * `design.md#gelernte-maße-je-spieler-speichern`
 * `design.md#schnittstellen`
+* Voraussetzung: [Erkennung in eigenem Thread](../../2027-01-02-recognition-thread/tasks/01-recognize-in-own-thread.md) ist im Branch
 * `src/finn_gewinnt/web/session.py` (`confirm`, `step`), `src/finn_gewinnt/vision/scene.py` (`Shot`, `recognize`, `Scene`)
 * `src/finn_gewinnt/storage.py` (`save_turn`, `SavedDart`), `src/finn_gewinnt/accuracy.py` (`_throw`)
 * `tests/test_session.py`, `test_storage.py`, `test_accuracy.py`, `test_scene.py`
@@ -24,7 +25,7 @@ dependencies:
 
 * [ ] `data/darts.json`: je Spieler ein Satz, ohne Spiel ein gemeinsamer. Fehlt oder ist er unlesbar, gilt `GENERIC_SHAPE`
 * [ ] Nach "Aufnahme bestätigen" lernen, ohne Bilder und Anzeige aufzuhalten
-* [ ] `Scene` misst mit den Maßen des aktuellen Werfers, `Shot.shape` hält sie fest
+* [ ] Gemessen wird mit den Maßen des Werfers zum Zeitpunkt des Wurfs, auch wenn der Auftrag wartet. `Shot.shape` hält sie fest
 * [ ] `meta.json` speichert die Maße je Dart, alte Aufnahmen rechnen mit `GENERIC_SHAPE`
 * [ ] Simulation lernt nicht
 * [ ] Bedienung: Bestätigen verbessert die Erkennung des eigenen Darts
