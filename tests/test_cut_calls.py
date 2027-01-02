@@ -4,6 +4,7 @@ import subprocess
 import sys
 import wave
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -259,3 +260,56 @@ def test_delivered_calls_match_the_list():
     delivered = {p.name for p in cut_calls.TARGET.glob("*.mp3") if p.stat().st_size}
 
     assert delivered == {f"{call.name}.mp3" for call in cut_calls.CALLS}
+
+
+@pytest.fixture
+def model(monkeypatch):
+    """Ersatz für Kokoro: je Wort 1 s mit der Nummer der Stelle, der Punkt 1 s Stille."""
+    seeds = []
+
+    class Pipeline:
+        def __init__(self, **kwargs):
+            pass
+
+        def __call__(self, text, voice):
+            words = [*text.rstrip(".!").split(), "."]
+            tokens = [
+                SimpleNamespace(text=word, start_ts=float(i), end_ts=float(i + 1))
+                for i, word in enumerate(words)
+            ]
+            levels = [*range(1, len(words)), 0]
+            audio = np.repeat(np.array(levels, float), speak_calls.SAMPLE_RATE)
+            yield SimpleNamespace(audio=audio, tokens=tokens)
+
+    monkeypatch.setitem(sys.modules, "kokoro", SimpleNamespace(KPipeline=Pipeline))
+    monkeypatch.setitem(sys.modules, "torch", SimpleNamespace(manual_seed=seeds.append))
+    monkeypatch.setenv("HF_HOME", "unbenutzt")
+    speak = speak_calls.kokoro()
+    speak.seeds = seeds
+    return speak
+
+
+@pytest.mark.parametrize("number", ["4", "6", "8"])
+def test_unclear_numbers_are_cut_from_their_sentence(model, number):
+    word = len(speak_calls.SENTENCES[number].split())
+
+    samples = model(number)
+
+    # Nur das Wort: nichts vom Wort davor, von der Pause nach dem Punkt nur der Rand
+    fade = round(speak_calls.FADE_SECONDS * speak_calls.SAMPLE_RATE)
+    assert set(samples[fade:]) <= {0, word}
+    assert samples[-1] == 0
+    assert np.count_nonzero(samples) == speak_calls.SAMPLE_RATE - 1  # erstes Sample eingeblendet
+    assert len(samples) < 1.2 * speak_calls.SAMPLE_RATE
+    assert samples[0] == 0
+
+
+def test_unclear_numbers_always_sound_the_same(model):
+    model("6")
+    model("Game On")
+
+    assert model.seeds == [speak_calls.SEED]
+
+
+def test_other_calls_are_spoken_whole(model):
+    assert set(model("Game On")) == {0, 1, 2}
