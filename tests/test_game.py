@@ -6,6 +6,7 @@ from finn_gewinnt.domain.match import (
     EmptyNameError,
     GameOverError,
     LegsError,
+    Match,
     NothingToUndoError,
     PlayerCountError,
 )
@@ -365,3 +366,11 @@ def test_each_player_has_an_own_out_rule():
 def test_single_out_only_for_players_of_the_game():
     with pytest.raises(SingleOutError):
         X01(("Anna",), 1, single_out={"Ben"})
+
+
+# Spielarten ohne eigenes `from_options` reichen die Einstellungen an die Felder durch
+def test_options_cannot_set_the_turns():
+    from_options = Match.from_options.__func__
+
+    with pytest.raises(TypeError):
+        from_options(X01, ("Anna",), 1, {"turns": 1})

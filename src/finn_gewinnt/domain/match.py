@@ -99,7 +99,7 @@ class Match(ABC):
         cls, players: Iterable[str], legs_to_win: int, options: Mapping[str, Any]
     ) -> Self:
         """Aus Speicher und API. Fehlendes bekommt die Vorgabe, auch gezogener Zufall."""
-        return cls(tuple(players), legs_to_win, **options)
+        return cls(tuple(players), legs_to_win, turns=(), **options)
 
     def options(self) -> dict[str, Any]:
         """Alles außer Spielern, Legs und Aufnahmen, als JSON speicherbar."""
