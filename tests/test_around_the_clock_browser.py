@@ -67,6 +67,36 @@ def test_two_players_play_with_correction_undo_and_result(page, tmp_path):
         expect(players.locator(".rest")).to_have_text(["D20", "D20"])
 
 
+def test_tie_is_decided_by_choice_and_undone(page, tmp_path):
+    store = GameStorage(tmp_path)
+    session = LiveSession(None, {}, tmp_path / "turns", {}, store=store)
+    with serve(create_live_app(session)) as server_url:
+        expect = sync_api.expect
+        page.goto(server_url)
+        open_setup(page, "around_the_clock")
+        add_players(page, "Anna", "Ben")
+        page.select_option("#atc-mode", "one_dart")
+        page.select_option("#atc-order", "down")
+        page.uncheck("#atc-bull")
+        page.click("#start")
+        expect(page.locator("#players li")).to_have_count(2)
+        expect(page.locator("#tiebreak")).to_be_hidden()
+
+        for _ in range(14):
+            session.next_turn()
+        expect(page.locator("#message")).to_have_text("Stechen: Wer hat gewonnen?")
+        expect(page.locator("#tiebreak button")).to_have_text(["Anna", "Ben"])
+
+        page.locator("#tiebreak").get_by_role("button", name="Ben").click()
+        expect(page.locator("#message")).to_have_text("Ben gewinnt")
+        expect(page.locator("#tiebreak")).to_be_hidden()
+        expect(page.locator("#statistics tbody tr").first).to_contain_text("Ben")
+
+        page.click("#undo")
+        expect(page.locator("#tiebreak button")).to_have_count(2)
+        expect(page.locator("#result")).to_be_hidden()
+
+
 def point(page, number, radius):
     """Stelle der Scheibe in mm als Position innerhalb von `#board`."""
     size = page.locator("#board").bounding_box()

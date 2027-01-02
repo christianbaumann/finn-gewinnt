@@ -4,7 +4,7 @@ from finn_gewinnt.domain import board
 from finn_gewinnt.domain.around_the_clock import BULL, AroundTheClock, statistics
 from finn_gewinnt.domain.board import SECTOR_DEGREES, SECTORS, BoardPoint, polar
 from finn_gewinnt.domain.games import create
-from finn_gewinnt.domain.match import OptionsError
+from finn_gewinnt.domain.match import NoTiebreakError, OptionsError, TiebreakError
 from finn_gewinnt.domain.turn import Correction, Dart
 from finn_gewinnt.web.games import around_the_clock as view
 
@@ -48,6 +48,7 @@ def test_defaults():
         "order": "up",
         "random": "redraw",
         "bull": True,
+        "tiebreaks": [],
     }
     assert game.targets() == (*range(1, 21), BULL)
     assert create("around_the_clock", ["Anna"], 1, game.options()) == game
@@ -65,6 +66,9 @@ def test_defaults():
         {"seed": "1"},
         {"turns": []},
         {"play_on": False},
+        {"tiebreaks": 5},
+        {"tiebreaks": [[1, "Zoe"]]},
+        {"tiebreaks": [["1", "Anna"]]},
     ],
 )
 def test_rejects_invalid_options(options):
@@ -281,3 +285,94 @@ def test_announces_game_shot_with_the_finishing_dart():
     assert [c.name for c in spoken] == ["match"]
     after = game.finish_turn([dart(2), dart(1)])
     assert view.announce(game.standing([dart(2), dart(1)]), after.standing()) == ()
+
+
+def most_hits(*players, mode="one_dart", legs=1):
+    return make(*players, legs=legs, mode=mode, order="down", bull=False)
+
+
+def rounds(game, count, *first_turns):
+    """`first_turns` und danach leere Aufnahmen, zusammen `count` je Spieler."""
+    total = count * len(game.players)
+    return play(game, *first_turns, *[[]] * (total - len(first_turns)))
+
+
+def test_one_dart_moves_after_every_dart_and_fills_missing_ones():
+    game = most_hits("Anna")
+
+    preview = first(game, [MISS, dart(19)])
+    assert (preview.target, preview.hits, preview.darts) == (18, 1, 2)
+    player = first(game.finish_turn([MISS, dart(19)]))
+    assert (player.target, player.hits, player.darts) == (17, 1, 3)
+
+
+def test_three_darts_moves_after_the_turn():
+    game = most_hits("Anna", mode="three_darts")
+
+    assert first(game, [dart(20)] * 3).target == 20
+    player = first(game.finish_turn([dart(20), dart(20)]))
+    assert (player.target, player.hits, player.darts) == (19, 2, 3)
+
+
+@pytest.mark.parametrize("mode,count", [("one_dart", 7), ("three_darts", 20)])
+def test_most_hits_win_the_leg_after_all_targets(mode, count):
+    game = rounds(most_hits("Anna", "Ben", mode=mode), count, [], [dart(20)])
+    before = most_hits("Anna", "Ben", mode=mode)
+    before = play(before, *game.turns[:-1])
+
+    assert not before.standing([]).over
+    assert not before.standing([dart(20)]).over  # erst mit dem Ziehen
+    standing = game.standing()
+    assert (standing.over, standing.winner, standing.tie) == (True, "Ben", ())
+    assert [p.name for p in statistics(game)] == ["Ben", "Anna"]
+    assert [c.name for c in view.announce(before.standing(), standing)] == ["match"]
+
+
+def test_one_dart_last_turn_counts_only_the_remaining_targets():
+    game = rounds(most_hits("Anna"), 6)
+
+    standing = game.standing([MISS, dart(1), dart(1)])
+
+    assert len(standing.current.darts) == 2
+    assert statistics(game.finish_turn([]))[0].darts == 20
+
+
+def test_tie_waits_for_the_choice():
+    game = rounds(most_hits("Anna", "Ben", "Caro", legs=2), 7, [dart(20)], [dart(20)])
+    standing = game.standing([dart(20)])
+
+    assert (standing.tie, standing.thrower, standing.current) == (("Anna", "Ben"), None, None)
+    assert (standing.leg, standing.over) == (1, False)
+    with pytest.raises(TiebreakError):
+        game.finish_turn([])
+    with pytest.raises(TiebreakError, match="Caro"):
+        game.choose_winner("Caro")
+
+    chosen = game.choose_winner("Ben")
+    standing = chosen.standing()
+    assert (standing.leg, standing.thrower, standing.tie) == (2, "Ben", ())
+    assert [p.legs for p in standing.players] == [0, 1, 0]
+    assert create("around_the_clock", chosen.players, 2, chosen.options()).options() == (
+        chosen.options()
+    )
+    with pytest.raises(NoTiebreakError):
+        chosen.choose_winner("Ben")
+
+
+def test_undo_takes_back_the_choice_first():
+    game = rounds(most_hits("Anna", "Ben"), 7)
+    chosen = game.choose_winner("Ben")
+
+    assert chosen.standing().winner == "Ben"
+    assert chosen.undo() == (game, ())
+    assert game.undo()[0].standing().tie == ()
+
+
+def test_announces_game_shot_with_the_choice():
+    game = rounds(most_hits("Anna", "Ben", legs=2), 7)
+    before = play(most_hits("Anna", "Ben", legs=2), *game.turns[:-1])
+
+    assert view.announce(before.standing(), game.standing()) == ()
+    spoken = view.announce(game.standing(), game.choose_winner("Anna").standing())
+    assert [c.name for c in spoken] == ["game-shot", "du-brauchst", "double", "20"]
+    assert view.announce(game.choose_winner("Anna").standing(), game.standing()) == ()

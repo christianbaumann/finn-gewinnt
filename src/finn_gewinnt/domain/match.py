@@ -53,6 +53,14 @@ class NothingToUndoError(GameError):
     pass
 
 
+class TiebreakError(GameError):
+    """Während des Stechens gilt nur die Wahl unter den Gleichen."""
+
+
+class NoTiebreakError(GameError):
+    pass
+
+
 def check_name(name: str) -> None:
     if not name:
         raise EmptyNameError("Jeder Spieler braucht einen Namen.")
@@ -70,6 +78,7 @@ class Standing:
     over: bool
     turns: tuple[Any, ...]  # gewertete Aufnahmen
     current: Any | None  # Vorschau der laufenden Aufnahme
+    tie: tuple[str, ...] = ()  # Stechen: Gleiche, unter denen zu wählen ist
 
 
 @dataclass(frozen=True)
@@ -106,8 +115,11 @@ class Match(ABC):
         return {}
 
     def finish_turn(self, darts: Iterable[Dart]) -> Self:
-        if self.standing().over:
+        standing = self.standing()
+        if standing.over:
             raise GameOverError("Das Spiel ist zu Ende.")
+        if standing.tie:
+            raise TiebreakError("Erst den Sieger des Stechens wählen.")
         return replace(self, turns=(*self.turns, tuple(darts)))
 
     def undo(self) -> tuple[Self, tuple[Dart, ...]]:
@@ -115,6 +127,10 @@ class Match(ABC):
         if not self.turns:
             raise NothingToUndoError("Es gibt keine Aufnahme zum Zurückholen.")
         return replace(self, turns=self.turns[:-1]), self.turns[-1]
+
+    def choose_winner(self, name: str) -> Self:
+        """Der Sieger des Stechens, nur für Spielarten, die eines kennen."""
+        raise NoTiebreakError("Es gibt kein Stechen.")
 
     @abstractmethod
     def standing(self, current: Iterable[Dart] = ()) -> Standing:

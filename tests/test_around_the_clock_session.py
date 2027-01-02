@@ -89,3 +89,46 @@ def test_invalid_options_are_rejected(tmp_path):
 
     assert start(client, "Anna", mode="three").status_code == 422
     assert start(client, "Anna", turns=[]).status_code == 422
+
+
+def tied_game(tmp_path):
+    session = make_session(None, tmp_path)
+    client = client_for(session)
+    start(client, "Anna", "Ben", mode="one_dart", order="down", bull=False)
+    for _ in range(14):
+        session.next_turn()
+    return session, client
+
+
+def choose(client, player):
+    return client.post("/api/game/tiebreak", json={"player": player})
+
+
+def test_tiebreak_survives_restart_and_undo_takes_the_choice_first(tmp_path):
+    session, _ = tied_game(tmp_path)
+    assert session.snapshot()["game"]["tie"] == ["Anna", "Ben"]
+
+    restarted = make_session(None, tmp_path)
+    client = client_for(restarted)
+    state = restarted.snapshot()
+    assert (state["game"]["tie"], state["game"]["thrower"]) == (["Anna", "Ben"], None)
+    restarted.add(state["turn"], polar(DOUBLE, 0))  # zählt nicht
+    restarted.next_turn()
+    assert restarted.snapshot()["game"]["players"] == state["game"]["players"]
+    assert choose(client, "Caro").status_code == 422
+
+    restarted.add(restarted.snapshot()["turn"], polar(DOUBLE, 0))
+    state = choose(client, "Ben").json()
+    assert (state["game"]["winner"], state["darts"]) == ("Ben", [])
+    assert state["calls"][-1]["file"] == "match.mp3"
+    assert choose(client, "Ben").status_code == 422
+
+    restarted.undo()
+    assert restarted.snapshot()["game"]["tie"] == ["Anna", "Ben"]
+    restarted.undo()
+    assert restarted.snapshot()["game"]["tie"] == []
+    assert restarted.snapshot()["game"]["thrower"] == "Ben"
+
+
+def test_tiebreak_needs_a_game(tmp_path):
+    assert choose(client_for(make_session(None, tmp_path)), "Anna").status_code == 409

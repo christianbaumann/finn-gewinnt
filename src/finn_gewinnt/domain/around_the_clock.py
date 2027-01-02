@@ -1,12 +1,21 @@
-"""Around the Clock: Jeder arbeitet die Ziele ab, wer zuerst alle hat, gewinnt das Leg."""
+"""Around the Clock: Jeder arbeitet die Ziele ab.
+
+Das Leg gewinnt, wer zuerst alle hat, bei "1 Dart" und "3 Darts" wer am meisten trifft.
+"""
 
 import random
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, ClassVar, Self
 
 from finn_gewinnt.domain.board import SECTORS, is_inner_single, is_outer_single
-from finn_gewinnt.domain.match import Match, OptionsError, Replay
+from finn_gewinnt.domain.match import (
+    Match,
+    NoTiebreakError,
+    OptionsError,
+    Replay,
+    TiebreakError,
+)
 from finn_gewinnt.domain.match import Standing as MatchStanding
 from finn_gewinnt.domain.turn import MAX_DARTS, Dart
 
@@ -15,8 +24,10 @@ PREVIEW = 3  # so viele nächste Ziele stehen im Spielstand
 SEED_RANGE = 2**32
 
 FIELDS = ("double", "single", "inner", "outer", "triple")
-# Modus -> nötige Treffer je Aufnahme, None: jeder Treffer rückt sofort weiter
-MODES = {"until_hit": None, "need_1": 1, "need_2": 2, "need_3": 3}
+# Ziel rückt nach jedem Dart oder jeder Aufnahme weiter, die meisten Treffer gewinnen
+MOST_HITS = ("one_dart", "three_darts")
+# Modus -> nötige Treffer je Aufnahme, None: keine
+MODES = {"until_hit": None, **dict.fromkeys(MOST_HITS), "need_1": 1, "need_2": 2, "need_3": 3}
 ORDERS = ("up", "down", "clockwise", "counterclockwise", "random")
 RANDOMS = ("redraw", "shuffle")  # laufend neu ziehen, einmal je Spiel mischen
 
@@ -54,7 +65,8 @@ class TurnResult:
     leg: int
     darts: tuple[Dart, ...]  # nur die zählenden
     throws: tuple[tuple[int, bool], ...]  # Ziel und Treffer je Dart, samt fehlender
-    finish: bool
+    finish: bool  # wer zuerst alle hat: diese Aufnahme gewinnt das Leg
+    decided: bool = False  # meiste Treffer: mit dem Ziehen steht der Sieger fest
 
 
 @dataclass(frozen=True)
@@ -104,9 +116,12 @@ class AroundTheClock(Match):
     random: str = "redraw"  # gilt nur bei order "random"
     bull: bool = True  # bei Triple nie
     seed: int = 0
+    # Wahl beim Stechen: Zahl der Aufnahmen bis dahin und der Sieger
+    tiebreaks: tuple[tuple[int, str], ...] = ()
 
     def __post_init__(self) -> None:
         super().__post_init__()
+        object.__setattr__(self, "tiebreaks", tuple((turn, name) for turn, name in self.tiebreaks))
         choices = (
             (self.field, FIELDS),
             (self.mode, tuple(MODES)),
@@ -117,6 +132,7 @@ class AroundTheClock(Match):
             all(isinstance(value, str) and value in allowed for value, allowed in choices)
             and isinstance(self.bull, bool)
             and type(self.seed) is int
+            and all(type(turn) is int and name in self.players for turn, name in self.tiebreaks)
         ):
             raise OptionsError("Die Einstellungen passen nicht zu Around the Clock.")
 
@@ -124,7 +140,8 @@ class AroundTheClock(Match):
     def from_options(
         cls, players: Iterable[str], legs_to_win: int, options: Mapping[str, Any]
     ) -> Self:
-        if not set(options) <= {"field", "mode", "order", "random", "bull", "seed"}:
+        known = {"field", "mode", "order", "random", "bull", "seed", "tiebreaks"}
+        if not set(options) <= known:
             raise OptionsError("Die Einstellungen passen nicht zu Around the Clock.")
         values = {"seed": random.randrange(SEED_RANGE), **options}
         return cls(tuple(players), legs_to_win, **values)
@@ -137,6 +154,7 @@ class AroundTheClock(Match):
             "random": self.random,
             "bull": self.bull,
             "seed": self.seed,
+            "tiebreaks": [list(choice) for choice in self.tiebreaks],
         }
 
     @property
@@ -152,12 +170,26 @@ class AroundTheClock(Match):
             return tuple(random.Random(str(self.seed)).sample(numbers, len(numbers)))
         return numbers
 
+    def choose_winner(self, name: str) -> Self:
+        tie = self.standing().tie
+        if not tie:
+            raise NoTiebreakError("Es gibt kein Stechen.")
+        if name not in tie:
+            raise TiebreakError(f"{name} ist am Stechen nicht beteiligt.")
+        return replace(self, tiebreaks=(*self.tiebreaks, (len(self.turns), name)))
+
+    def undo(self) -> tuple[Self, tuple[Dart, ...]]:
+        """Eine Wahl beim Stechen zuerst, ohne Darts."""
+        if self.tiebreaks and self.tiebreaks[-1][0] == len(self.turns):
+            return replace(self, tiebreaks=self.tiebreaks[:-1]), ()
+        return super().undo()
+
     def standing(self, current: Iterable[Dart] = ()) -> Standing:
         replay = _Replay(self)
         for darts in self.turns:
             replay.score(tuple(darts))
         preview = None
-        if current and not replay.over:
+        if current and not (replay.over or replay.tie):
             preview = replay.play(tuple(current), final=False)
         return replay.standing(preview)
 
@@ -201,21 +233,52 @@ class _Score:
 class _Replay(Replay):
     game: AroundTheClock
     turns: list[TurnResult] = field(default_factory=list)
+    winner: str | None = None  # des Spiels
+    tie: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
+        self.most_hits = self.game.mode in MOST_HITS
         self.scores = [_Score(name) for name in self.game.players]
         self._new_targets()
 
     def score(self, darts: tuple[Dart, ...]) -> None:
         result = self.play(darts, final=True)
         self.turns.append(result)
+        leg_over = result.finish
+        if self.most_hits and not any(score.pending for score in self.scores):
+            leg_over = self._decide()
+            if not leg_over:
+                return
         if self.over:
             return
-        if result.finish:
+        if leg_over:
             self.next_leg()
             self._new_targets()
         else:
             self.next_thrower()
+
+    def _leaders(self) -> tuple[str, ...]:
+        best = max(score.hits for score in self.scores)
+        return tuple(score.name for score in self.scores if score.hits == best)
+
+    def _decide(self) -> bool:
+        """Alle Ziele beworfen. Ohne Sieger wartet das Stechen auf die Wahl."""
+        leaders = self._leaders()
+        if len(leaders) == 1:
+            self.turns[-1] = replace(self.turns[-1], decided=True)
+            winner = leaders[0]
+        else:
+            winner = dict(self.game.tiebreaks).get(len(self.turns))
+            if winner not in leaders:
+                self.tie = leaders
+                return False
+        self._win(next(score for score in self.scores if score.name == winner))
+        return True
+
+    def _win(self, score: _Score) -> None:
+        score.legs += 1
+        if score.legs >= self.game.legs_to_win:
+            self.over, self.winner = True, score.name
 
     def play(self, darts: tuple[Dart, ...], final: bool) -> TurnResult:
         """Ohne `final` eine Vorschau: fehlende Darts und das Ende der Aufnahme zählen nicht."""
@@ -232,33 +295,42 @@ class _Replay(Replay):
             counted += 1
             hits += hit
             if needed is None:
-                if hit:
+                if self.game.mode == "one_dart" or (hit and not self.most_hits):
                     self._advance(done=True)
             # Das letzte offene Ziel beendet das Leg sofort, spätere Darts zählen nicht
             elif hits == needed and len(player.pending) + len(player.failed) == 1:
                 self._advance(done=True)
-        finish = not player.pending
-        if final and not finish:
-            throws += [(player.pending[0], False)] * (MAX_DARTS - counted)
+        finish = not player.pending and not self.most_hits
+        if final and player.pending:
+            for _ in range(MAX_DARTS - counted):
+                if not player.pending:
+                    break
+                throws.append((player.pending[0], False))
+                if self.game.mode == "one_dart":
+                    self._advance(done=True)
             if needed is not None:
                 self._advance(done=hits >= needed)
+            elif self.game.mode == "three_darts":
+                self._advance(done=True)
         player.hits += hits
         player.darts += len(throws)
         if finish:
-            player.legs += 1
-            self.over = player.legs >= self.game.legs_to_win
+            self._win(player)
         return TurnResult(player.name, self.leg, darts[:counted], tuple(throws), finish)
 
     def standing(self, current: TurnResult | None) -> Standing:
         return Standing(
             field=self.game.field,
             leg=self.leg,
-            thrower=None if self.over and not current else self.game.players[self.thrower],
+            thrower=None
+            if self.tie or (self.over and not current)
+            else self.game.players[self.thrower],
             players=tuple(self._player(score) for score in self.scores),
-            winner=self.game.players[self.thrower] if self.over else None,
+            winner=self.winner,
             over=self.over,
             turns=tuple(self.turns),
             current=current,
+            tie=self.tie,
         )
 
     def _player(self, score: _Score) -> PlayerStanding:

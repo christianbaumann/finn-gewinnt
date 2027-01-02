@@ -56,6 +56,10 @@ class PlayerBody(BaseModel):
     name: str
 
 
+class TiebreakBody(BaseModel):
+    player: str
+
+
 class DartBody(TurnBody):
     position: tuple[FiniteFloat, FiniteFloat] | None  # mm, None: Abpraller
 
@@ -165,6 +169,11 @@ def create_live_app(
     @app.post("/api/game/undo")
     def undo_turn(body: dict) -> dict:
         session.undo()
+        return session.snapshot()
+
+    @app.post("/api/game/tiebreak")
+    def tiebreak(body: TiebreakBody) -> dict:
+        session.choose_winner(body.player)
         return session.snapshot()
 
     @app.delete("/api/game")

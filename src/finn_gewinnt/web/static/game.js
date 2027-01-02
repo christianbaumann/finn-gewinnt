@@ -74,7 +74,25 @@ function showGame(game) {
   $("undo").disabled = !game.undoable;
   $("legs").textContent = `Leg ${game.leg}, Gewinn-Legs ${game.legs_to_win}`;
   view.showScore(game, $("score"), $("score-hints"));
-  $("message").textContent = game.winner ? `${game.winner} gewinnt` : view.message?.(game) ?? "";
+  showTiebreak(game.tie);
+  $("message").textContent = message(game, view);
+}
+
+function message(game, view) {
+  if (game.winner) return `${game.winner} gewinnt`;
+  return game.tie.length ? "Stechen: Wer hat gewonnen?" : view.message?.(game) ?? "";
+}
+
+function showTiebreak(tied) {
+  $("tiebreak").hidden = !tied.length;
+  $("tiebreak").replaceChildren(
+    ...tied.map((name) =>
+      button(name, name, (event) => {
+        // Der zweite Klick eines Doppelklicks träfe schon das nächste Stechen
+        if (event.detail <= 1) change("/api/game/tiebreak", { player: name });
+      }),
+    ),
+  );
 }
 
 async function changeGame(body, method) {

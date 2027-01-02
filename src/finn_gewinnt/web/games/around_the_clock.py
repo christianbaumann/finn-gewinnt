@@ -63,16 +63,24 @@ def result(game: AroundTheClock) -> dict:
 
 
 def announce(old: Standing, new: Standing) -> tuple[Call, ...]:
-    return announce_change(old, new, _turn_call, _need)
+    # Die Wahl beim Stechen wertet keine neue Aufnahme, entscheidet aber das Leg
+    if old.tie and not new.tie and len(new.turns) == len(old.turns):
+        return () if new.current else (finish_call(new), *_need(new))
+    return announce_change(old, new, _turn_call, _switch_calls)
 
 
 def _turn_call(standing: Standing) -> Call | None:
     return finish_call(standing) if standing.finish else None
 
 
+def _switch_calls(standing: Standing) -> tuple[Call, ...]:
+    won = (finish_call(standing),) if standing.turns[-1].decided else ()
+    return (*won, *_need(standing))
+
+
 def _need(standing: Standing) -> tuple[Call, ...]:
     """Ziel des Nächsten: "You require", Art des Felds, Zahl oder Bull."""
-    if standing.over:
+    if standing.over or standing.tie:
         return ()
     player = next(p for p in standing.players if p.name == standing.thrower)
     # "Single" sagt niemand, und bei den Single-Feldern zählt am Bull nur "25"

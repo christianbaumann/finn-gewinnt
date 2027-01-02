@@ -9,8 +9,8 @@
     ],
     mode: [
       "Modus",
-      { until_hit: "bis getroffen", need_1: "3 Darts bis 1 Treffer",
-        need_2: "3 Darts bis 2 Treffer", need_3: "3 Darts bis 3 Treffer" },
+      { until_hit: "bis getroffen", one_dart: "1 Dart", three_darts: "3 Darts",
+        need_1: "3 Darts bis 1 Treffer", need_2: "3 Darts bis 2 Treffer", need_3: "3 Darts bis 3 Treffer" },
     ],
     order: [
       "Reihenfolge",

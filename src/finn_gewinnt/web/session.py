@@ -90,6 +90,7 @@ def _game_state(game: Match, darts: tuple[Dart, ...]) -> dict:
         "thrower": standing.thrower,
         "winner": standing.winner,
         "over": standing.over,
+        "tie": list(standing.tie),
         # Erst nach dem Werten, eine Vorschau lässt sich noch korrigieren
         "result": view.result(game) if standing.over and not standing.current else None,
         **view.state(game, standing, darts),
@@ -257,6 +258,10 @@ class LiveSession:
             if self._record.recalled and self._record.verified:
                 storage.revoke_turn(self._record.folder)
             game, darts = self._game.undo()
+            if len(game.turns) == len(self._game.turns):  # nur die Wahl beim Stechen
+                self._discard_turn()
+                self._game = game
+                return
             folder = self._confirmed.pop(len(game.turns), None)
             self._game = game  # speichert, daher erst nach dem Austragen
             self._turn = Turn(self._turn.number + 1, darts)
@@ -269,6 +274,16 @@ class LiveSession:
             record.recalled = recalled
             record.untouched = True
             self._record = record
+
+    def choose_winner(self, name: str) -> None:
+        """Sieger des Stechens. Was dafür geworfen wurde, zählt nicht."""
+        with self._lock, self._announcing():
+            if not self._game:
+                raise NoGameError("Es läuft kein Spiel.")
+            game = self._game.choose_winner(name)
+            self._scene.next_turn()
+            self._discard_turn()
+            self._game = game
 
     def add(self, turn: int, point: BoardPoint | None) -> None:
         """Treffer von Hand ergänzen, ohne Punkt ein Abpraller."""
@@ -383,10 +398,18 @@ class LiveSession:
         )
         self._record.verified = verified
 
+    def _discard_turn(self) -> None:
+        self._turn = Turn(self._turn.number + 1)
+        self._record = _Record()
+
     def _finish_turn(self, count_empty: bool = False) -> None:
-        """Im Spiel wird die Aufnahme gewertet, eine leere nur mit `count_empty`."""
+        """Im Spiel wird die Aufnahme gewertet, eine leere nur mit `count_empty`.
+
+        Nach dem Spielende und während des Stechens zählt sie nicht.
+        """
         following = self._turn.following()
-        if self._game and (self._turn.darts or count_empty) and not self._game.standing().over:
+        standing = self._game.standing() if self._game else None
+        if standing and (self._turn.darts or count_empty) and not (standing.over or standing.tie):
             if self._record.verified:
                 self._confirmed[len(self._game.turns)] = self._record.folder
             self._game = self._game.finish_turn(self._turn.darts)
