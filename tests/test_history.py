@@ -154,6 +154,16 @@ def test_shown_game_cannot_be_deleted(store, tmp_path):
     assert path.exists()
 
 
+@pytest.mark.parametrize("status", [Status.RUNNING, Status.ABORTED])
+def test_unfinished_game_cannot_be_deleted(store, tmp_path, status):
+    client = client_for(store, tmp_path)
+    # Erst nach der Sitzung gespeichert: sie zeigt das Spiel nicht
+    save(store, 1, won_by_anna("Ben"), status)
+
+    assert client.delete(f"/api/history/{name(1)}").status_code == 404
+    assert (store.folder / "games" / f"{name(1)}.json").exists()
+
+
 @pytest.mark.parametrize("game", ["..%2Fplayers", "%2E%2E%5Cplayers", "players", "..", "*"])
 def test_only_games_can_be_deleted(store, tmp_path, game):
     store.add_player("Anna")
