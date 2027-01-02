@@ -9,6 +9,7 @@ from finn_gewinnt import storage
 from finn_gewinnt.cameras.replay import ReplaySource
 from finn_gewinnt.cameras.source import Frame, FrameSet
 from finn_gewinnt.vision.dart_axis import change_mask
+from finn_gewinnt.vision.scene import DartsPulled, NewDart, Scene, Shot, judge
 
 FIXTURES = Path(__file__).parent / "fixtures"
 FRAME_S = 1 / 30
@@ -40,6 +41,17 @@ def hand(images: Images) -> Images:
         cv2.ellipse(image, (int(x), int(y)), (150, 110), 20, 0, 360, (90, 130, 200), -1)
         result[name] = image
     return result
+
+
+def update(scene: Scene, frames: FrameSet, cameras: dict | None = None):
+    """Wie die Live-Anzeige, aber jeder Shot wird sofort ausgewertet."""
+    event = scene.update(frames)
+    if isinstance(event, Shot):
+        event = judge(event, cameras or calibrations())
+        event.shot.occupancy.resolve(isinstance(event, NewDart))
+    elif isinstance(event, DartsPulled) and not event.occupancy.dart:
+        return None
+    return event
 
 
 class Clock:

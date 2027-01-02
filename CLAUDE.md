@@ -13,7 +13,8 @@ uv run pytest -k <Teil des Testnamens>
 
 ## Aufbau (`src/finn_gewinnt/`)
 
-- Ablauf live: `FrameSource` (`cameras/`) → `vision.scene.Scene.update` → Ereignis `NewDart` / `Unrecognized` / `DartsPulled` → `web.session.LiveSession` (eigener Thread, hält `domain.turn.Turn` und im Spiel `domain.game.Game`) → `web.live_app`
+- Ablauf live: `FrameSource` (`cameras/`) → `vision.scene.Scene.update` → `Shot` / `DartsPulled` → `web.recognition.RecognitionQueue` (`scene.judge` → `NewDart` / `Unrecognized`) → `web.session.LiveSession` (hält `domain.turn.Turn` und im Spiel `domain.game.Game`) → `web.live_app`
+- Zwei Threads: Kameras (`LiveSession.step`) und Erkennung, ein Auftrag nach dem anderen in Wurfreihenfolge. Gerechnet wird ohne `LiveSession._lock`; ob etwas steckt, steht in `Shot.occupancy` (je leerer Scheibe eine neue). Ohne `start()` arbeiten Tests die Aufträge mit `_jobs.run_pending()` ab
 - Simulation: `LiveSession(source=None)` ohne Thread und Erkennung, Darts nur über die Endpunkte, der Zustand meldet `simulated`
 - Erkennung je Dart: `dart_axis` (Achse je Kamerabild) → `Calibration.to_board` → `locate` (Schnittpunkt in Scheiben-mm) → `domain.board.score_at`
 - `domain/`: Scheibe, Wertung und 501 (`game.py`, `checkout.py`, `statistics.py`), ohne Kamera und Web; `Game` hält nur Einstellungen und Aufnahmen, der Stand wird daraus berechnet

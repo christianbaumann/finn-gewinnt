@@ -3,7 +3,17 @@
 import cv2
 import numpy as np
 import pytest
-from sequence import FIXTURES, FRAME_S, Clock, blacked, bumped, calibrations, hand, throw
+from sequence import (
+    FIXTURES,
+    FRAME_S,
+    Clock,
+    blacked,
+    bumped,
+    calibrations,
+    hand,
+    throw,
+    update,
+)
 
 from finn_gewinnt import storage
 from finn_gewinnt.domain import board
@@ -33,7 +43,7 @@ class Player:
     def show(self, images, seconds=0.6):
         start = self.clock.now
         for frames in self.clock.frames(images, seconds):
-            event = self.scene.update(frames)
+            event = update(self.scene, frames)
             if event:
                 self.events.append((self.clock.now - start, event))
         return self
@@ -483,7 +493,7 @@ def test_moved_stuck_dart_is_unrecognized_and_the_turn_goes_on():
     scene, clock, events = Scene(cameras), Clock(), []
 
     for images in (empty, before, after, empty):
-        events += [e for f in clock.frames(images) if (e := scene.update(f))]
+        events += [e for f in clock.frames(images) if (e := update(scene, f, cameras))]
 
     assert [type(e) for e in events] == [NewDart, Unrecognized, DartsPulled]
 

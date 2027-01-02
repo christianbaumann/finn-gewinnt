@@ -2,6 +2,7 @@
 
 import logging
 import threading
+import time
 from collections import deque
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
@@ -27,14 +28,16 @@ from finn_gewinnt.domain.turn import (
 )
 from finn_gewinnt.game_storage import GameStorage, Status
 from finn_gewinnt.vision.calibration import Calibration, ImageLine
-from finn_gewinnt.vision.scene import DartsPulled, NewDart, Scene, Shot, Unrecognized
+from finn_gewinnt.vision.scene import DartsPulled, NewDart, Scene, Shot, Unrecognized, judge
 from finn_gewinnt.web.calls import GAME_ON, CallLog, announce, camera_call
+from finn_gewinnt.web.recognition import Job, RecognitionQueue
 
 RETRY_S = 1.0
 # So viele gewertete Aufnahmen behalten ihre Bilder für "Rückgängig", je etwa 40 MB
 PAST_TURNS = 3
 AXIS_COLOR = (0, 255, 0)
 FAILURE = "Die Auswertung ist fehlgeschlagen, Details im Terminal."
+COMPUTING = "rechnet"
 
 log = logging.getLogger(__name__)
 
@@ -167,7 +170,10 @@ class LiveSession:
         self._past: deque[_Record] = deque(maxlen=PAST_TURNS)  # zuletzt gewertete zuletzt
         self._images: dict[str, np.ndarray] = {}
         self._error: str | None = None
+        # Fehler der Erkennung und bis wann er gezeigt wird
+        self._failure: tuple[str | None, float] = (None, 0.0)
         self._lock = threading.Lock()
+        self._jobs = RecognitionQueue(self._lock, self._recognition_failed)
         self._stopped = threading.Event()
         self._thread = threading.Thread(target=self._run, daemon=True)
 
@@ -201,20 +207,44 @@ class LiveSession:
     def step(self) -> None:
         """Ein Bildsatz."""
         frames = self._source.read()
-        with self._lock, self._announcing():
+        with self._lock:
             event = self._scene.update(frames)
             self._report_black()
             self._images = {f.camera: f.image for f in frames.frames}
             self._error = None
-            if isinstance(event, NewDart) and not self._turn.full:
+            if isinstance(event, Shot):
+                self._jobs.put(self._recognition(event))
+            elif isinstance(event, DartsPulled):
+                self._jobs.put(self._pull(event))
+
+    def _recognition(self, shot: Shot) -> Job:
+        calibrations = self._calibrations
+        return Job(
+            compute=lambda: judge(shot, calibrations),
+            apply=self._take,
+            abandon=lambda: shot.occupancy.resolve(False),
+        )
+
+    def _take(self, event: NewDart | Unrecognized) -> None:
+        """Ergebnis eines Shots. Ist die Aufnahme schon voll, zählt der Dart nicht."""
+        found = isinstance(event, NewDart)
+        event.shot.occupancy.resolve(found)
+        if not found:
+            self._record.unrecognized = event.shot
+        elif not self._turn.full:
+            with self._announcing():
                 hit = event.hit
                 dart = Dart(hit.point, hit.cameras, hit.confidence) if hit else Dart()
                 self._add(dart, _Capture(event.shot, event.axes))
                 self._changed()
-            elif isinstance(event, Unrecognized):
-                self._record.unrecognized = event.shot
-            elif isinstance(event, DartsPulled):
-                self._finish_turn()
+
+    def _pull(self, event: DartsPulled) -> Job:
+        def apply(_: None) -> None:
+            if event.occupancy.dart:
+                with self._announcing():
+                    self._finish_turn()
+
+        return Job(apply)
 
     def recalibrate(
         self,
@@ -223,6 +253,7 @@ class LiveSession:
     ) -> None:
         """Neue Kalibrierung: beginnt mit leerer Scheibe eine neue Aufnahme."""
         with self._lock, self._announcing():
+            self._jobs.discard()
             self._calibrations = dict(calibrations)
             self._scene = Scene(calibrations, references)
             self._finish_turn()
@@ -235,13 +266,29 @@ class LiveSession:
             return [(n, self._camera_ids[n], self._images.get(n)) for n in self.cameras]
 
     def next_turn(self) -> None:
-        with self._lock, self._announcing():
+        """Wartet, ohne das Lock zu halten, bis alle Darts davor gerechnet sind."""
+        with self._lock:
+            # Schon jetzt: was nach dem Klick trifft, gehört zur nächsten Aufnahme
             self._scene.next_turn()
-            self._finish_turn(count_empty=True)
+            turn = self._turn.number
+
+            def apply(_: None) -> None:
+                # Hat das Ziehen davor die Aufnahme beendet, gilt der Klick nicht der nächsten
+                if turn == self._turn.number:
+                    with self._announcing():
+                        self._finish_turn(count_empty=True)
+
+            if not self._jobs.pending:
+                apply(None)
+                return
+            job = Job(apply)
+            self._jobs.put(job)
+        job.done.wait()
 
     def start_game(self, game: Game) -> None:
         """Beginnt mit leerer Aufnahme, was schon steckt, zählt nicht."""
         with self._lock:
+            self._jobs.discard()
             self._game = None
             self._scene.next_turn()
             self._finish_turn()
@@ -295,7 +342,7 @@ class LiveSession:
             if point:
                 capture.shot, self._record.unrecognized = self._record.unrecognized, None
                 if capture.shot:
-                    self._scene.occupy()
+                    capture.shot.occupancy.dart = True
             self._add(Dart(correction=Correction(point), by_hand=True), capture)
             self._changed()
 
@@ -359,8 +406,8 @@ class LiveSession:
         self._record.captures.append(capture)
 
     def _undo_blocked(self) -> bool:
-        """Neu eingegebene Darts gingen beim Zurückholen unbemerkt verloren."""
-        return bool(self._turn.darts) and not self._record.untouched
+        """Neu eingegebene oder noch nicht gerechnete Darts gingen unbemerkt verloren."""
+        return self._jobs.pending or (bool(self._turn.darts) and not self._record.untouched)
 
     def _changed(self) -> None:
         """Speichert korrigierte Aufnahmen mit Bildern, geändert gelten sie nicht als geprüft."""
@@ -421,8 +468,8 @@ class LiveSession:
                 and not self._record.recalled
                 and bool(self._turn.darts or self._record.removed),
                 "verified": self._record.verified,
-                "phase": self._scene.phase.value,
-                "error": self._error,
+                "phase": COMPUTING if self._jobs.pending else self._scene.phase.value,
+                "error": self._error or self._recent_failure(),
                 "moved": sorted(self._scene.moved),
                 "black": sorted(self._scene.black),
                 "storage_error": self._storage_error,
@@ -461,11 +508,25 @@ class LiveSession:
             self._error = message
         self._stopped.wait(RETRY_S)
 
+    def _recognition_failed(self, error: Exception) -> None:
+        if isinstance(error, CameraError):
+            message = str(error)
+        else:
+            log.error("Auswertung fehlgeschlagen", exc_info=error)
+            message = FAILURE
+        self._failure = (message, time.monotonic() + RETRY_S)
+
+    def _recent_failure(self) -> str | None:
+        message, until = self._failure
+        return message if time.monotonic() < until else None
+
     def start(self) -> None:
         if not self.simulated:
+            self._jobs.start()
             self._thread.start()
 
     def stop(self) -> None:
         self._stopped.set()
         if not self.simulated:
             self._thread.join()
+        self._jobs.stop()

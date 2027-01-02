@@ -4,7 +4,7 @@ Verglichen wird nur innerhalb der Scheibe. Ausgewertet wird erst, wenn sie ruhig
 """
 
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from enum import Enum
 
 import cv2
@@ -59,6 +59,26 @@ class Phase(Enum):
     HAND = "Hand im Bild"
 
 
+@dataclass
+class Occupancy:
+    """Was seit der letzten leeren Scheibe steckt.
+
+    Ein `Shot` wird erst später ausgewertet. Bis dahin gilt die Scheibe als belegt, ein
+    Ergebnis nach dem Ziehen trifft nur noch die alte Belegung.
+    """
+
+    dart: bool = False  # erkannt oder von Hand ergänzt
+    pending: int = 0  # gemeldete Shots ohne Ergebnis
+
+    @property
+    def occupied(self) -> bool:
+        return self.dart or self.pending > 0
+
+    def resolve(self, found: bool) -> None:
+        self.pending -= 1
+        self.dart |= found
+
+
 @dataclass(frozen=True)
 class Shot:
     """Bilder vor und nach einem Einstich."""
@@ -67,6 +87,7 @@ class Shot:
     after: Images
     empty: Images  # leere Scheibe dieser Aufnahme
     changed: tuple[str, ...]  # ausgewertete, also alle nicht ausgeschlossenen Kameras
+    occupancy: Occupancy = field(default_factory=Occupancy, compare=False)
 
 
 @dataclass(frozen=True)
@@ -168,10 +189,21 @@ class Unrecognized:
 
 @dataclass(frozen=True)
 class DartsPulled:
-    pass
+    """Die Scheibe ist wieder leer. Die Aufnahme endet nur, wenn `occupancy.dart` gilt,
+    nachdem alle Shots davor ausgewertet sind.
+    """
+
+    occupancy: Occupancy = field(default_factory=Occupancy, compare=False)
 
 
-Event = NewDart | Unrecognized | DartsPulled
+Event = Shot | DartsPulled
+
+
+def judge(shot: Shot, calibrations: Mapping[str, Calibration]) -> NewDart | Unrecognized:
+    found = recognize(shot.before, shot.after, shot.empty, calibrations, shot.changed)
+    if not found.axes:
+        return Unrecognized(shot)
+    return NewDart(found.hit, found.axes, shot)
 
 
 class Scene:
@@ -207,8 +239,12 @@ class Scene:
         # Bilder der leeren Scheibe, das letzte wird laufend nachgeführt
         self._empties: list[Images] = []
         self._still_since = 0.0
-        self._occupied = False
+        self._occupancy = Occupancy()
         self._rebase_pending = False
+
+    @property
+    def _occupied(self) -> bool:
+        return self._occupancy.occupied
 
     def _changes(
         self, before: Images, after: Images, skip: frozenset[str] | None = None
@@ -320,9 +356,9 @@ class Scene:
             self._follow(images)
             return None
         if self._is_empty_again(images):
-            pulled = self._occupied
+            pulled, occupancy = self._occupied, self._occupancy
             self._start_empty(images)
-            return DartsPulled() if pulled else None
+            return DartsPulled(occupancy) if pulled else None
         if any(counts[n] > HAND_SHARE * self._discs[n].sum() for n in counts):
             self.phase = Phase.HAND
             if now - self._still_since >= ADOPT_S:
@@ -336,7 +372,7 @@ class Scene:
         if removal:
             return None
         # Auch Kameras ohne Änderung in der Scheibe: dort kann der Dart darüber hinausragen
-        return self._new_dart(before, images, list(counts))
+        return self._shot(before, images, list(counts))
 
     def _follow(self, images: Images) -> None:
         """Nichts Neues: Vergleichsbild und leere Scheibe gehen mit dem Licht mit."""
@@ -379,7 +415,7 @@ class Scene:
 
     def _start_empty(self, images: Images) -> None:
         self._reference, self._empties = images, [images]
-        self._occupied = self._rebase_pending = False
+        self._occupancy, self._rebase_pending = Occupancy(), False
         self._readmit(images)
 
     def _adopt(self, images: Images) -> None:
@@ -391,7 +427,7 @@ class Scene:
     def _rebase(self, images: Images) -> None:
         self._reference = images
         self._empties = [self._empties[0], images]
-        self._occupied = self._rebase_pending = False
+        self._occupancy, self._rebase_pending = Occupancy(), False
         self._readmit(images)
 
     def _is_removal(self, images: Images, changes: Mapping[str, np.ndarray]) -> bool:
@@ -404,20 +440,9 @@ class Scene:
                 return True
         return False
 
-    def _new_dart(
-        self, before: Images, after: Images, changed: list[str]
-    ) -> NewDart | Unrecognized:
-        empty = self._empties[-1]
-        found = recognize(before, after, empty, self._calibrations, changed)
-        shot = Shot(before, after, empty, tuple(changed))
-        if not found.axes:
-            return Unrecognized(shot)
-        self._occupied = True
-        return NewDart(found.hit, found.axes, shot)
-
-    def occupy(self) -> None:
-        """Ein übersehener Dart steckt, auch sein Ziehen beendet die Aufnahme."""
-        self._occupied = True
+    def _shot(self, before: Images, after: Images, changed: list[str]) -> Shot:
+        self._occupancy.pending += 1
+        return Shot(before, after, self._empties[-1], tuple(changed), self._occupancy)
 
     def next_turn(self) -> None:
         """Von Hand: das aktuelle Bild gilt als Ausgangsstand.

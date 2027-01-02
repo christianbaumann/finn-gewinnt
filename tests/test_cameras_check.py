@@ -5,7 +5,7 @@ from itertools import permutations
 import cv2
 import numpy as np
 import pytest
-from sequence import Clock, calibrations, hand, throw
+from sequence import Clock, calibrations, hand, throw, update
 
 from finn_gewinnt.domain.board import score_at
 from finn_gewinnt.vision.calibration import align, match_cameras
@@ -80,7 +80,7 @@ def test_moved_camera_is_reported_and_not_evaluated(reference):
     scene, clock = Scene(calibrations(), reference), Clock()
 
     def show(images):
-        return [e for f in clock.frames(images) if (e := scene.update(f))]
+        return [e for f in clock.frames(images) if (e := update(scene, f))]
 
     def bumped(images):
         return {**images, "cam2": shifted(images["cam2"], 10)}
@@ -117,7 +117,7 @@ class Watched:
         self.scene, self.clock = Scene(calibrations(), reference), Clock()
 
     def show(self, images, seconds=0.6):
-        return [e for f in self.clock.frames(images, seconds) if (e := self.scene.update(f))]
+        return [e for f in self.clock.frames(images, seconds) if (e := update(self.scene, f))]
 
 
 @pytest.mark.parametrize(

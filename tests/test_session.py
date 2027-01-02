@@ -53,6 +53,7 @@ def play(session, source, *images):
         source.queue = list(source.clock.frames(image_set))
         while source.queue:
             session.step()
+            session._jobs.run_pending()
 
 
 def test_shows_turn_and_starts_next_after_pull(client, session, source):

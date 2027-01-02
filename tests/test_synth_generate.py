@@ -11,7 +11,7 @@ from finn_gewinnt import accuracy, storage
 from finn_gewinnt.domain.board import BoardPoint, score_at
 from finn_gewinnt.domain.turn import Dart
 from finn_gewinnt.vision.calibration import Calibration
-from finn_gewinnt.vision.scene import NewDart, Scene, Shot
+from finn_gewinnt.vision.scene import Scene, Shot, judge
 from tools.synth import generate, rebuild, report
 from tools.synth.camera import camera_from
 from tools.synth.model import REFERENCE_DART
@@ -317,9 +317,10 @@ def test_saved_shots_are_what_the_live_scene_delivers(generated):
         for frames in clock.frames(storage.load_images(folder, label)):
             events.append(scene.update(frames))
 
-    (event,) = [e for e in events if e]
-    assert isinstance(event, NewDart)
-    assert event.shot.changed == darts[0].changed
+    (shot,) = [e for e in events if e]
+    assert isinstance(shot, Shot)
+    assert judge(shot, {name: c for name, (_, c) in saved.items()}).axes
+    assert shot.changed == darts[0].changed
 
 
 def test_missing_source_folders_are_named(data, tmp_path, capsys):

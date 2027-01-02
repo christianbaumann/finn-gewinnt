@@ -39,6 +39,7 @@ Danach erscheint wieder die Spielseite, das Spiel läuft weiter. Eine neue Aufna
 - Beim Start der Spielseite muss die Scheibe leer sein. Wer `web` und `live` einzeln nutzt, beendet `web` vorher, beide brauchen die Kameras.
 - Korrigieren und Bestätigen gehen nur vor dem Ziehen der Darts. Im 501-Spiel holt "Rückgängig" die vorige Aufnahme zurück.
 - Nach dem Ziehen beginnt die nächste Aufnahme von selbst, sonst "Nächste Aufnahme" drücken.
+- Steht "rechnet" neben der Dartzahl, werden geworfene Darts noch ausgewertet: "Nächste Aufnahme" wartet darauf, "Rückgängig" ist gesperrt.
 - "unklar": Position nicht bestimmbar, der Dart zählt 0.
 
 ### 501
