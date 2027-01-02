@@ -1,3 +1,4 @@
+import json
 from dataclasses import replace
 
 import pytest
@@ -133,3 +134,70 @@ def test_report_counts_hints_and_errors_without_one():
 def test_without_verified_throws_a_message_is_given(tmp_path):
     with pytest.raises(RecordingError, match="Keine geprüften Würfe"):
         accuracy.evaluate(tmp_path)
+
+
+def _expect(folder, *expected):
+    """Trägt je Dart das Soll ein, None lässt es weg."""
+    path = folder / "meta.json"
+    meta = json.loads(path.read_text(encoding="utf-8"))
+    for entry, fields in zip(meta["darts"], expected, strict=True):
+        if fields is not None:
+            entry["expected"] = fields
+    path.write_text(json.dumps(meta), encoding="utf-8")
+
+
+def test_double_throw_counts_each_expected_field_once(tmp_path):
+    shot = _shot(1)
+    added = Dart(correction=Correction(_detected(shot).point), by_hand=True)
+    _save(tmp_path / "a", [(_detected(shot), shot, False), (added, None, False)])
+    _expect(tmp_path / "a", ["5", "D20"], [])
+
+    evaluation = accuracy.evaluate(tmp_path)
+
+    assert [(t.expected, t.found) for t in evaluation.throws] == [("5", None), ("D20", "D20")]
+    assert (evaluation.invented, evaluation.bounces) == ((), 0)
+
+
+def test_wrong_field_of_a_double_throw_is_not_invented(tmp_path):
+    shot = _shot(1)
+    _save(tmp_path / "a", [(_detected(shot), shot, False)])
+    _expect(tmp_path / "a", ["5", "1"])
+
+    evaluation = accuracy.evaluate(tmp_path)
+
+    assert [(t.expected, t.found) for t in evaluation.throws] == [("5", "D20"), ("1", None)]
+    assert evaluation.invented == ()
+
+
+def test_hit_without_expected_field_is_invented(tmp_path):
+    first, second = _shot(1), _shot(2)
+    _save(tmp_path / "a", [(_detected(first), first, False), (_detected(second), second, True)])
+    _expect(tmp_path / "a", ["D20"], [])
+
+    evaluation = accuracy.evaluate(tmp_path)
+
+    assert (evaluation.right, len(evaluation.throws), evaluation.removed) == (1, 1, 0)
+    assert evaluation.invented == ("a Dart 2: D6",)
+    assert "Erfundene Darts: 1 (a Dart 2: D6)" in accuracy.format_report(evaluation)
+
+
+def test_expected_field_counts_in_unverified_turn(tmp_path):
+    shot = _shot(1)
+    _save(tmp_path / "a", [(_detected(shot), shot, False)] * 2, verified=False)
+    _expect(tmp_path / "a", ["D20"], None)
+
+    evaluation = accuracy.evaluate(tmp_path)
+
+    assert (evaluation.right, len(evaluation.throws), evaluation.unverified) == (1, 1, 0)
+
+
+def test_report_separates_throws_by_available_cameras(tmp_path):
+    shot = _shot(1)
+    two = replace(shot, changed=shot.changed[:2])
+    _save(tmp_path / "a", [(_detected(shot), shot, False), (_detected(shot), two, False)])
+
+    evaluation = accuracy.evaluate(tmp_path)
+
+    assert [t.available for t in evaluation.throws] == [3, 2]
+    report = accuracy.format_report(evaluation)
+    assert "Auswertbare Kameras (falsch/gesamt)\n  2 " in report

@@ -15,6 +15,8 @@ Zählweise:
 - `unklar` und übersehene Darts zählen als falsch.
 - Ergänzte Abpraller und gelöschte Treffer zählen nicht als Wurf. Ein erkannter Dart, der auf "Abpraller" gesetzt wird, zählt als falsch.
 - Unbestätigte Aufnahmen (nur korrigiert, oder nach dem Bestätigen geändert) fehlen in der Quote, ihre Anzahl wird ausgegeben.
+- Nachgeprüftes Soll: je Dart in `meta.json` `expected`, eine Liste von Feldern, auch leer. Ohne sie gilt das bestätigte Feld. Jedes Soll-Feld zählt als Wurf, auch in unbestätigten Aufnahmen. Ein Treffer bei leerem Soll zählt getrennt als erfunden. Ein von Hand ergänzter Dart, der schon im Soll eines Doppelwurfs steht, bekommt `[]`.
+- Würfe mit 2 und 3 auswertbaren Kameras werden getrennt ausgewiesen.
 
 ## Ergebnis 2026-12-29
 

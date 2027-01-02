@@ -103,7 +103,7 @@ Bestätigte und korrigierte Aufnahmen (Treffer geändert, ergänzt oder gelösch
 
 - Bilder: leere Scheibe (`empty1`), je Dart davor (`dartN-before`) und danach (`dartN-after`). Vollbilder (1280x720), Hintergrund samt Personen ist darauf. Ca. 24 MB je Aufnahme.
 - `meta.json`: erkanntes (`recognized`) und bestätigtes (`confirmed`) Ergebnis samt Kalibrierung.
-- Nur Bestätigen setzt `verified` auf `true`, nur solche Aufnahmen wertet `evaluate` aus. Eine spätere Änderung setzt es auf `false`, bis erneut bestätigt wird.
+- Nur Bestätigen setzt `verified` auf `true`, nur solche Aufnahmen wertet `evaluate` aus, sonst nur Darts mit nachgeprüftem Soll ([Zählweise](genauigkeit.md#messen)). Eine spätere Änderung setzt es auf `false`, bis erneut bestätigt wird.
 - Ein von Hand ergänzter Treffer hat nur Bilder, wenn die Erkennung eine Änderung im Bild bemerkt hat.
 
 `data/` ist nicht in Git.

@@ -209,6 +209,8 @@ class SavedDart:
     before: str | None  # Label der Bilder
     after: str | None
     empty: str | None  # leere Scheibe
+    # Nachgeprüftes Soll des Ereignisses, auch leer. None: es gilt `field`
+    expected: tuple[str, ...] | None = None
 
 
 def load_turn(folder: Path) -> tuple[bool, list[SavedDart]]:
@@ -233,6 +235,7 @@ def load_turn(folder: Path) -> tuple[bool, list[SavedDart]]:
                     entry["before"],
                     entry["after"],
                     entry.get("empty", first),
+                    tuple(entry["expected"]) if "expected" in entry else None,
                 )
             )
         return meta["verified"], darts

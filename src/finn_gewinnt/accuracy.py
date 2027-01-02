@@ -1,4 +1,7 @@
-"""Trefferquote: geprüfte Aufnahmen neu erkennen und mit dem bestätigten Feld vergleichen."""
+"""Trefferquote: geprüfte Aufnahmen neu erkennen und mit dem Soll vergleichen.
+
+Soll ist `expected` je Dart, ohne diese Angabe das bestätigte Feld.
+"""
 
 import statistics
 import time
@@ -29,6 +32,7 @@ class Throw:
     distance: float | None  # mm vom bestätigten Punkt zur Feldgrenze
     seconds: float | None  # None: ohne Bilder, nicht erkannt
     check: bool = False  # "bitte prüfen"
+    available: int = 0  # auswertbare Kameras, 0: ohne Bilder
 
     @property
     def correct(self) -> bool:
@@ -41,6 +45,7 @@ class Evaluation:
     bounces: int
     removed: int
     unverified: int  # Korrigierte oder geänderte Aufnahmen ohne Bestätigung
+    invented: tuple[str, ...] = ()  # Treffer ohne Dart im Soll
 
     @property
     def right(self) -> int:
@@ -51,37 +56,61 @@ class Evaluation:
         return self.right / len(self.throws)
 
 
-def _throw(folder: Path, name: str, dart: storage.SavedDart, calibrations: dict) -> Throw:
-    hit = seconds = None
-    if dart.before and dart.after:
-        before, after, empty = (
-            storage.load_images(folder, label) for label in (dart.before, dart.after, dart.empty)
-        )
-        start = time.perf_counter()
-        hit = recognize(before, after, empty, calibrations, dart.changed).hit
-        seconds = time.perf_counter() - start
-    return Throw(
-        name,
-        dart.field,
-        score_at(hit.point).label if hit else None,
-        hit.confidence if hit else Confidence.UNCLEAR,
-        hit.cameras if hit else 0,
-        boundary_distance(dart.point) if dart.point else None,
-        seconds,
-        hit.check if hit else False,
+def _recognized(folder: Path, dart: storage.SavedDart, calibrations: dict):
+    """Treffer und Rechenzeit, ohne Bilder beides None."""
+    if not (dart.before and dart.after):
+        return None, None
+    before, after, empty = (
+        storage.load_images(folder, label) for label in (dart.before, dart.after, dart.empty)
     )
+    start = time.perf_counter()
+    hit = recognize(before, after, empty, calibrations, dart.changed).hit
+    return hit, time.perf_counter() - start
+
+
+def _throws(
+    folder: Path, name: str, dart: storage.SavedDart, calibrations: dict
+) -> tuple[list[Throw], str | None]:
+    """Je Soll-Feld ein Wurf, dazu das Feld eines erfundenen Treffers."""
+    hit, seconds = _recognized(folder, dart, calibrations)
+    found = score_at(hit.point).label if hit else None
+    expected = (dart.field,) if dart.expected is None else dart.expected
+    if not expected:
+        return [], found
+    # Der Treffer zählt beim passenden Soll, sonst als falsch beim ersten
+    target = expected.index(found) if found in expected else 0
+    throws = []
+    for index, field in enumerate(expected):
+        own = hit if index == target else None
+        point = dart.point if index == target and field == dart.field else None
+        throws.append(
+            Throw(
+                name,
+                field,
+                found if own else None,
+                own.confidence if own else Confidence.UNCLEAR,
+                own.cameras if own else 0,
+                boundary_distance(point) if point else None,
+                seconds if index == target else None,
+                own.check if own else False,
+                len(dart.changed),
+            )
+        )
+    return throws, None
 
 
 def evaluate(turns: Path) -> Evaluation:
-    """Von Hand ergänzte Abpraller (nicht erkennbar) und gelöschte Treffer zählen nicht als Wurf."""
-    throws, bounces, removed, unverified = [], 0, 0, 0
+    """Ohne `expected` zählen ergänzte Abpraller (nicht erkennbar) und gelöschte Treffer nicht
+    als Wurf, unbestätigte Aufnahmen gar nicht.
+    """
+    throws, invented, bounces, removed, unverified = [], [], 0, 0, 0
     for meta in sorted(turns.glob("*/meta.json")):
         folder = meta.parent
         # Rest eines abgebrochenen Speicherns
         if folder.suffix == ".tmp":
             continue
         verified, darts = storage.load_turn(folder)
-        if not verified:
+        if not verified and all(dart.expected is None for dart in darts):
             unverified += 1
             continue
         calibrations = {}
@@ -89,15 +118,23 @@ def evaluate(turns: Path) -> Evaluation:
             saved = storage.load_calibrations(folder)
             calibrations = {name: c for name, (_, c) in saved.items()}
         for number, dart in enumerate(darts, start=1):
-            if dart.removed:
-                removed += 1
-            elif dart.by_hand and dart.field == "0" and dart.point is None:
-                bounces += 1
-            else:
-                throws.append(_throw(folder, f"{folder.name} Dart {number}", dart, calibrations))
+            if dart.expected is None:
+                if not verified:
+                    continue
+                if dart.removed:
+                    removed += 1
+                    continue
+                if dart.by_hand and dart.field == "0" and dart.point is None:
+                    bounces += 1
+                    continue
+            name = f"{folder.name} Dart {number}"
+            counted, extra = _throws(folder, name, dart, calibrations)
+            throws += counted
+            if extra:
+                invented.append(f"{name}: {extra}")
     if not throws:
         raise RecordingError(f"Keine geprüften Würfe in {turns}.")
-    return Evaluation(tuple(throws), bounces, removed, unverified)
+    return Evaluation(tuple(throws), bounces, removed, unverified, tuple(invented))
 
 
 def _distance_group(distance: float | None) -> str:
@@ -113,6 +150,7 @@ def _distance_group(distance: float | None) -> str:
 GROUPS: tuple[tuple[str, Callable[[Throw], str]], ...] = (
     ("Status", lambda t: t.confidence.value),
     ("Kameras", lambda t: str(t.cameras)),
+    ("Auswertbare Kameras", lambda t: str(t.available)),
     ("Abstand zur Feldgrenze", lambda t: _distance_group(t.distance)),
 )
 
@@ -130,7 +168,8 @@ def _groups(throws: tuple[Throw, ...]) -> list[str]:
 
 def _error(throw: Throw) -> str:
     distance = "-" if throw.distance is None else f"{throw.distance:.1f} mm"
-    note = "ohne Bilder" if throw.seconds is None else f"{throw.cameras} Kameras"
+    without_images = throw.seconds is None and not throw.available
+    note = "ohne Bilder" if without_images else f"{throw.cameras} Kameras"
     hint = ", bitte prüfen" if throw.check else ""
     return (
         f"  {throw.name}: Soll {throw.expected or '?'}, erkannt {throw.found or '-'}"
@@ -174,6 +213,9 @@ def format_report(evaluation: Evaluation) -> str:
             f" max. {QUIET_S + max(seconds):.2f} s"
         )
     lines.append(_hints(throws))
+    if evaluation.invented:
+        names = ", ".join(evaluation.invented)
+        lines.append(f"Erfundene Darts: {len(evaluation.invented)} ({names})")
     lines += _groups(throws)
     wrong = [_error(t) for t in throws if not t.correct]
     if wrong:

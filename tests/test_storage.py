@@ -132,3 +132,16 @@ def test_failed_revocation_keeps_the_old_meta(tmp_path, images, calibrations, mo
     with pytest.raises(RecordingError, match="Platte voll"):
         storage.revoke_turn(folder)
     assert (folder / "meta.json").read_bytes() == before
+
+
+def test_expected_fields_are_loaded_per_dart(tmp_path, calibrations):
+    storage.save_turn(tmp_path / "turn", [(Dart(), None, False)] * 3, {}, calibrations, True)
+    path = tmp_path / "turn" / "meta.json"
+    meta = json.loads(path.read_text(encoding="utf-8"))
+    meta["darts"][0]["expected"] = ["5", "D20"]
+    meta["darts"][1]["expected"] = []
+    path.write_text(json.dumps(meta), encoding="utf-8")
+
+    _, darts = storage.load_turn(tmp_path / "turn")
+
+    assert [dart.expected for dart in darts] == [("5", "D20"), (), None]
