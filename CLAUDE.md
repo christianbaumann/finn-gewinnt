@@ -21,6 +21,7 @@ uv run pytest -k <Teil des Testnamens>
 - `web/static/`: nur `live.js` fragt `/api/state` ab und meldet jeden Stand als Ereignis `state`, weitere Skripte (`game.js`, `result.js`, `calls.js`) hören darauf, `games/*.js` liefern je Spielart Einstellungen, Spielstand und Ergebnis, `players.js` pflegt die gespeicherten Spieler
 - `storage.py` speichert Kalibrierung und Aufnahmen so, dass `ReplaySource` sie liest; `accuracy.py` wertet sie erneut aus
 - `game_storage.py`: Spieler und Spiele als JSON unter `data/`; jede Zuweisung an `LiveSession._game` speichert das Spiel
+- Verlauf: `domain/history.py` rechnet je Aufruf aus allen beendeten Spieldateien, Werte je Spielart in `VALUES` und in `static/history.js` (`typeValues`)
 - Ansagen: `web/games/<type>.py` leitet sie aus altem und neuem `Standing` ab, Gemeinsames in `web/calls.py` (`LiveSession._announcing` um jede Änderung am Spiel), Ausfall und Rückkehr einer Kamera (`Scene.black`) auch ohne Spiel (`LiveSession._report_black`), `static/calls.js` spielt sie ab (bei der 180 wahlweise eine echte Aufnahme)
 - `desktop.py`: Einstieg der installierten App (`python -m finn_gewinnt.desktop`), ruft `cli start` in `%LOCALAPPDATA%\finn-gewinnt` auf, setzt `FINN_GEWINNT_INSTALLED=1`, öffnet den Browser, Log in `log\`
 - `web/version_app.py`: `/api/version` fragt GitHub nur mit `FINN_GEWINNT_INSTALLED`, je Programmlauf einmal; `static/version.js` zeigt Version und Link

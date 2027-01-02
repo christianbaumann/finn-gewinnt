@@ -60,6 +60,14 @@ Danach erscheint wieder die Spielseite, das Spiel läuft weiter. Eine neue Aufna
 - Nach einem Neuladen sperrt der Browser womöglich den Ton, dann "Ton einschalten" drücken. Jedes offene Fenster spricht.
 - "Beenden" bricht das Spiel ohne Rückfrage ab, es läuft auch nach einem Neustart nicht weiter.
 
+### Verlauf je Spieler
+
+- "Verlauf" aufklappen, Spieler wählen. Zur Wahl steht, wer in einem beendeten Spiel mitgespielt hat, auch nach "Entfernen".
+- Je Spielart: Spiele, Siege, Siegquote und die letzten 30 Spiele mit Datum und Sieger. Siege und Quote zählen nur Spiele ab 2 Spielern.
+- 501: Average, höchstes Finish und Doppelquote (ohne Spiele mit Single Out) über alle Spiele.
+- Nur beendete Spiele zählen, auch früher gespeicherte. Die Simulation hat ihren eigenen Verlauf.
+- "Löschen" entfernt nach Rückfrage das ganze Spiel, also für alle Mitspieler. Das Spiel, dessen Ergebnis noch angezeigt wird, geht erst nach "Neues Spiel".
+
 ### Ablage und Fortsetzen
 
 - Spieler: `data/players.json`. Spiele: je eine Datei `data/games/<Zeit>.json` mit Einstellungen, allen Aufnahmen und dem Stand `läuft`, `fertig` oder `abgebrochen`.

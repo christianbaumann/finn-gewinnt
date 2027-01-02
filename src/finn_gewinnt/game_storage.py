@@ -3,7 +3,7 @@
 import json
 import logging
 import threading
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import replace
 from datetime import datetime, timedelta
 from enum import Enum
@@ -12,6 +12,7 @@ from pathlib import Path
 from finn_gewinnt.cameras.source import RecordingError
 from finn_gewinnt.domain.board import BoardPoint
 from finn_gewinnt.domain.games import DEFAULT_TYPE, create
+from finn_gewinnt.domain.history import Played
 from finn_gewinnt.domain.match import DuplicatePlayerError, GameError, Match, check_name
 from finn_gewinnt.domain.turn import Confidence, Correction, Dart
 
@@ -71,6 +72,13 @@ def _dart(entry: dict) -> Dart:
     )
 
 
+def _date(name: str) -> datetime | None:
+    try:
+        return datetime.strptime(name, NAME_FORMAT).replace(microsecond=0)
+    except ValueError:
+        return None
+
+
 class GameStorage:
     def __init__(self, folder: Path):
         self.folder = folder
@@ -104,7 +112,33 @@ class GameStorage:
         _write(self._games / f"{name}.json", content)
 
     def load_running_game(self) -> tuple[str, Match, dict[int, Path]] | None:
-        """Das jüngste lesbare Spiel, wenn es noch läuft. Namen sind nach der Zeit sortiert."""
+        """Das jüngste lesbare Spiel, wenn es noch läuft."""
+        for name, status, game, confirmed in self._stored_games():
+            return (name, game, confirmed) if status is Status.RUNNING else None
+        return None
+
+    def finished_games(self) -> list[Played]:
+        """Alle lesbaren beendeten Spiele, das neueste zuerst."""
+        return [
+            Played(name, _date(name), game)
+            for name, status, game, _ in self._stored_games()
+            if status is Status.FINISHED
+        ]
+
+    def delete_game(self, name: str) -> bool:
+        """Löscht ein beendetes Spiel, False, wenn es keines dieses Namens gibt."""
+        # Nur Namen aus der Liste, so führt keiner aus dem Ordner hinaus
+        if all(played.id != name for played in self.finished_games()):
+            return False
+        path = self._games / f"{name}.json"
+        try:
+            path.unlink(missing_ok=True)
+        except OSError as error:
+            raise RecordingError(f"Löschen von {path} fehlgeschlagen: {error}") from error
+        return True
+
+    def _stored_games(self) -> Iterator[tuple[str, Status, Match, dict[int, Path]]]:
+        """Lesbare Spiele, das neueste zuerst: Namen sind nach der Zeit sortiert."""
         for path in sorted(self._games.glob("*.json"), reverse=True):
             try:
                 content = json.loads(path.read_text(encoding="utf-8"))
@@ -124,8 +158,7 @@ class GameStorage:
             except (OSError, ValueError, LookupError, TypeError, AttributeError, GameError):
                 log.warning("%s ist kein lesbares Spiel und wird übersprungen.", path)
                 continue
-            return (path.stem, game, confirmed) if status is Status.RUNNING else None
-        return None
+            yield path.stem, status, game, confirmed
 
     def players(self) -> list[str]:
         if not self._players.exists():

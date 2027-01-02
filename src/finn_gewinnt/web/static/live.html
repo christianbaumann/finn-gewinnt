@@ -60,6 +60,10 @@
     #cameras { display: flex; flex-wrap: wrap; gap: 1rem; }
     #cameras figure { flex: 1 1 20rem; margin: 0; }
     #cameras img { width: 100%; }
+    #history { margin-bottom: 1rem; overflow-x: auto; }
+    #history summary { cursor: pointer; font-size: 1.2rem; }
+    #history tbody tr { cursor: auto; }
+    #history td button { margin: 0; padding: 0.2rem 0.8rem; }
     header button, header select { margin: 0; padding: 0.2rem 1rem; font-size: 1rem; }
   </style>
 </head>
@@ -107,6 +111,12 @@
     <button id="rematch">Revanche</button>
     <button id="new">Neues Spiel</button>
   </section>
+  <details id="history">
+    <summary>Verlauf</summary>
+    <label>Spieler <select id="history-player" autocomplete="off"></select></label>
+    <p id="history-notice" role="alert"></p>
+    <div id="history-content"></div>
+  </details>
   <header>
     <strong id="simulation" hidden>Simulation</strong>
     <span id="turn">Aufnahme</span>
@@ -146,6 +156,7 @@
   <script src="players.js"></script>
   <script src="result.js"></script>
   <script src="calls.js"></script>
+  <script src="history.js"></script>
   <script src="version.js"></script>
 </body>
 </html>

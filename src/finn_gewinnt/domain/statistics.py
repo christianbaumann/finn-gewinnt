@@ -46,7 +46,7 @@ def _player(name: str, standing: Standing, double_out: bool) -> PlayerStatistics
     turns = [turn for turn in standing.turns if turn.player == name]
     points = [turn.points for turn in turns]
     finishes = [turn.rests[0] for turn in turns if turn.finish]
-    doubles = _darts_at_double(turns) if double_out else 0
+    doubles = darts_at_double(turns) if double_out else 0
     legs = sorted({turn.leg for turn in turns})
     return PlayerStatistics(
         name,
@@ -65,7 +65,7 @@ def _average_of(turns: list[TurnResult]) -> float:
     return average(sum(turn.points for turn in turns), sum(turn.dart_count for turn in turns))
 
 
-def _darts_at_double(turns: list[TurnResult]) -> int:
+def darts_at_double(turns: list[TurnResult]) -> int:
     """Fehlende Darts zählen als Fehlwürfe beim Rest nach der Aufnahme."""
     count = 0
     rests = {}  # je Leg

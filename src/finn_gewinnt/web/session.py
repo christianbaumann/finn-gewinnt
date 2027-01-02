@@ -58,6 +58,10 @@ class SimulatedError(Exception):
     pass
 
 
+class RunningGameError(Exception):
+    pass
+
+
 def _label(dart: Dart) -> str:
     if dart.by_hand:
         return "von Hand"
@@ -231,6 +235,13 @@ class LiveSession:
         with self._lock:
             self._game = None
             self._calls.clear()
+
+    def delete_game(self, name: str) -> bool:
+        """Aus dem Verlauf, nie das Spiel, das gerade angezeigt wird."""
+        with self._lock:
+            if self._game and name == self._game_name:
+                raise RunningGameError('Das angezeigte Spiel erst mit "Neues Spiel" verlassen.')
+            return self.store.delete_game(name)
 
     def undo(self) -> None:
         """Holt die vorige Aufnahme mit ihren Darts zurück, unter einer neuen Nummer."""

@@ -52,12 +52,6 @@ Ist: Nur die Bilder der letzten nicht erkannten Änderung bleiben, der erste erg
 
 Soll: Jeder ergänzte Treffer bekommt seine eigenen Bilder.
 
-## Langzeitstatistik je Spieler
-
-Ist: Das 501-Spiel zeigt Statistik nur je Spiel und speichert die Spiele.
-
-Soll: Auswertung je Spieler über alle gespeicherten Spiele, z. B. Average, höchstes Finish und Doppelquote im Verlauf.
-
 ## Ansagen mit der Stimme "Nicole"
 
 Ist: Die Ansagen spricht die männliche britische KI-Stimme `bm_george` (Kokoro-82M).

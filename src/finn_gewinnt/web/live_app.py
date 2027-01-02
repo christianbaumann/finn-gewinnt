@@ -17,6 +17,7 @@ from finn_gewinnt.domain.match import GameError
 from finn_gewinnt.domain.turn import TurnFullError, UnknownDartError
 from finn_gewinnt.game_storage import GameStorage
 from finn_gewinnt.web.app import ALLOWED_HOSTS, STATIC_DIR, jpeg, revalidate, start_page
+from finn_gewinnt.web.history_app import add_history_routes
 from finn_gewinnt.web.mode_app import Mode, Switch, add_mode_route
 from finn_gewinnt.web.session import (
     LiveSession,
@@ -173,6 +174,7 @@ def create_live_app(
 
     if session.store:
         _add_player_routes(app, session.store)
+        add_history_routes(app, session)
 
     add_mode_route(app, Mode.SIMULATION if session.simulated else Mode.LIVE, switch)
     add_version_route(app)
