@@ -75,9 +75,8 @@ def _need(standing: Standing) -> tuple[Call, ...]:
     if standing.over:
         return ()
     player = next(p for p in standing.players if p.name == standing.thrower)
-    if player.target == BULL:
-        names = ("bull",)
-    else:
-        kind = () if standing.field == "single" else (standing.field,)
-        names = (*kind, str(player.target))
+    # "Single" sagt niemand, und bei den Single-Feldern zählt am Bull nur "25"
+    spoken = standing.field != "single" and (player.target != BULL or standing.field == "double")
+    kind = (standing.field,) if spoken else ()
+    names = (*kind, "bull" if player.target == BULL else str(player.target))
     return (YOU_REQUIRE, *(Call(name, pending=True) for name in names))

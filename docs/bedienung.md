@@ -78,12 +78,12 @@ Danach erscheint wieder die Spielseite, das Spiel läuft weiter. Eine neue Aufna
 - Feld: Double (Vorgabe), Single, nur inneres Single, nur äußeres Single oder Triple. Bei Bull zählt mit Double nur "BULL", mit den Single-Feldern nur "25".
 - Modus "bis getroffen" (Vorgabe): ein Treffer rückt sofort weiter, der nächste Dart gilt dem nächsten Ziel. "3 Darts bis 1, 2 oder 3 Treffer": gewechselt wird nach der Aufnahme. Ein nicht geschafftes Ziel kommt nach den anderen offenen wieder, Treffer sammeln sich nicht.
 - Reihenfolge: 1 bis 20 (Vorgabe), 20 bis 1, im Uhrzeigersinn ab 1, gegen den Uhrzeigersinn ab 5 oder Zufall. Bull kommt zuletzt, bei 20 bis 1 zuerst, bei Zufall irgendwann.
-- Zufall: "laufend neu ziehen" (Vorgabe, ohne Vorschau) oder "einmal je Spiel mischen". Rückgängig und Neustart bringen dasselbe Ziel, "Revanche" zieht neu.
+- Zufall: "laufend neu ziehen" (Vorgabe, ohne Vorschau; je Runde wird jedes offene Ziel einmal gezogen) oder "einmal je Spiel mischen". Rückgängig und Neustart bringen dasselbe Ziel, "Revanche" zieht neu.
 - "mit Bull" ist vorgewählt, Triple hat kein Bull.
 - Wer zuerst alle Ziele hat, gewinnt das Leg, spätere Darts zählen nicht. Beim Ziehen zählen fehlende Darts als Fehlwurf.
 - Anzeige: Ziel, die nächsten 3 Ziele, offene Ziele, Treffer/Darts im Leg, Legs.
 - Ergebnis: Rangliste nach Legs, dann nach den wenigsten offenen Zielen und den meisten Treffern im letzten Leg. Darts und Trefferquote gesamt und je Ziel.
-- Ansagen: "Game On", "Game Shot" wie bei 501, 2 s nach dem Wechsel "You require" mit dem Ziel ("Double", "Triple", "Inner" oder "Outer" und Zahl oder "Bull").
+- Ansagen: "Game On", "Game Shot" wie bei 501, 2 s nach dem Wechsel "You require" mit dem Ziel ("Double", "Triple", "Inner" oder "Outer" und die Zahl; "Double Bull" mit Double, sonst nur "Bull").
 
 ### Verlauf je Spieler
 

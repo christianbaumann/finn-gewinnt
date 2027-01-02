@@ -71,7 +71,9 @@ def point(page, number, radius):
     """Stelle der Scheibe in mm als Position innerhalb von `#board`."""
     size = page.locator("#board").bounding_box()
     spot = polar(radius, SECTORS.index(number) * SECTOR_DEGREES)
+    # Die Scheibe sitzt mittig, auch wenn das Element höher als breit ist
+    scale = min(size["width"], size["height"]) / (2 * BOARD_RADIUS)
     return {
-        "x": size["width"] / 2 + spot.x * size["width"] / (2 * BOARD_RADIUS),
-        "y": size["height"] / 2 - spot.y * size["height"] / (2 * BOARD_RADIUS),
+        "x": size["width"] / 2 + spot.x * scale,
+        "y": size["height"] / 2 - spot.y * scale,
     }

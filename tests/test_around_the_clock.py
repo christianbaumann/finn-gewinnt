@@ -256,7 +256,9 @@ def test_statistics_rank_by_legs_open_targets_and_hits():
         ("double", "up", ["du-brauchst", "double", "1"]),
         ("single", "up", ["du-brauchst", "1"]),
         ("outer", "up", ["du-brauchst", "outer", "1"]),
-        ("double", "down", ["du-brauchst", "bull"]),
+        ("double", "down", ["du-brauchst", "double", "bull"]),
+        ("single", "down", ["du-brauchst", "bull"]),
+        ("inner", "down", ["du-brauchst", "bull"]),
     ],
 )
 def test_announces_the_next_target_after_the_switch(field, order, calls):
