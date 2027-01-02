@@ -66,6 +66,12 @@ def test_unusable_clicks_are_rejected_with_reason(change, message, images, truth
         calibrate(images["cam1"], change(truth["cam1"]["clicks"]))
 
 
+def test_black_image_of_a_lost_camera_cannot_be_calibrated(images, truth):
+    # Beim Neukalibrieren aus "live" liefert eine ausgefallene Kamera Schwarzbilder
+    with pytest.raises(CalibrationError):
+        calibrate(np.zeros_like(images["cam1"]), truth["cam1"]["clicks"])
+
+
 IMAGE_SIZE = (1280, 720)
 # Brennweite in px, Kameraposition in mm vor der Scheibe (x, y, Abstand)
 POSES = [
