@@ -60,6 +60,18 @@ Danach erscheint wieder die Spielseite, das Spiel läuft weiter. Eine neue Aufna
 - Nach einem Neuladen sperrt der Browser womöglich den Ton, dann "Ton einschalten" drücken. Jedes offene Fenster spricht.
 - "Beenden" bricht das Spiel ohne Rückfrage ab, es läuft auch nach einem Neustart nicht weiter.
 
+### Cricket
+
+- Spielart "Cricket", Aufstellung und Gewinn-Legs wie bei 501, Fortsetzen nach Neustart und "Rückgängig" ebenso.
+- "Spiel": "Cricket" (20 bis 15, Bull), "Tac Tics" (20 bis 10, Bull) oder "Random Cricket" (7 zufällige aus 1 bis 20 und Bull, Bull nicht sicher dabei). Random zieht bei Spielstart und "Revanche", die Ziele gelten für alle Spieler und Legs.
+- "Wertung": "Standard", "Cut Throat" oder "No Score".
+- Marks: Single 1, Double 2, Triple 3, "25" 1, "BULL" 2. Mit 3 Marks ist ein Ziel zu (`/`, `X`, `(X)`), bei allen zu ist es tot (grau).
+- Überzählige Marks punkten (Zahl, Bull 25), solange ein Gegner das Ziel offen hat: bei Standard für den Werfer, bei Cut Throat für alle mit offenem Ziel, bei No Score gar nicht.
+- Sieg: alle Ziele zu, bei Standard dazu mindestens so viele Punkte wie jeder, bei Cut Throat höchstens so viele. Gewertet mit dem Ziehen, auch für Spieler, die nicht werfen. Erfüllen mehrere den Sieg, gewinnt der Erste der Startreihenfolge.
+- Anzeige: Marks, Punkte, MPR (schließende und punktende Marks / Darts x 3, über alle Legs), Legs.
+- Ergebnis: Rangliste nach Legs, Punkten (Cut Throat: wenigste), dann Marks. Je Spieler MPR, beste Aufnahme in Marks und Punkte, über alle Legs.
+- Ansagen: nach dem 3. Dart "No marks", "One mark" bis "Nine marks", bei Sieg "Game Shot" ("Game Shot and the Match" beim letzten Leg).
+
 ### Verlauf je Spieler
 
 - "Verlauf" aufklappen, Spieler wählen. Zur Wahl steht, wer in einem beendeten Spiel mitgespielt hat, auch nach "Entfernen".
