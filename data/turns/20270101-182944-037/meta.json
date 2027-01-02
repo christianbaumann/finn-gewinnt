@@ -136,7 +136,11 @@
         "field": null,
         "points": null,
         "position": null
-      }
+      },
+      "expected": [
+        "0",
+        "0"
+      ]
     },
     {
       "before": null,
@@ -151,7 +155,8 @@
           211.40624348958966,
           -7.175004353001782
         ]
-      }
+      },
+      "expected": []
     }
   ]
 }
