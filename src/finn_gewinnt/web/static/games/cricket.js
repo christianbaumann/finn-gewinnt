@@ -26,12 +26,11 @@
     const table = element("table", "");
     table.id = "cricket";
     table.createCaption().textContent = `${VARIANTS[game.variant]}, ${SCORINGS[game.scoring]}`;
-    const row = (section, title, text, name = () => "") => {
+    const row = (section, title, text) => {
       const line = section.insertRow();
-      const cells = game.players.map((player) => {
-        const thrower = player.name === game.thrower ? "thrower" : "";
-        return element("td", text(player), `${thrower} ${name(player)}`.trim());
-      });
+      const cells = game.players.map((player) =>
+        element("td", text(player), player.name === game.thrower ? "thrower" : ""),
+      );
       line.append(element("th", title), ...cells);
       return line;
     };

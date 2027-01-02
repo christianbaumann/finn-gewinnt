@@ -36,7 +36,7 @@ def test_two_players_correct_undo_and_see_the_result(page, tmp_path):
         twenty, points = rows.nth(0).locator("td"), rows.nth(7).locator("td")
         expect(page.locator("#cricket caption")).to_have_text("Cricket, No Score")
 
-        # Korrektur: der Treffer in der 20 zählt nach dem Verschieben auf die 19
+        # Korrektur: der Treffer in der 20 zählt nach dem Verschieben ins Bull
         click_board(page, 20, TRIPLE)
         expect(twenty.nth(0)).to_have_text("(X)")
         page.locator("#darts tr").first.click()
@@ -50,7 +50,7 @@ def test_two_players_correct_undo_and_see_the_result(page, tmp_path):
         settled(page)
         page.click("#undo")
         expect(page.locator("#cricket thead td.thrower")).to_have_text("Anna")
-        expect(page.locator("#darts tr").first).to_contain_text("korrigiert")
+        expect(rows.nth(6).locator("td").nth(0)).to_have_text("X")  # Korrektur kommt mit zurück
 
         session.next_turn()
         for numbers in ((), (20, 19, 18), (), (17, 16, 15), ()):
