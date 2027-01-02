@@ -38,7 +38,8 @@ class Call:
 
 
 CALLS = (
-    *(Call(str(n), str(n)) for n in range(181) if n not in IMPOSSIBLE_SCORES),
+    Call("no_score", "No score!"),
+    *(Call(str(n), str(n)) for n in range(1, 181) if n not in IMPOSSIBLE_SCORES),
     Call("game-on", "Game On"),
     Call("game-shot", "Game Shot"),
     Call("match", "Game Shot and the Match"),

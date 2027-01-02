@@ -76,9 +76,10 @@ def cut(out, *specs):
 
 def test_list_has_all_reachable_scores_and_then_the_words():
     impossible = {163, 166, 169, 172, 173, 175, 176, 178, 179}
-    numbers = [str(n) for n in range(181) if n not in impossible]
+    numbers = [str(n) for n in range(1, 181) if n not in impossible]
 
     assert [call.name for call in cut_calls.CALLS] == [
+        "no_score",
         *numbers,
         "game-on",
         "game-shot",
@@ -91,7 +92,7 @@ def test_list_has_all_reachable_scores_and_then_the_words():
         "camera-2-back",
         "camera-3-back",
     ]
-    assert len(numbers) == 172
+    assert len(numbers) == 171
 
 
 def test_prints_the_list_in_speaking_order(capsys):
@@ -131,11 +132,11 @@ def test_processes_several_recordings_and_replaces_a_single_call(tmp_path, out):
     second = recording(tmp_path / "b.wav", [1300, 1700])
     again = recording(tmp_path / "c.wav", [2100])
 
-    assert cut(out, f"{first}=0..1", f"{second}=2..3") == 0
+    assert cut(out, f"{first}=no_score..1", f"{second}=2..3") == 0
     assert cut(out, f"{again}=2") == 0
 
-    assert names(out) == ["0.mp3", "1.mp3", "2.mp3", "3.mp3"]
-    assert [pitch(out / f"{n}.mp3") for n in range(4)] == [500, 900, 2100, 1700]
+    assert names(out) == ["1.mp3", "2.mp3", "3.mp3", "no_score.mp3"]
+    assert [pitch(out / f"{n}.mp3") for n in ("no_score", 1, 2, 3)] == [500, 900, 2100, 1700]
 
 
 @needs_ffmpeg
@@ -145,9 +146,9 @@ def test_trims_silence_and_levels_loudness(tmp_path, out):
         [silence(2), tone(500, amplitude=0.05), silence(PAUSE), tone(900, amplitude=0.8)],
     )
 
-    assert cut(out, f"{source}=0..1") == 0
+    assert cut(out, f"{source}=no_score..1") == 0
 
-    quiet, loud = samples(out / "0.mp3"), samples(out / "1.mp3")
+    quiet, loud = samples(out / "no_score.mp3"), samples(out / "1.mp3")
     for piece in (quiet, loud):
         assert TONE <= len(piece) / RATE < TONE + 0.25
     rms = [np.sqrt(np.mean(piece**2)) for piece in (quiet, loud)]
@@ -171,15 +172,15 @@ def test_keeps_short_gaps_within_a_call_and_ignores_clicks(tmp_path, out):
 def test_wrong_number_of_pieces_overwrites_nothing(tmp_path, out, capsys, pieces):
     good = recording(tmp_path / "a.wav", [500])
     bad = recording(tmp_path / "b.wav", [900] * pieces)
-    (out / "0.mp3").write_bytes(b"alt")
+    (out / "no_score.mp3").write_bytes(b"alt")
 
-    assert cut(out, f"{good}=0", f"{bad}=1..2") == 1
+    assert cut(out, f"{good}=no_score", f"{bad}=1..2") == 1
 
     error = capsys.readouterr().err
     assert "b.wav" in error
     assert f"Soll 2 Stücke (1 bis 2), Ist {pieces}" in error
-    assert names(out) == ["0.mp3"]
-    assert (out / "0.mp3").read_bytes() == b"alt"
+    assert names(out) == ["no_score.mp3"]
+    assert (out / "no_score.mp3").read_bytes() == b"alt"
 
 
 @needs_ffmpeg
@@ -190,7 +191,7 @@ def test_unreadable_recording_is_reported(tmp_path, out, capsys):
     assert names(out) == []
 
 
-@pytest.mark.parametrize("section", ["163", "5..1", "0..hallo"])
+@pytest.mark.parametrize("section", ["163", "5..1", "no_score..hallo"])
 def test_unknown_section_is_reported(out, capsys, section):
     assert cut(out, f"a.wav={section}") == 1
 
@@ -246,6 +247,12 @@ def test_unknown_call_is_not_spoken(tmp_path, spoken, capsys):
 
     assert "Fehler:" in capsys.readouterr().err
     assert spoken.texts == []
+
+
+def test_no_score_is_spoken_as_words(tmp_path, spoken):
+    assert speak_calls.main(["no_score", "--out", str(tmp_path)], spoken) == 0
+
+    assert spoken.texts == ["No score!"]
 
 
 def test_delivered_calls_match_the_list():

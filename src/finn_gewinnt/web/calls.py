@@ -25,6 +25,7 @@ class Call:
 
 
 GAME_ON = Call("game-on")
+NO_SCORE = Call("no_score")
 
 
 def camera_call(camera: str, state: str) -> Call:
@@ -48,10 +49,12 @@ def _turn_call(standing: Standing) -> Call | None:
     if not turn:
         return None
     if turn.bust:
-        return Call("0")
+        return NO_SCORE
     if turn.finish:
         return Call("match" if standing.over else "game-shot")
-    return Call(str(turn.points)) if len(turn.darts) == MAX_DARTS else None
+    if len(turn.darts) < MAX_DARTS:
+        return None
+    return Call(str(turn.points)) if turn.points else NO_SCORE
 
 
 def _need(standing: Standing) -> tuple[Call, ...]:
