@@ -9,9 +9,17 @@ import pytest
 
 from finn_gewinnt import storage
 from finn_gewinnt.domain.board import BoardPoint, polar, score_at
+from finn_gewinnt.vision import dart_fit
 from finn_gewinnt.vision.camera import camera_from
 from finn_gewinnt.vision.dart_axis import change_mask
-from finn_gewinnt.vision.dart_fit import GENERIC_SHAPE, _change_mask, fit_dart, search_dart
+from finn_gewinnt.vision.dart_fit import (
+    GENERIC_SHAPE,
+    Fit,
+    _change_mask,
+    fit_dart,
+    fit_darts,
+    search_dart,
+)
 from finn_gewinnt.vision.placement import Placement
 
 CALIBRATIONS = {
@@ -114,6 +122,59 @@ def test_a_change_that_no_dart_explains_gives_no_point():
         cv2.circle(after[name], (int(x), int(y)), 70, (DART,) * 3, -1)
 
     assert fit_dart(photo(), after, photo(), CALIBRATIONS, {}) is None
+
+
+TWO_DARTS = (Placement(polar(130, 40), 25, 30, 0), Placement(polar(120, 220), 20, 340, 20))
+
+
+def nearest(points, truth):
+    return min(distance(point, truth.point) for point in points)
+
+
+def test_two_darts_of_one_change_are_both_found():
+    found = fit_darts(photo(), photo(*TWO_DARTS), photo(), CALIBRATIONS, {}, limit=3)
+
+    assert len(found) == 2
+    assert all(nearest(found, dart) < 3 for dart in TWO_DARTS)
+
+
+def test_no_more_darts_than_the_limit():
+    found = fit_darts(photo(), photo(*TWO_DARTS), photo(), CALIBRATIONS, {}, limit=1)
+
+    assert len(found) == 1
+    assert min(distance(found[0], dart.point) for dart in TWO_DARTS) < 3
+
+
+def test_a_single_dart_leaves_too_little_for_a_second_search(monkeypatch):
+    searches = []
+    search = dart_fit._search
+    monkeypatch.setattr(dart_fit, "_search", lambda *args: searches.append(1) or search(*args))
+    truth = TWO_DARTS[0]
+
+    found = fit_darts(photo(), photo(truth), photo(), CALIBRATIONS, {}, limit=3)
+
+    assert len(found) == 1
+    assert len(searches) == 1
+
+
+def test_darts_are_sorted_by_coverage_and_a_poor_further_one_is_dropped(monkeypatch):
+    poor = dart_fit.MIN_FURTHER_SCORE - 0.01
+    fits = iter([Fit(TWO_DARTS[0], 0.5), Fit(TWO_DARTS[1], 0.9), Fit(TWO_DARTS[0], poor)])
+    monkeypatch.setattr(dart_fit, "_search", lambda *args: next(fits))
+    monkeypatch.setattr(dart_fit, "_remaining", lambda views, *args: views)
+
+    found = fit_darts(photo(), photo(TWO_DARTS[0]), photo(), CALIBRATIONS, {}, limit=3)
+
+    assert found == [TWO_DARTS[1].point, TWO_DARTS[0].point]
+
+
+def test_no_further_search_when_the_first_dart_covers_too_little():
+    after = photo()
+    for name, camera in CAMERAS.items():
+        x, y = camera.project(np.array(((0.0, 0.0, 0.0),)))[0].astype(int)
+        cv2.circle(after[name], (int(x), int(y)), 70, (DART,) * 3, -1)
+
+    assert fit_darts(photo(), after, photo(), CALIBRATIONS, {}, limit=3) == []
 
 
 @pytest.mark.parametrize("name", sorted(CALIBRATIONS))

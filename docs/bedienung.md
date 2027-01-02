@@ -134,7 +134,7 @@ uv run finn-gewinnt evaluate                   # Trefferquote der geprüften Auf
 uv run python tools/measure_time.py data/turns data/turns-check data/turns-check2
 ```
 
-Nennt Median und langsamsten Dart für Regeln, 3D-Dart und die Summe mit 0,3 s Ruhe. Zählt alle Darts mit Bildern, auch unbestätigte. Ordner mit Aufnahmen im Format von `data/turns`, der Rechner sollte sonst nichts tun. Stand: [Genauigkeit](genauigkeit.md#3d-dart-als-zweite-messung-2027-01-01).
+Nennt Median und langsamsten Dart für Regeln, 3D-Dart, die Suche nach weiteren Darts und die Summe mit 0,3 s Ruhe. Zählt alle Darts mit Bildern, auch unbestätigte. Ordner mit Aufnahmen im Format von `data/turns`, der Rechner sollte sonst nichts tun. Stand: [Genauigkeit](genauigkeit.md#3d-dart-als-zweite-messung-2027-01-01).
 
 ## Künstliche Testsätze
 

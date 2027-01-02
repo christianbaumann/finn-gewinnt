@@ -2,7 +2,8 @@
 
 Der Umriss des Darts soll die Änderung zwischen Vorher- und Nachher-Bild decken. Die Suche
 beginnt an den Achsen der Regeln und an einem groben Raster über die ganze Scheibe. Deckt die
-beste Lage zu wenig, gibt es eine Enthaltung.
+beste Lage zu wenig, gibt es eine Enthaltung. Bleibt neben dem gefundenen Dart genug Änderung,
+sucht `fit_darts` darin nach weiteren.
 """
 
 import math
@@ -109,6 +110,10 @@ MAX_SWEEPS = 4
 
 # Darunter deckt der Dart die Änderung zu schlecht, Herkunft in docs/genauigkeit.md
 MIN_SCORE = 0.35
+# Für jeden weiteren Dart strenger, sonst wird aus Resten des ersten einer
+MIN_FURTHER_SCORE = 0.43
+# Kantenlänge, mit der der Umriss eines gefundenen Darts vor dem Ausblenden wächst
+HIDE_DILATE_PX = 25
 
 
 @dataclass(frozen=True)
@@ -399,6 +404,15 @@ def search_dart(
     full = _views(before, after, empty, calibrations)
     if len(full) < MIN_CAMERAS:
         return None
+    return _search(full, calibrations, axes, shape)
+
+
+def _search(
+    full: Sequence[_View],
+    calibrations: Mapping[str, Calibration],
+    axes: Mapping[str, ImageLine],
+    shape: DartShape,
+) -> Fit:
     coarse = [_scaled(v, COARSE_SCALE) for v in full]
     poses = _axis_starts(axes, calibrations) + _grid_starts(coarse, shape)
     spun = [p + (0, 0, 0, 0, spin) for p in poses for spin in SPINS]
@@ -432,3 +446,51 @@ def fit_dart(
     if found is None or found.score < MIN_SCORE:
         return None
     return found.placement.point
+
+
+def _without(view: _View, placement: Placement, shape: DartShape) -> _View:
+    """Blendet den Dart samt Rand aus, kleine Reste an seinem Umriss zählen nicht."""
+    model, radii = _model(shape)
+    hidden = np.zeros_like(view.changed)
+    drawn = _draw(view, placement.to_board(model), radii)
+    if drawn:
+        mask, (x0, y0), (x1, y1) = drawn
+        hidden[y0:y1, x0:x1] = mask > 0
+    hidden = cv2.dilate(hidden, np.ones((HIDE_DILATE_PX,) * 2, np.uint8))
+    visible = view.visible & (1 - hidden)
+    _, labels, stats, _ = cv2.connectedComponentsWithStats(view.changed & visible)
+    keep = (stats[:, cv2.CC_STAT_AREA] >= MIN_BLOB_PX).astype(np.uint8)
+    keep[0] = 0  # Hintergrund
+    return _view(view.camera, keep[labels], visible)
+
+
+def _remaining(views: Sequence[_View], placement: Placement, shape: DartShape) -> list[_View]:
+    rest = (_without(view, placement, shape) for view in views)
+    return [view for view in rest if view.changed_count >= MIN_CHANGED_PX]
+
+
+def fit_darts(
+    before: Mapping[str, np.ndarray],
+    after: Mapping[str, np.ndarray],
+    empty: Mapping[str, np.ndarray],
+    calibrations: Mapping[str, Calibration],
+    axes: Mapping[str, ImageLine],
+    limit: int,
+    shape: DartShape = GENERIC_SHAPE,
+) -> list[BoardPoint]:
+    """Einstiche von höchstens `limit` Darts derselben Änderung, die beste Deckung zuerst.
+
+    Die Wurfreihenfolge bleibt unbekannt. Leer: Enthaltung, schon der erste Dart deckt zu wenig.
+    """
+    views = _views(before, after, empty, calibrations)
+    found: list[Fit] = []
+    while len(found) < limit and len(views) >= MIN_CAMERAS:
+        # Die Achsen der Regeln gehören zum ersten Dart
+        fit = _search(views, calibrations, {} if found else axes, shape)
+        if fit.score < (MIN_FURTHER_SCORE if found else MIN_SCORE):
+            break
+        found.append(fit)
+        if len(found) < limit:
+            views = _remaining(views, fit.placement, shape)
+    found.sort(key=lambda fit: fit.score, reverse=True)
+    return [fit.placement.point for fit in found]

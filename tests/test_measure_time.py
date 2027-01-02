@@ -18,7 +18,7 @@ FIXTURE = Path(__file__).parent / "fixtures" / "real-tip-1"
 def test_report_names_median_and_slowest_dart_including_the_rest_time():
     timings = [
         measure_time.Timing("turns/a Dart 1", 0.1, 0.2, False),
-        measure_time.Timing("turns/a Dart 2", 0.2, 0.4, True),
+        measure_time.Timing("turns/a Dart 2", 0.2, 0.3, True, further=0.1),
         measure_time.Timing("turns/a Dart 3", 0.1, 0.1, False),
     ]
 
@@ -26,6 +26,7 @@ def test_report_names_median_and_slowest_dart_including_the_rest_time():
 
     assert "3 Darts" in report
     assert "Median 0.60 s, max. 0.90 s" in report
+    assert "Weitere Darts          Median 0.00 s, max. 0.10 s" in report
     assert 'davon "knapp" (1)' in report
     assert report.endswith("Langsamster: turns/a Dart 2")
 
@@ -39,6 +40,7 @@ def test_saved_turns_in_a_folder_with_umlauts_are_timed(tmp_path, capsys):
     output = capsys.readouterr().out
     assert "1 Darts" in output
     assert "3D-Dart" in output
+    assert "Weitere Darts" in output
 
 
 @pytest.mark.parametrize("content", (None, "{"))

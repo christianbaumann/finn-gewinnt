@@ -598,3 +598,31 @@ Empfehlung: bei jedem Dart rechnen, vorbehaltlich der Messung am Windows-Rechner
 - `GENERIC_SHAPE` liegt nah am meist geworfenen Dart. Die künstlichen "anderen Darts" ändern nur Flightgröße, Schaftlänge, Barreldicke und Farben, Spitze und Barrellänge (50 mm) passen zum Modell. Deutlich andere Darts sind ungeprüft.
 - Die künstlichen Bilder sind mit demselben Kameramodell (`vision/camera.py`) und exakter Kalibrierung gerendert, mit dem angepasst wird. Das begünstigt den 3D-Dart.
 - Startwert 3 war vorher unbenutzt. Sätze: `generate varianten` mit 120 `schwierig` und 40 `wie-echt` unter `data/synth/dartfit-<Startwert>/`.
+
+## Weitere Darts in einer Änderung (2027-01-02)
+
+`fit_darts` blendet den gefundenen Dart samt Rand aus und sucht im Rest erneut, solange mindestens 2 Kameras noch 250 px Änderung haben. Ein weiterer Dart braucht eine Deckung ab 0,43 (`MIN_FURTHER_SCORE`), der erste wie bisher ab 0,35, sonst gibt es keinen. **Die Erkennung nutzt es noch nicht.**
+
+Echte Würfe vom 2026-12-29 ("alt") und 2027-01-01 ("neu"), höchstens 3 Darts je Ereignis. "Zusammen": Bei "sicher" gilt für den ersten Dart das Feld der Regeln, bei "knapp" das des 3D-Darts, weitere kommen aus der Suche.
+
+| Würfe | Darts | Regeln | zusammen | erfundene Darts |
+|---|---|---|---|---|
+| alt, einzeln | 347 | 345 | 345 | 3 (in 2 Ereignissen) |
+| neu, einzeln | 84 | 67 | 78 | 0 |
+| neu, 15 Doppelwürfe | 30 | 8 | 23 | |
+| künstlich, 80 Doppelwürfe | 160 | 66 | 137 | 3 |
+| künstlich, einzeln | 120 | 117 | 118 | 0 |
+
+- Doppelwürfe: in 13 von 15 ein zweiter Dart, 10 ganz richtig.
+- 3 Ereignisse ohne Dart zählen oben nicht. In einem davon findet die Suche 2 Darts im Feld 0.
+- Die Schwelle 0,43 ist an den neuen Würfen abgelesen.
+- Ein erfundener Dart kann besser decken als der echte (0,71 gegen 0,61). Der erste in der Liste ist daher nicht immer der, den die Regeln sehen.
+- Die künstlichen Doppelwürfe dienten nie zum Einstellen: `generate varianten wie-echt --count 40 --seed 7`, je Aufnahme Dart 1 und 2 sowie 2 und 3 als ein Ereignis. Einzeln: jeder Dart für sich.
+- `fit_dart` liefert an 450 echten Würfen dieselben Ergebnisse wie vorher.
+
+Zeit am Mac (M4 Max, ein Prozess, 450 echte Darts mit `tools/measure_time.py`). Andere Läufe lasteten den Rechner stark aus (Last 48 vorher, 17 nachher, 16 Kerne), die Werte sind daher eher zu hoch. "Zusätzlich" ist, was `fit_darts` länger rechnet als `fit_dart`.
+
+| Ereignisse | 3D-Dart, Median / max. | zusätzlich, Median / max. | Summe mit 0,3 s Ruhe, Median / max. |
+|---|---|---|---|
+| 435 ohne Doppelwurf | 0,13 / 0,39 s | 0,01 / 0,22 s | 0,62 / 1,26 s |
+| 15 Doppelwürfe | 0,14 / 0,26 s | 0,05 / 0,15 s | 0,64 / 1,03 s |
