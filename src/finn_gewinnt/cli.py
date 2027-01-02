@@ -163,6 +163,7 @@ def _play(args: argparse.Namespace, switching: bool = False) -> Switch | None:
         )
         camera_ids = {name: ids[key] for name, key in assignment.items()}
         storage.save_camera_ids(args.data, camera_ids)
+        cameras.survive_loss()
         source = Renamed(cameras, {key: name for name, key in assignment.items()})
         store = GameStorage(DATA_DIR)
         return serve_live(

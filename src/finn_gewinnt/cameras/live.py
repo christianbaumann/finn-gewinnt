@@ -3,9 +3,11 @@ import threading
 import time
 from collections import Counter
 from collections.abc import Callable, Sequence
+from contextlib import suppress
 from dataclasses import dataclass
 
 import cv2
+import numpy as np
 
 from finn_gewinnt.cameras.source import (
     CAMERA_COUNT,
@@ -166,6 +168,11 @@ class _Reader(threading.Thread):
             return self.latest
 
 
+def _black_frame(camera: str) -> Frame:
+    image = np.zeros((FRAME_HEIGHT, FRAME_WIDTH, 3), np.uint8)
+    return Frame(camera, image, time.monotonic())
+
+
 class LiveCameras:
     """FrameSource für die angeschlossenen Kameras, benannt cam1 bis cam3."""
 
@@ -186,6 +193,7 @@ class LiveCameras:
                     f"{ACCESS_HINT}"
                 )
             captures.append(capture)
+        self._survives_loss = False
         self._readers = [_Reader(f"cam{n}", c) for n, c in enumerate(captures, start=1)]
         for reader in self._readers:
             reader.start()
@@ -196,14 +204,31 @@ class LiveCameras:
             self.close()
             raise
 
+    def survive_loss(self) -> None:
+        """Ab jetzt liefert eine ausgefallene Kamera Schwarzbilder statt CameraReadError."""
+        self._survives_loss = True
+
     def read(self) -> FrameSet:
         """Von jeder Kamera das nächste Bild nach dem Aufruf."""
         targets = [r.count + 1 for r in self._readers]
+        frames = [self._next(r, t) for r, t in zip(self._readers, targets, strict=True)]
+        if not any(frames):
+            # Ohne Kamera, die den Takt vorgibt, liefe die Auswertung ungebremst
+            time.sleep(1 / FRAME_RATE)
         return FrameSet(
-            tuple(
-                r.wait_for(t, READ_TIMEOUT_S) for r, t in zip(self._readers, targets, strict=True)
-            )
+            tuple(f or _black_frame(r.camera) for r, f in zip(self._readers, frames, strict=True))
         )
+
+    def _next(self, reader: _Reader, count: int) -> Frame | None:
+        """None, wenn die Kamera ausgefallen ist und das überlebt werden soll."""
+        if not self._survives_loss:
+            return reader.wait_for(count, READ_TIMEOUT_S)
+        # Die Frist zählt ab dem letzten Bild: eine ausgefallene Kamera bremst nicht weiter
+        with suppress(CameraReadError):
+            return reader.wait_for(
+                count, reader.latest.timestamp + READ_TIMEOUT_S - time.monotonic()
+            )
+        return None
 
     def record(self, seconds: float) -> tuple[float, dict[str, tuple[list[float], int]]]:
         """Startzeit, dazu Zeitstempel und Lesefehler je Kamera über die Messdauer."""

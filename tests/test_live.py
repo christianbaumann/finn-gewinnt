@@ -1,3 +1,4 @@
+import threading
 import time
 from unittest.mock import Mock
 
@@ -11,19 +12,25 @@ from finn_gewinnt.cameras.source import CameraAccessError, CameraMissingError, C
 
 
 class FakeCapture:
-    def __init__(self, opened=True, delivers=True, size=(720, 1280), delay=0.001):
+    def __init__(self, opened=True, delivers=True, size=(720, 1280), delay=0.001, value=0):
         self.size = size
         self.delay = delay
         self.opened = opened
         self.delivers = delivers
         self.released = False
+        self.value = value
+        self.hang = None
 
     def isOpened(self):
         return self.opened
 
     def read(self):
         time.sleep(self.delay)
-        return (True, np.zeros((*self.size, 3), np.uint8)) if self.delivers else (False, None)
+        if self.hang:
+            self.hang.wait()
+        if not self.delivers:
+            return False, None
+        return True, np.full((*self.size, 3), self.value, np.uint8)
 
     def release(self):
         self.released = True
@@ -149,3 +156,71 @@ def test_slow_warmup_is_not_a_read_error(monkeypatch):
 
     with live.LiveCameras([0], lambda _: FakeCapture(delay=0.01)) as cameras:
         assert cameras.read().frames
+
+
+def test_lost_camera_delivers_black_images_and_does_not_slow_the_others(monkeypatch):
+    monkeypatch.setattr(live, "READ_TIMEOUT_S", 0.1)
+    captures = [FakeCapture(value=1) for _ in range(3)]
+    with live.LiveCameras([0, 1, 2], lambda i: captures[i]) as cameras:
+        cameras.survive_loss()
+        captures[0].delivers = False
+        cameras.read()
+
+        start = time.monotonic()
+        sets = [cameras.read().frames for _ in range(20)]
+
+        # Ohne Wartezeit auf cam1 dauert ein Bildsatz nur rund 1 ms
+        assert time.monotonic() - start < 20 * live.READ_TIMEOUT_S / 2
+        lost, *others = sets[-1]
+        assert lost.image.shape == (live.FRAME_HEIGHT, live.FRAME_WIDTH, 3)
+        assert lost.image.max() == 0
+        assert lost.timestamp >= start
+        assert all(frame.image.max() == 1 for frame in others)
+
+        captures[0].delivers = True
+        time.sleep(0.05)
+        assert cameras.read().frames[0].image.max() == 1
+
+
+def test_all_cameras_lost_are_paced_at_the_frame_rate(monkeypatch):
+    monkeypatch.setattr(live, "READ_TIMEOUT_S", 0.05)
+    captures = [FakeCapture() for _ in range(3)]
+    with live.LiveCameras([0, 1, 2], lambda i: captures[i]) as cameras:
+        cameras.survive_loss()
+        for capture in captures:
+            capture.delivers = False
+        cameras.read()
+
+        start = time.monotonic()
+        for _ in range(6):
+            cameras.read()
+
+        assert time.monotonic() - start >= 6 / live.FRAME_RATE
+
+
+def test_lost_camera_is_an_error_without_survive_loss(monkeypatch):
+    monkeypatch.setattr(live, "READ_TIMEOUT_S", 0.05)
+    capture = FakeCapture()
+    with live.LiveCameras([0], lambda _: capture) as cameras:
+        capture.delivers = False
+
+        with pytest.raises(CameraReadError, match="keine Bilder"):
+            cameras.read()
+
+
+def test_close_returns_while_a_camera_hangs(monkeypatch):
+    monkeypatch.setattr(live, "READ_TIMEOUT_S", 0.05)
+    capture = FakeCapture()
+    cameras = live.LiveCameras([0], lambda _: capture)
+    cameras.survive_loss()
+    capture.hang = threading.Event()
+    try:
+        assert cameras.read().frames[0].image.max() == 0
+
+        start = time.monotonic()
+        cameras.close()
+
+        assert time.monotonic() - start < 1
+        assert not capture.released
+    finally:
+        capture.hang.set()

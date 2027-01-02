@@ -26,6 +26,9 @@ class FakeCameras:
     def __init__(self, indices):
         FakeCameras.indices = indices
 
+    def survive_loss(self):
+        pass
+
     def read(self):
         image = np.zeros((720, 1280, 3), np.uint8)
         return FrameSet(tuple(Frame(f"cam{n}", image, 0.0) for n in (1, 2, 3)))

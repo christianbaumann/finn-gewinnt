@@ -26,10 +26,13 @@ def data(tmp_path):
     return folder
 
 
-def plug(monkeypatch, seen: dict[str, str]):
-    """`seen`: welche unique ID welches Kamerabild liefert."""
+def plug(monkeypatch, seen: dict[str, str]) -> list:
+    """`seen`: welche unique ID welches Kamerabild liefert. Gibt die Kameras zurück, die
+    einen Ausfall überleben sollen.
+    """
     found = [live.CameraInfo(n, "Kamera", i, True) for n, i in enumerate(seen)]
     images = throw(1, "before")
+    surviving = []
 
     class Cameras:
         def __init__(self, indices):
@@ -37,6 +40,9 @@ def plug(monkeypatch, seen: dict[str, str]):
 
         def read(self):
             return next(Clock().frames(dict(zip(NAMES, self.images, strict=True))))
+
+        def survive_loss(self):
+            surviving.append(self)
 
         def __enter__(self):
             return self
@@ -46,6 +52,7 @@ def plug(monkeypatch, seen: dict[str, str]):
 
     monkeypatch.setattr(live, "list_cameras", lambda: found)
     monkeypatch.setattr(live, "LiveCameras", Cameras)
+    return surviving
 
 
 @pytest.mark.parametrize(
@@ -56,13 +63,14 @@ def plug(monkeypatch, seen: dict[str, str]):
     ],
 )
 def test_live_assigns_replugged_cameras(seen, data, tmp_path, monkeypatch):
-    plug(monkeypatch, seen)
+    surviving = plug(monkeypatch, seen)
     served = []
     monkeypatch.setattr(server, "serve_live", lambda *args: served.append(args))
 
     assert cli.main(["live", "--data", str(data), "--turns", str(tmp_path)]) == 0
 
     ((_, source, *_, store, camera_ids, _),) = served
+    assert len(surviving) == 1
     assert store.folder == cli.DATA_DIR
     assert camera_ids == {name: unique_id for unique_id, name in seen.items()}
     assert {n: i for n, (i, _) in storage.load_calibrations(data).items()} == camera_ids

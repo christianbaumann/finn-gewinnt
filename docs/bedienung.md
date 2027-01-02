@@ -93,6 +93,7 @@ Danach erscheint wieder die Spielseite, das Spiel läuft weiter. Eine neue Aufna
 - Bei ruhiger Szene prüft `live` die Lage der Drähte und Zahlen. Ab 3 px Verschiebung erscheint eine Warnung, die Kamera zählt nicht mit (Treffer höchstens "knapp").
 - Verdeckt etwas die Scheibe, wartet die Auswertung. Bleibt das 5 s so, gilt die Kamera als verrutscht. Mit weniger als 2 Kameras wird nichts erkannt.
 - Der Link in der Warnung kalibriert nur diese Kamera neu, siehe [Neu kalibrieren](#neu-kalibrieren).
+- Fällt in `live` eine Kamera aus (etwa abgezogen), läuft die Erkennung mit den übrigen weiter. Nach 2 s ohne Bild wird sie wie eine schwarze behandelt. Kommt sie nicht zurück, neu starten.
 - Liefert eine Kamera nur schwarze Bilder, erscheint ein roter Balken und die Ansage "Camera one is black" (bzw. two, three), erneut bei jedem Spielstart. Die Kamera zählt nicht mit. USB-Kabel neu stecken oder neu starten, neu kalibrieren hilft nicht. Beides steht im Log.
 - Kommt wieder ein Bild, verschwindet der Balken mit der Ansage "Camera one is back". Die Kamera zählt ab der nächsten leeren Scheibe.
 
