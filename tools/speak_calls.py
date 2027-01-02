@@ -29,6 +29,13 @@ BRITISH_ENGLISH = "b"
 MODEL_CACHE = cut_calls.ROOT / "data" / "kokoro"
 SAMPLE_RATE = 24000  # feste Rate des Modells
 GAP_SECONDS = 1.0
+# Allein gesprochen sind diese Zahlen unverständlich: Gesprochen wird ein Satz,
+# verwendet nur das letzte Wort. Die 4 bekommt dazu per Lautschrift ein leichtes r
+SENTENCES = {"4": "Number [four](/fˈɔːɹ/).", "6": "You scored. six.", "8": "The score is, eight."}
+# Das Modell klingt sonst bei jedem Lauf anders und manchmal wieder unverständlich
+SEED = 0
+TAIL_SECONDS = 0.1  # Rand hinter dem Wort, davor keiner: sonst bleibt ein Rest vom Wort davor
+FADE_SECONDS = 0.005  # gegen ein Knacken am Schnitt
 
 Speak = Callable[[str], np.ndarray]
 
@@ -36,15 +43,28 @@ Speak = Callable[[str], np.ndarray]
 def kokoro() -> Speak:
     # Muss vor dem Import stehen, die Bibliothek liest die Variable beim Laden
     os.environ.setdefault("HF_HOME", str(MODEL_CACHE))
+    import torch
     from kokoro import KPipeline
 
     pipeline = KPipeline(lang_code=BRITISH_ENGLISH, repo_id=MODEL)
 
     def speak(text: str) -> np.ndarray:
+        if text in SENTENCES:
+            torch.manual_seed(SEED)
+            return _last_word(next(iter(pipeline(SENTENCES[text], voice=VOICE))))
         chunks = pipeline(text if text.endswith("!") else f"{text}.", voice=VOICE)
         return np.concatenate([np.asarray(chunk.audio) for chunk in chunks])
 
     return speak
+
+
+def _last_word(chunk) -> np.ndarray:
+    word = [token for token in chunk.tokens if any(map(str.isalnum, token.text))][-1]
+    end = word.end_ts + TAIL_SECONDS
+    samples = np.array(chunk.audio[round(word.start_ts * SAMPLE_RATE) : round(end * SAMPLE_RATE)])
+    fade = round(FADE_SECONDS * SAMPLE_RATE)
+    samples[:fade] *= np.linspace(0, 1, fade)
+    return samples
 
 
 def write(path: Path, calls: tuple[cut_calls.Call, ...], speak: Speak) -> None:

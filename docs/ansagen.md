@@ -37,6 +37,8 @@ uv run tools/speak_calls.py                  # ganze Liste -> data/ansagen/ki-al
 uv run tools/speak_calls.py 57 game-on       # einzelne Ansagen -> ki-57.wav, ki-game-on.wav
 ```
 
+4, 6 und 8 sind allein gesprochen unverständlich. Das Skript spricht dafür je einen Satz (bei der 4 mit vorgegebener Lautschrift), verwendet nur das letzte Wort und setzt den Zufall fest (`SENTENCES`, `SEED`). Nach einem Wechsel von Stimme oder Modell neu anhören.
+
 Danach wie unten schneiden, das Skript nennt den Befehl je Datei. Der erste Aufruf lädt die Pakete und das Modell von Hugging Face nach `data/kokoro/` (einige hundert MB, nicht in Git). Die Pakete gehören nicht zum Projekt, sie stehen im Kopf des Skripts.
 
 ## Aufnehmen
