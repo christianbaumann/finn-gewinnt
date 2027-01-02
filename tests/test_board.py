@@ -46,6 +46,23 @@ def test_ring_boundaries(radius, inside, outside):
     assert score_at(BoardPoint(0, radius + EDGE)).label == outside
 
 
+@pytest.mark.parametrize(
+    "radius,inner,outer",
+    [
+        (10, False, False),
+        (60, True, False),
+        (TRIPLE, False, False),
+        (135, False, True),
+        (DOUBLE, False, False),
+        (200, False, False),
+    ],
+)
+def test_inner_and_outer_single(radius, inner, outer):
+    point = polar(radius, 0)
+
+    assert (board.is_inner_single(point), board.is_outer_single(point)) == (inner, outer)
+
+
 def test_points_of_bull_and_miss():
     assert score_at(BoardPoint(0, 0)) == Score("BULL", 50)
     assert score_at(BoardPoint(10, 0)) == Score("25", 25)

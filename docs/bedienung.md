@@ -10,7 +10,7 @@
 ## Simulation
 
 - Drei Wege: `uv run finn-gewinnt start --simulate`, "Simulation starten" auf "Keine Kameras" oder der Schalter "Simulation" auf Spielseite und Erstkalibrierung. Zurück: "Kamerabetrieb".
-- Ein Klick auf die gezeichnete Scheibe zählt als erkannter Dart, "Nächste Aufnahme" entspricht dem Ziehen der Darts. Korrigieren, 501, Rückgängig, Ansagen und Ergebnis wie mit Kameras, "Aufnahme bestätigen" gibt es nicht.
+- Ein Klick auf die gezeichnete Scheibe zählt als erkannter Dart, "Nächste Aufnahme" entspricht dem Ziehen der Darts. Korrigieren, Spielen, Rückgängig, Ansagen und Ergebnis wie mit Kameras, "Aufnahme bestätigen" gibt es nicht.
 - Spieler und Spiele liegen getrennt unter `data/simulation/`, Spieler dort neu anlegen.
 - Beim Wechsel gehen nur die Darts der offenen Aufnahme verloren, das laufende Spiel des Kamerabetriebs geht danach weiter. Die Kameras sind in der Simulation frei.
 - Die Schalter gibt es nur unter `start`, nicht unter `live`.
@@ -37,7 +37,7 @@ Danach erscheint wieder die Spielseite, das Spiel läuft weiter. Eine neue Aufna
 ## Spielen
 
 - Beim Start der Spielseite muss die Scheibe leer sein. Wer `web` und `live` einzeln nutzt, beendet `web` vorher, beide brauchen die Kameras.
-- Korrigieren und Bestätigen gehen nur vor dem Ziehen der Darts. Im 501-Spiel holt "Rückgängig" die vorige Aufnahme zurück.
+- Korrigieren und Bestätigen gehen nur vor dem Ziehen der Darts. Im Spiel holt "Rückgängig" die vorige Aufnahme zurück.
 - Nach dem Ziehen beginnt die nächste Aufnahme von selbst, sonst "Nächste Aufnahme" drücken.
 - "unklar": Position nicht bestimmbar, der Dart zählt 0.
 
@@ -71,6 +71,19 @@ Danach erscheint wieder die Spielseite, das Spiel läuft weiter. Eine neue Aufna
 - Anzeige: Marks, Punkte, MPR (schließende und punktende Marks / Darts x 3, über alle Legs), Legs.
 - Ergebnis: Rangliste nach Legs, Punkten (Cut Throat: wenigste), dann Marks. Je Spieler MPR, beste Aufnahme in Marks und Punkte, über alle Legs.
 - Ansagen: nach dem 3. Dart "No marks", "One mark" bis "Nine marks", bei Sieg "Game Shot" ("Game Shot and the Match" beim letzten Leg).
+
+### Around the Clock
+
+- Aufstellen wie bei [501](#501), als Spielart "Around the Clock" wählen.
+- Feld: Double (Vorgabe), Single, nur inneres Single, nur äußeres Single oder Triple. Bei Bull zählt mit Double nur "BULL", mit den Single-Feldern nur "25".
+- Modus "bis getroffen" (Vorgabe): ein Treffer rückt sofort weiter, der nächste Dart gilt dem nächsten Ziel. "3 Darts bis 1, 2 oder 3 Treffer": gewechselt wird nach der Aufnahme. Ein nicht geschafftes Ziel kommt nach den anderen offenen wieder, Treffer sammeln sich nicht.
+- Reihenfolge: 1 bis 20 (Vorgabe), 20 bis 1, im Uhrzeigersinn ab 1, gegen den Uhrzeigersinn ab 5 oder Zufall. Bull kommt zuletzt, bei 20 bis 1 zuerst, bei Zufall irgendwann.
+- Zufall: "laufend neu ziehen" (Vorgabe, ohne Vorschau) oder "einmal je Spiel mischen". Rückgängig und Neustart bringen dasselbe Ziel, "Revanche" zieht neu.
+- "mit Bull" ist vorgewählt, Triple hat kein Bull.
+- Wer zuerst alle Ziele hat, gewinnt das Leg, spätere Darts zählen nicht. Beim Ziehen zählen fehlende Darts als Fehlwurf.
+- Anzeige: Ziel, die nächsten 3 Ziele, offene Ziele, Treffer/Darts im Leg, Legs.
+- Ergebnis: Rangliste nach Legs, dann nach den wenigsten offenen Zielen und den meisten Treffern im letzten Leg. Darts und Trefferquote gesamt und je Ziel.
+- Ansagen: "Game On", "Game Shot" wie bei 501, 2 s nach dem Wechsel "You require" mit dem Ziel ("Double", "Triple", "Inner" oder "Outer" und Zahl oder "Bull").
 
 ### Verlauf je Spieler
 

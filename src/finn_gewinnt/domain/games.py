@@ -3,6 +3,7 @@
 from collections.abc import Iterable, Mapping
 from typing import Any
 
+from finn_gewinnt.domain.around_the_clock import AroundTheClock
 from finn_gewinnt.domain.cricket import Cricket
 from finn_gewinnt.domain.match import GameError, Match, OptionsError
 from finn_gewinnt.domain.x01 import X01
@@ -10,6 +11,7 @@ from finn_gewinnt.domain.x01 import X01
 GAMES: dict[str, type[Match]] = {
     X01.type: X01,
     Cricket.type: Cricket,
+    AroundTheClock.type: AroundTheClock,
 }
 DEFAULT_TYPE = X01.type  # Dateien ohne `type`
 

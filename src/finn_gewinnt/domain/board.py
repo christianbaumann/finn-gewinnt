@@ -60,6 +60,16 @@ def score_at(p: BoardPoint) -> Score:
     return Score(str(sector), sector)
 
 
+def is_inner_single(p: BoardPoint) -> bool:
+    """Single-Fläche zwischen "25" und Triple."""
+    return OUTER_BULL_RADIUS < math.hypot(p.x, p.y) < TRIPLE_INNER_RADIUS
+
+
+def is_outer_single(p: BoardPoint) -> bool:
+    """Single-Fläche zwischen Triple und Double."""
+    return TRIPLE_OUTER_RADIUS < math.hypot(p.x, p.y) < DOUBLE_INNER_RADIUS
+
+
 def boundary_distance(p: BoardPoint) -> float:
     """Abstand in mm zur nächsten Feldgrenze."""
     radius = math.hypot(p.x, p.y)
