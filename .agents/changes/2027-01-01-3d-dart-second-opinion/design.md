@@ -167,7 +167,7 @@ Reißt eine Grenze, endet die Änderung ohne Einbau. Die Messung kommt dann nach
 
 ## Testdaten
 
-- **Soll je Ereignis:** Mehrere Korrekturen stehen am falschen Bild, etwa alle drei in `182632-032`. `meta.json` bekommt je Ereignis `expected`, eine Liste von Feldern, auch leer. `evaluate` nutzt sie, sonst wie bisher `confirmed`. Startliste in [`prototype/two_darts.py`](prototype/two_darts.py), strittige prüft der Nutzer, sicher `180129-026`, `180304-029` und `182944-037`
+- **Soll je Ereignis:** Mehrere Korrekturen stehen am falschen Bild, etwa alle drei in `182632-032`. `meta.json` bekommt je Ereignis `expected`, eine Liste von Feldern, auch leer. `evaluate` nutzt sie, sonst wie bisher `confirmed`. Startliste in [`prototype/two_darts.py`](prototype/two_darts.py), die strittigen `180129-026`, `180304-029` und `182944-037` hat der Nutzer festgelegt. Damit sind es 32 Darts in 16 Doppelwürfen
 - **Testfälle:** etwa 8 typische nach `tests/fixtures/real-*`, darunter 3 Doppelwürfe. Der Rest dient nur der Messung
 - **Übrige Bilder aus `main` entfernen**, sie liegen im öffentlichen Repo. Die `meta.json` mit den Solls bleiben. Vorher am Windows-Rechner und am Mac außerhalb des Repos sichern: Der nächste `git pull` löscht sie dort sonst. Die Historie bleibt
 
