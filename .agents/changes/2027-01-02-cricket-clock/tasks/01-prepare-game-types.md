@@ -1,6 +1,7 @@
 ---
 id: 01
 dependencies: []
+status: done
 ---
 
 # Task 01: Spielarten-Basis, 501 darauf umstellen
@@ -19,17 +20,27 @@ dependencies: []
 
 ## Work
 
-* [ ] Spielerneutrales (Spieler, Legs, Aufnahmen, Rückgängig, Fehler) nach `domain/match.py`, 501-Regeln nach `domain/x01.py`
-* [ ] Verzeichnis `type` -> Klasse in `domain/games.py`, dazu `options()` und `from_options()`
-* [ ] `GameStorage` speichert `type` und Optionen, ohne `type` ist es 501
-* [ ] Zustand, Ansagen und Ergebnis von 501 nach `web/games/x01.py`, `LiveSession` wählt nach `type`
-* [ ] `POST /api/game` nimmt `type` und `options`, `GET /api/state` meldet `game.type`
-* [ ] Frontend: Spielart wählen; je Spielart ein Modul für Einstellungen, Felder je Spieler (Double Out), Spielstand, Ergebnis, Revanche
-* [ ] Gemeinsame Browser-Helfer aus `test_browser.py` in eine eigene Datei, damit neue Spielarten eigene Testdateien bekommen
+* [x] Spielerneutrales (Spieler, Legs, Aufnahmen, Rückgängig, Fehler) nach `domain/match.py`, 501-Regeln nach `domain/x01.py`
+* [x] Verzeichnis `type` -> Klasse in `domain/games.py`, dazu `options()` und `from_options()`
+* [x] `GameStorage` speichert `type` und Optionen, ohne `type` ist es 501
+* [x] Zustand, Ansagen und Ergebnis von 501 nach `web/games/x01.py`, `LiveSession` wählt nach `type`
+* [x] `POST /api/game` nimmt `type` und `options`, `GET /api/state` meldet `game.type`
+* [x] Frontend: Spielart wählen; je Spielart ein Modul für Einstellungen, Felder je Spieler (Double Out), Spielstand, Ergebnis, Revanche
+* [x] Gemeinsame Browser-Helfer aus `test_browser.py` in eine eigene Datei, damit neue Spielarten eigene Testdateien bekommen
 
 ## Verification
 
-* [ ] Eine vor dem Umbau gespeicherte Spieldatei lädt und läuft weiter
-* [ ] Spiel, Rückgängig, Revanche, Ergebnis und Ansagen bei 501 verhalten sich unverändert (Unit, Session, Browser)
-* [ ] Ein unbekannter `type` wird beim Start mit 422 abgelehnt, eine solche Datei beim Laden übersprungen
-* [ ] Relevante Tests, `uv run ruff check` und `uv run ruff format --check` laufen fehlerfrei
+* [x] Eine vor dem Umbau gespeicherte Spieldatei lädt und läuft weiter
+  **Note:** `tests/test_game_storage.py`, dazu 230 mit altem Code geschriebene Dateien gegengeprüft
+* [x] Spiel, Rückgängig, Revanche, Ergebnis und Ansagen bei 501 verhalten sich unverändert (Unit, Session, Browser)
+  **Note:** Unit und Session lokal, Vergleich alt gegen neu, Browser im Windows-Lauf 53283198905
+* [x] Ein unbekannter `type` wird beim Start mit 422 abgelehnt, eine solche Datei beim Laden übersprungen
+  **Note:** `tests/test_session.py`, `tests/test_game_storage.py`
+* [x] Relevante Tests, `uv run ruff check` und `uv run ruff format --check` laufen fehlerfrei
+  **Note:** lokal und Windows-Lauf 53283198905
+
+## Notizen
+
+* 501 heißt als Spielart `x01` (wie die Module); das Design nennt keinen Wert
+* `domain/games.py` braucht je Spiel einen Import und einen Eintrag
+* Statistik von 501 bleibt in `statistics.py`, neue Spiele legen ihre in `domain/<type>.py`
