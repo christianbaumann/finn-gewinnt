@@ -40,3 +40,10 @@ dependencies:
 * [ ] `measure`, `snapshot` und die Kalibrierung verhalten sich unverändert
 * [ ] Relevante Tests, `uv run ruff check` und `uv run ruff format --check` laufen fehlerfrei
 * [ ] Handtest am Windows-Rechner: Kamera im Spiel abziehen und anstecken
+
+## Notes
+
+* OpenCV 4.14 (`cap_dshow.cpp`, Quelltext, nicht am Gerät belegt): DirectShow führt offene Geräte prozessweit nach Index. Einen belegten Index zu öffnen liefert den Stream der anderen Kamera, `release()` stoppt sie. Unter Windows belegte Indizes nie öffnen, auch den eines hängenden `_Reader`. Fehlt im Design.
+* Ebenfalls aus dem Quelltext: Öffnen bei weniger angeschlossenen Kameras kann eine gesunde mit höherem Index stoppen.
+* `docs/bedienung.md` sagt seit Task 02 "Kommt sie nicht zurück, neu starten": anpassen.
+* Neukalibrieren einer ausgefallenen Kamera zeigt ein Schwarzbild und danach "Die Drähte passen nicht zu den Klicks". Gespeichert wird nichts (`tests/test_calibration.py`).

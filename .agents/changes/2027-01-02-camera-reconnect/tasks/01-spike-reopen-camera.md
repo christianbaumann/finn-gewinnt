@@ -1,4 +1,5 @@
 ---
+status: blocked
 id: 01
 dependencies: []
 ---
@@ -16,7 +17,9 @@ dependencies: []
 
 ## Work
 
-* [ ] Skript in `tools/reconnect_spike.py`: 3 Kameras öffnen, je Sekunde Bildzahl und aufgelistete Kameras ausgeben, eine ausgefallene in einem Nebenthread neu suchen und öffnen
+* [x] Skript in `tools/reconnect_spike.py`: 3 Kameras öffnen, je Sekunde Bildzahl und aufgelistete Kameras ausgeben, eine ausgefallene in einem Nebenthread neu suchen und öffnen
+
+  **Note:** Branch `task/2027-01-02-camera-reconnect-01` (d3f15c3), nur mit Fake-Capture geprüft. Blockiert: Lauf am Windows-Rechner durch den Nutzer.
 * [ ] Mit dem Nutzer am Windows-Rechner laufen lassen (abziehen, am selben und an einem anderen Anschluss anstecken), wenn möglich auch am Mac
 * [ ] Ergebnis je Betriebssystem in `../spike.md`: Auflisten, Öffnen, Verhalten von `read()` und `release()` am abgezogenen Gerät
 
