@@ -132,3 +132,43 @@ def test_tiebreak_survives_restart_and_undo_takes_the_choice_first(tmp_path):
 
 def test_tiebreak_needs_a_game(tmp_path):
     assert choose(client_for(make_session(None, tmp_path)), "Anna").status_code == 409
+
+
+@pytest.mark.parametrize("pulled_first", [False, True])
+def test_tiebreak_darts_do_not_count_in_the_next_leg(tmp_path, pulled_first):
+    source = Source()
+    session = make_session(source, tmp_path)
+    client = client_for(session)
+    play(session, source, throw(1, "before"))
+    body = {"mode": "one_dart", "order": "down", "bull": False}
+    client.post(
+        "/api/game",
+        json={
+            "type": "around_the_clock",
+            "players": ["Anna", "Ben"],
+            "legs_to_win": 2,
+            "options": body,
+        },
+    )
+    for _ in range(14):
+        session.next_turn()
+    play(session, source, throw(1, "after"))
+    assert len(session.snapshot()["darts"]) == 1
+    if pulled_first:
+        play(session, source, throw(1, "before"))
+
+    choose(client, "Ben")
+    play(session, source, throw(1, "before"))
+
+    state = session.snapshot()
+    assert (state["game"]["leg"], state["game"]["thrower"], state["darts"]) == (2, "Ben", [])
+    assert [player["darts"] for player in state["game"]["players"]] == [0, 0]
+
+
+def test_history_names_the_winner_of_the_tiebreak(tmp_path):
+    session, client = tied_game(tmp_path)
+    choose(client, "Ben")
+
+    (entry,) = client.get("/api/history", params={"player": "Anna"}).json()["types"]
+
+    assert (entry["wins"], entry["recent"][0]["winner"]) == (0, "Ben")
